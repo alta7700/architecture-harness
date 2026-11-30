@@ -10,7 +10,7 @@ Start these tasks after the maintainer explicitly approves the independently rev
 ## 2. Verify the cases
 
 - [ ] 2.1 Walk through owner, public-API, foreign and unresolved-target writes, including the former owner's write after an ownership change. Record the expected CI verdict for each and distinguish fixture expectations from reproduced checks.
-- [ ] 2.2 Cover dependency direction, an internal import, a cycle, an ordinary warning, an initial approved hard limit and missing checker evidence. Separately test threshold promotion with calibration only, approval only and both present. Give the expected verdict and authority for each.
+- [ ] 2.2 Cover dependency direction, an internal import, a cycle, an ordinary warning, an initial approved hard limit and missing checker evidence. Separately test threshold promotion with neither prerequisite, calibration only, approval only and both present. Give the expected verdict and authority for each.
 - [ ] 2.3 Map the data owner, operation boundary and public guarantees in a worked approval to the affected parts and versions of the design and contract. Show an unrelated edit, justified editorial equivalence, a new public outcome and unresolved doubt. Exercise conformance and model sync with a duplicated business rule example.
 
 ## 3. Review the Constitution
