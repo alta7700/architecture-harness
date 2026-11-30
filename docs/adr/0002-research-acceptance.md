@@ -6,7 +6,7 @@
 
 Each dataset has one owning context. Other contexts can request an operation through the owner's public contract. CI must block a direct write by another context and any write for which it cannot determine the owner. A helper that selects its destination dynamically needs a verifiable set of permitted targets. Checking only one permitted argument leaves the other targets unverified.
 
-The first profile may use a shared PostgreSQL role. Its guarantee is enforced in the build. Evidence includes a passing write by the owner and a prohibited write that makes CI fail. When ownership changes, the examples exercise both the new owner's write and the former owner's attempted direct write. The latter must be prevented from changing the data. A confirmed foreign write in a new project must be fixed before acceptance. The import checker alone missed such a write in the [blinded trial](../research/phase-1/comparison/observations.md).
+The first profile may use a shared PostgreSQL role. Its guarantee is enforced in the build. Evidence includes a passing write by the owner and a prohibited write that makes CI fail. When ownership changes, the examples exercise both the new owner's write and the former owner's attempted direct write. A proposed direct write by the former owner must cause CI to reject the change. A confirmed foreign write in a new project must be fixed before acceptance. The import checker alone missed such a write in the [blinded trial](../research/phase-1/comparison/observations.md).
 
 ## Warnings, hard limits and exceptions
 
