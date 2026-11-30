@@ -16,5 +16,7 @@ Defer brownfield and distributed delivery controls. Moving an ORM declaration re
 
 ## Decisions for the maintainer
 
+The maintainer resolved these questions after reviewing the study. The [accepted decision record](../../adr/0002-research-acceptance.md) gives the greenfield ownership rule, exception scope and pilot conditions. The questions below preserve the original alternatives.
+
 - For a feature that changes data ownership, should acceptance always include an executable example of an unauthorized write, or may a reviewer establish conformance from the approved design and changed code? A required example gives later reviewers a regression test. Source review can cover a new storage boundary before an integration fixture exists. [A05 and A08 verdicts](review.md)
 - When the maintainer approves an exception, should it expire at the end of one change by default, or may it last until a named condition is met? The latter avoids repeated approvals but requires a way to notice when the condition changes. Local configuration precedence cannot settle that policy. [A02, A07 and A12 verdicts](review.md)

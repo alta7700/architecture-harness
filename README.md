@@ -2,7 +2,7 @@
 
 Architecture Harness helps a maintainer direct AI-assisted software development through architectural decisions. For each feature, the maintainer should be able to answer four questions in a short conversation. Which boundaries change? Who owns the data? Why choose this design? What evidence will show that the code follows it?
 
-Phase 1 investigates how architectural controls behave on real implementations and synthetic changes. The [research evidence and decision brief](docs/research/phase-1/README.md) summarize what can carry into Constitution. The [OpenSpec change](openspec/changes/research-engineering-harness/proposal.md) records the protocol and its [tasks](openspec/changes/research-engineering-harness/tasks.md).
+The maintainer has [accepted the Research results and set the scope for a Constitution proposal](docs/adr/0002-research-acceptance.md). The [research evidence](docs/research/phase-1/README.md) and [archived change](openspec/changes/archive/2026-12-01-research-engineering-harness/proposal.md) preserve the findings and their protocol.
 
 ## How one feature should move through the system
 
@@ -30,12 +30,10 @@ This checkout uses OpenSpec **2.2.0**, the `spec-driven` schema and project-scop
 
 ```sh
 openspec --version
-openspec status --change research-engineering-harness
-openspec validate research-engineering-harness --strict
 openspec validate --all --strict
 ```
 
-For a fresh project, the setup commands that produced this workspace were
+To reproduce the original active change and its named validation, use the [bootstrap revision](https://github.com/alta7700/architecture-harness/tree/572aec892ad329eeb92c58150f5d71ea2314b4ff). For a fresh project, the setup commands that produced this workspace were
 
 ```sh
 openspec init --scope project --tools codex --profile core --language English --no-animation

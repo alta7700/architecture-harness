@@ -1,6 +1,6 @@
 # Architecture Harness research
 
-Start with the [maintainer decision brief](decision-brief.md). The [independent review](review.md) records the verdict for each finding. The [blinded comparison](comparison/observations.md) includes the clean control, five mutations, checker outputs and participant measurements.
+Start with the [accepted decisions](../../adr/0002-research-acceptance.md) and the [research decision brief](decision-brief.md). The [independent review](review.md) records the verdict for each finding. The [blinded comparison](comparison/observations.md) includes the clean control, five mutations, checker outputs and participant measurements.
 
 The maintainer authorized Research on a separate branch after the [bootstrap proposal](https://github.com/alta7700/architecture-harness/blob/572aec892ad329eeb92c58150f5d71ea2314b4ff/openspec/changes/research-engineering-harness/proposal.md). Each criterion had a distinct investigator. A coordinating reviewer checked primary evidence and reran feasible probes. A separate synthesis agent used those verdicts to prepare the brief. The agents shared the same platform. Independent roles in this study provide separation of work, while control of credentials remains a separate product concern.
 
