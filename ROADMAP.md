@@ -16,7 +16,11 @@ The roadmap records the order of decisions. Revisit the later milestones with th
 
 - **Repository baseline** — README, MIT license, contributor instructions, this roadmap, the decision record, research criteria and the original change brief.
 - **Review material** — the [Research change](openspec/changes/research-engineering-harness/proposal.md), [setup and validation commands](README.md#reproduce-the-bootstrap) and results in the bootstrap PR.
-- **Maintainer** — review the bootstrap PR and decide separately when to authorize the Research plan. At handoff the Research tasks are open.
+- **Handoff** — the [bootstrap PR](https://github.com/alta7700/architecture-harness/pull/1) has nine open execution tasks at its submitted revision. The maintainer authorized their execution on the separate Research branch.
+
+## Phase 1 handoff
+
+The [research record](docs/research/phase-1/README.md) links the criterion findings, independent verdicts and the maintainer's decision brief. The evidence supports keeping mandatory boundaries separate from calibrated warning budgets, binding approval to a reviewed revision and testing model sync explicitly. Constitution scope and any change to the phase order remain for maintainer review. The greenfield pilot will need to measure owner attention and whole-feature overhead on actual decisions.
 
 ## After the greenfield reference works
 

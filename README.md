@@ -2,7 +2,7 @@
 
 Architecture Harness helps a maintainer direct AI-assisted software development through architectural decisions. For each feature, the maintainer should be able to answer four questions in a short conversation. Which boundaries change? Who owns the data? Why choose this design? What evidence will show that the code follows it?
 
-The bootstrap includes the agreed direction and an active [Research proposal](openspec/changes/research-engineering-harness/proposal.md). Its [tasks](openspec/changes/research-engineering-harness/tasks.md) track the work that follows authorization. The roadmap gives the acceptance conditions for each stage.
+Phase 1 investigates how architectural controls behave on real implementations and synthetic changes. The [research evidence and decision brief](docs/research/phase-1/README.md) summarize what can carry into Constitution. The [OpenSpec change](openspec/changes/research-engineering-harness/proposal.md) records the protocol and its [tasks](openspec/changes/research-engineering-harness/tasks.md).
 
 ## How one feature should move through the system
 
