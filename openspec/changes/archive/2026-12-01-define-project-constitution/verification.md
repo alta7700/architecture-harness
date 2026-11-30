@@ -1,5 +1,9 @@
 # Constitution verification
 
+## Maintainer acceptance
+
+On 2026-12-01 the maintainer accepted the [Phase 2 handoff at 004fa2b](https://github.com/alta7700/architecture-harness/commit/004fa2bfc896b688b2ce3156256c447b9baaceb9) after the independent review below. The delivered catalog is revision 1. The checks below reproduce the submission at that commit. In the archived checkout, run `openspec validate project-constitution --type spec --strict` to validate the synchronized specification.
+
 ## Independent implementation verdict
 
 **Ready for maintainer acceptance.** On 2026-12-01 an independent implementation reviewer checked the [full change from approved design to reviewed implementation](https://github.com/alta7700/architecture-harness/compare/819f8d9f4fde76a1da642420137ae1346c78554d...64c49d20d3f4965d34b621527514d2a7fb17b1aa) against all fifteen acceptance scenarios and both accepted ADRs. The reviewed policy is catalog revision `1` at commit `64c49d20d3f4965d34b621527514d2a7fb17b1aa`. The [implementation tree](https://github.com/alta7700/architecture-harness/tree/64c49d20d3f4965d34b621527514d2a7fb17b1aa/docs/constitution) has Git tree ID `5f4de0d57ac65346a33092f72cc1432c26113730`.
