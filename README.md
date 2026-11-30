@@ -4,7 +4,7 @@ Architecture Harness helps a maintainer direct AI-assisted software development 
 
 The maintainer has [accepted the Research results and set the scope for a Constitution proposal](docs/adr/0002-research-acceptance.md). The [research evidence](docs/research/phase-1/README.md) and [archived change](openspec/changes/archive/2026-12-01-research-engineering-harness/proposal.md) preserve the findings and their protocol.
 
-The [Phase 2 Constitution proposal](openspec/changes/define-project-constitution/proposal.md) is awaiting maintainer design review. Its [acceptance scenarios](openspec/changes/define-project-constitution/specs/project-constitution/spec.md) describe what the future policy must cover.
+Phase 2 is ready for maintainer acceptance. Start with the [constitution guide](docs/constitution/README.md), then inspect the [rule catalog](docs/constitution/rules.json) and the [worked approval and conformance review](docs/constitution/examples/receipt-review.md). The [approved proposal](openspec/changes/define-project-constitution/proposal.md) defines the scope of this delivery.
 
 ## How one feature should move through the system
 

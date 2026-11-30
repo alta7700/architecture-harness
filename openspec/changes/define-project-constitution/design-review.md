@@ -11,3 +11,7 @@
 Two findings required changes. The first draft allowed a threshold promotion example to omit project calibration. The revised policy preserves the warning until both project evidence and the maintainer's decision are present. Task 2.2 exercises all four combinations. The first approval example identified file revisions but could omit the commitments being approved. The revised example names the data owner, operation boundary and public guarantee, and maps each to the relevant versioned part of the design or contract.
 
 The reviewer verified both corrections and the planning-only scope. The named change passed OpenSpec 2.2.0 strict validation. All seven implementation tasks remain open at handoff.
+
+## Maintainer decision
+
+On 2026-12-01 the maintainer explicitly approved [PR #3 at revision 819f8d9](https://github.com/alta7700/architecture-harness/commit/819f8d9f4fde76a1da642420137ae1346c78554d) and authorized Phase 2 Apply. The decision covers the catalog, guide, worked cases and independent conformance review described in the versioned obligations above. The maintainer requested a separate acceptance handoff after implementation review.
