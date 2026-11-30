@@ -10,7 +10,7 @@ Checkout can return the title with the receipt ID, or clients can fetch the titl
 | --- | --- | --- |
 | Data owners | [Design D1, Ownership](receipt-design.md#ownership) | Loans owns the receipt. Catalog owns title and eligibility. |
 | Operation boundary | [Design D1, Checkout boundary](receipt-design.md#checkout-boundary) | Loans calls Catalog's public operation. A refusal prevents checkout. |
-| Public response | [Contract C1](receipt-contract.json), JSON Pointer `/$defs/CheckoutResponse` | A successful response contains string fields `receiptId` and `title`. |
+| Public response | [Design D1, Checkout boundary](receipt-design.md#checkout-boundary) and [contract C1](receipt-contract.json), JSON Pointer `/$defs/CheckoutResponse` | A successful response contains string fields `receiptId` and `title`. |
 
 The SHA-256 of D1 is `f23338bfdfeebaa2722d9182d8a9cdac0a3c2dd186b5139791f31a9f8b3b1229`. C1 is `cbcff51f34857ed1a23f2a07b72a81485a9f4de15db9aa921c275e6e2ee037ef`. The digests locate the original texts. The affected sections above let the reviewer assess a later file revision by meaning.
 
@@ -22,7 +22,7 @@ Each edit starts from D1/C1 and uses APR-01. The reviewer compares the exact cha
 | --- | --- | --- |
 | A1 · Unrelated | C1 `/$defs/StatusResponse/properties/healthy/description` changes from `Service health` to `Service readiness`. Checkout's response and D1 are unchanged. | Reviewer retains checkout approval. Status has its own scope if its meaning needs review. |
 | A2 · Editorial | D1 Ownership, first sentence: `Loans owns each checkout receipt.` → `Each checkout receipt is owned by Loans.` | Independent reviewer records this exact diff and rationale: both sentences assign every receipt to Loans. Writer, operation and allowed responses are identical. Keep the original decision and attach that review to the edit. |
-| A3 · Material | C1 CheckoutResponse `required` changes from `["receiptId", "title"]` to `["title"]`. | A response with only a title now satisfies the required fields. Reviewer returns the example to the maintainer. Apply on this revision needs independent design review and fresh approval. |
+| A3 · Material | C1 CheckoutResponse `required` changes from `["receiptId", "title"]` to `["title"]`. | The schema now accepts a title-only response that the unchanged D1 still forbids. Reviewer returns the conflict and example to the maintainer. Reconcile design and contract, obtain independent design review and fresh approval before Apply on a changed obligation. |
 | A4 · Uncertain | D1 changes `A refusal by Catalog prevents checkout.` to `Loans observes Catalog's decision.` | It is unclear whether checkout may continue after refusal. Reviewer cannot establish equivalence and requests clarification and a new maintainer decision before Apply on the edit. |
 
 ## From implementation review to the model

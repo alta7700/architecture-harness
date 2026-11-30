@@ -14,10 +14,10 @@
       "id": "OWN-01",
       "kind": "mandatory",
       "owner": "maintainer",
-      "scope": "Every write to a dataset in the first greenfield profile, including indirect helpers",
+      "scope": "Ownership bindings for every dataset in a new project and the CI verdict for every write in the first greenfield profile, including indirect helpers",
       "obligation": "Bind each dataset to one owning context. Only that context may write it directly. Another context may request a write through the owner's public operation. The build must establish the owner and authorize the writer for every possible write target. A shared database role is sufficient for this build-time guarantee.",
       "evidence": ["Dataset-to-context binding and public operation", "Passing owner-write case and build rejection of a direct foreign write", "Verifiable target set for an indirect write", "After reassignment, a passing new-owner write and a failing former-owner write"],
-      "consequence": "A foreign write or an unresolved write target fails CI. Correct a confirmed foreign write before acceptance. A greenfield project cannot carry it forward as debt."
+      "consequence": "A foreign write fails CI. CI also fails if the destination cannot be resolved or if any possible destination has no single identifiable owner. Correct a confirmed foreign write before acceptance. A greenfield project cannot carry it forward as debt."
     },
     {
       "id": "DEP-01",
