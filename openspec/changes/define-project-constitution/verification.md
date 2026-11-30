@@ -1,5 +1,22 @@
 # Constitution verification
 
+## Independent implementation verdict
+
+**Ready for maintainer acceptance.** On 2026-12-01 an independent implementation reviewer checked the [full change from approved design to reviewed implementation](https://github.com/alta7700/architecture-harness/compare/819f8d9f4fde76a1da642420137ae1346c78554d...64c49d20d3f4965d34b621527514d2a7fb17b1aa) against all fifteen acceptance scenarios and both accepted ADRs. The reviewed policy is catalog revision `1` at commit `64c49d20d3f4965d34b621527514d2a7fb17b1aa`. The [implementation tree](https://github.com/alta7700/architecture-harness/tree/64c49d20d3f4965d34b621527514d2a7fb17b1aa/docs/constitution) has Git tree ID `5f4de0d57ac65346a33092f72cc1432c26113730`.
+
+The first review of `198ba84` found two gaps. OWN-01 now explicitly blocks writes to a known dataset with zero or multiple owners, exercised by W8. The receipt approval now binds the public response to both D1 and C1. A3 shows a response the edited schema admits while the unchanged design still forbids it. The reviewer rechecked both corrections and reported no unresolved findings.
+
+| Independent check | Outcome |
+| --- | --- |
+| Apply the catalog to the synthetic cases | The reviewer traced the owner and former-owner writes, unknown target and owner, dependency edges and context cycle, incomplete checker, exception expiry and pattern choice. For promotion P1–P4 the results were warning, warning, warning and hard-limit failure. |
+| Apply versioned approval and conformance | A1/A2 preserve the approved checkout guarantee. A3/A4 return to the maintainer. R1 holds acceptance, R2 records the correction, and M2 traces the changed model to both the approval and verdict. |
+| Validate policy artifacts | Python 3.13.5 found ten unique, referenced rules and verified both fixture digests. With JSON Schema Draft 2020-12 the reviewer confirmed that a title-only object fails C1 and passes the A3 variant. A correctly typed two-field object passes both, and an invalid field type fails both. |
+| Validate OpenSpec and references | The named change and full workspace passed strict validation. The reviewer checked the implementation's local references, anchors and pinned Git references to the accepted materials. |
+
+The implementer also ran the checks below on a clean export of the reviewed commit. Injecting a duplicate rule ID or modifying the approved contract fixture caused each verification run to fail as expected. Rerunning the earlier [boundary probe](https://github.com/alta7700/architecture-harness/blob/edc88d1c1e5c94d8e367c66d00a791f24c678f77/docs/research/phase-1/findings/A05.md) returned exits 0/1/1/2 for clean, direction, internal import and cycle. The [budget probe](https://github.com/alta7700/architecture-harness/blob/edc88d1c1e5c94d8e367c66d00a791f24c678f77/docs/research/phase-1/findings/A06.md) reproduced a reported error with JSON exit 0. The [duplication probe](https://github.com/alta7700/architecture-harness/blob/edc88d1c1e5c94d8e367c66d00a791f24c678f77/docs/research/phase-1/findings/A08.md) reproduced divergent eligibility decisions with a green graph check. These are observations on dependency-cruiser 18.9.0. The write-ownership CI verdicts in the new examples remain policy expectations.
+
+## Reproduce the artifact checks
+
 Run these checks from the repository root with Python 3 and OpenSpec 2.2.0. They inspect the policy and its evidence. Application CI behavior in the worked cases is an expected verdict for a future profile.
 
 ```sh

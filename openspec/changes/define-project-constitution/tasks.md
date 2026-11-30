@@ -15,7 +15,7 @@ Start these tasks after the maintainer explicitly approves the independently rev
 
 ## 3. Review the Constitution
 
-- [ ] 3.1 Have an independent reviewer apply the catalog to the worked cases, verify the links to the accepted decisions and record any corrections or unresolved disagreement.
-- [ ] 3.2 Deliver the policy revision, evidence and conformance verdict to the maintainer for acceptance. Identify the design questions passed to Phase 3.
+- [x] 3.1 Have an independent reviewer apply the catalog to the worked cases, verify the links to the accepted decisions and record any corrections or unresolved disagreement.
+- [x] 3.2 Deliver the policy revision, evidence and conformance verdict to the maintainer for acceptance. Identify the design questions passed to Phase 3.
 
 After acceptance, sync the affected records, archive the change and verify the resulting spec and links.
