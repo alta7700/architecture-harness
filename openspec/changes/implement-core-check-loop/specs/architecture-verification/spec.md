@@ -39,6 +39,10 @@ In the first TypeScript profile, a business module SHALL directly import from an
 - **WHEN** Orders directly imports and calls `warehouse.reserve` from Warehouse's public entry in an allowed direction, with no reverse edge
 - **THEN** that single cross-business value import is a blocking DEP-01 finding. The CLI exits 1 with complete evidence. If Orders also imports a public type from Warehouse, its measurement still lists Warehouse once.
 
+#### Scenario: An erased import names the provider's operation
+- **WHEN** Orders imports Warehouse's value export `reserve` with `import type` and uses `typeof reserve` to derive its dependency signature
+- **THEN** the CLI identifies the public value export and blocks the cross-business import even if the entire import disappears from JavaScript. Orders defines its required signature locally. An unresolved required symbol or alias yields incomplete evidence (exit 2).
+
 #### Scenario: A type specifier leaves a runtime load
 - **WHEN** Orders imports a public Warehouse type with inline type syntax and the approved compiler settings preserve an empty import that loads Warehouse
 - **THEN** the CLI reports the retained runtime edge and exits 1 with complete evidence. Under settings that fully erase the import, the same otherwise clean fixture passes.
@@ -58,12 +62,20 @@ The first TypeScript profile SHALL support plain factories exported through `pub
 - **WHEN** the Orders assembly file imports Warehouse's private reserve implementation directly instead of its public entry in an otherwise clean fixture
 - **THEN** the CLI identifies the resolved private target and exits 1 with complete evidence.
 
+#### Scenario: The common entry creates a module through a private factory
+- **WHEN** both consumer assembly files use public entries but the common application entry imports Warehouse's private instance factory
+- **THEN** the CLI identifies the private target and exits 1 with complete evidence. The common entry can import the module's public factory and both consumer assembly functions.
+
 #### Scenario: Consumer assembly imports another consumer's assembly
 - **WHEN** `app/bootstrap/warehouse.ts` imports `app/bootstrap/orders.ts` in an otherwise clean fixture
 - **THEN** the CLI identifies both assembly paths and exits 1 with complete evidence, even when the import graph is acyclic.
 
 ### Requirement: Independent evidence of public behavior
 The reference fixture SHALL test public behavior independently of the import graph. The Orders test SHALL supply a test function through the real checkout factory. The Warehouse test SHALL exercise its real reserve operation through the public API.
+
+#### Scenario: The registered handlers share the initialized modules
+- **WHEN** the common entry initializes the fixture and the registered checkout successfully reserves available items
+- **THEN** the fixture observes one creation of each module and the reservation through the public API of the same Warehouse instance created at startup.
 
 #### Scenario: Orders forwards requested items and handles refusal
 - **WHEN** a checkout for two distinct line items uses a recording reserve function that returns a refusal
