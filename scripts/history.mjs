@@ -88,3 +88,18 @@ export function check(binary, dir, base, head, change = 'pilot') {
   if (run.status !== report.verdict.exit) throw Error('Process/report mismatch: ' + run.status);
   return { report, exit: run.status, stderr: run.stderr };
 }
+
+export const publicTypes =
+  "import type {Label,Line as StockLine} from '../warehouse/public.ts';\nexport type Printed = [Label,StockLine];\n";
+export const direct =
+  "import {reserve} from '../warehouse/public.ts';\nexport const directCall = () => reserve([],new Map());\n";
+export function ordinary(dir, name) {
+  const h = history(dir);
+  if (name === 'clean') return { ...h, head: h.base };
+  if (!['violation', 'incomplete'].includes(name)) throw Error('Unknown fixture control');
+  const file = 'modules/orders/public.ts';
+  const edit =
+    name === 'violation' ? publicTypes + direct : 'export const load=(path:string)=>import(path);\n';
+  put(dir, file, edit + read(dir, file));
+  return { ...h, head: commit(dir, name) };
+}

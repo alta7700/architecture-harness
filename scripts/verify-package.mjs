@@ -4,7 +4,19 @@ import { createHash } from 'node:crypto';
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { root, history, commit, put, read, sha, json, check } from './history.mjs';
+import {
+  root,
+  history,
+  commit,
+  put,
+  read,
+  sha,
+  json,
+  check,
+  ordinary,
+  publicTypes,
+  direct
+} from './history.mjs';
 
 const temp = mkdtempSync(join(tmpdir(), 'harness-package-'));
 const out = resolve(process.env.HARNESS_ARTIFACTS ?? join(root, 'artifacts'));
@@ -14,10 +26,6 @@ const npm = (cwd, args) => execFileSync('npm', args, { cwd, encoding: 'utf8', ma
 const fresh = () => mkdtempSync(join(temp, 'history-'));
 const order = 'modules/orders/public.ts',
   warehouse = 'modules/warehouse/public.ts';
-const publicTypes =
-  "import type {Label,Line as StockLine} from '../warehouse/public.ts';\nexport type Printed = [Label,StockLine];\n";
-const direct =
-  "import {reserve} from '../warehouse/public.ts';\nexport const directCall = () => reserve([],new Map());\n";
 let binary;
 function run(name, h, head, expected, { change = 'pilot', cwd = h.dir, reason, verify } = {}) {
   const { exit, report, stderr } = check(binary, cwd, h.base, head, change);
@@ -77,20 +85,23 @@ try {
   function orders(name, prefix, exit, options) {
     return run(name, h, variant(h, order, prefix + original, name), exit, options);
   }
-  const clean = run('clean', h, h.base, 0);
+  run('clean', h, h.base, 0);
   assert.equal(behavior(h.dir).status, 0);
   orders('public-types', publicTypes, 0, {
     verify: (r) => assert.deepEqual(measurement(r).targetContexts, ['Warehouse'])
   });
   orders('public-type-reexport', "export type {Label} from '@warehouse/public';\n", 0);
-  const violation = orders('violation', publicTypes + direct, 1, {
+  const blocked = ordinary(fresh(), 'violation');
+  const violation = run('violation', blocked, blocked.head, 1, {
     reason: /business/,
     verify: (r) => assert.equal(measurement(r).value, 1)
   });
-  put(h.dir, order, original);
-  const dirty = run('dirty-subdirectory', h, violation.input.headCommit, 1, { cwd: join(h.dir, 'app') });
+  put(blocked.dir, order, original);
+  const dirty = run('dirty-subdirectory', blocked, violation.input.headCommit, 1, {
+    cwd: join(blocked.dir, 'app')
+  });
   assert.deepEqual(dirty.verdict, violation.verdict);
-  run('committed-fix', h, commit(h.dir, 'fix direct call'), 0);
+  run('committed-fix', blocked, commit(blocked.dir, 'fix direct call'), 0);
   orders(
     'erased-value',
     "import type {reserve} from '../warehouse/public.ts';\nexport type ForeignSignature=typeof reserve;\n",
@@ -151,7 +162,8 @@ try {
   orders('unresolved-alias', "import type {Label} from '@absent/public';\nexport type T=Label;\n", 2, {
     reason: /Unresolved import/
   });
-  orders('incomplete', 'export const load=(path:string)=>import(path);\n', 2, { reason: /Computed/ });
+  const partial = ordinary(fresh(), 'incomplete');
+  run('incomplete', partial, partial.head, 2, { reason: /Computed/ });
   orders('mixed-incomplete', direct + 'export const load=(path:string)=>import(path);\n', 2, {
     reason: /Computed/,
     verify: (r) => assert.ok(r.verdict.blocking.some((x) => x.includes('business')))
