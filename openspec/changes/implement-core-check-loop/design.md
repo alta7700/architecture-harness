@@ -8,18 +8,37 @@ The [accepted CLI contract](https://github.com/alta7700/architecture-harness/blo
 
 Deliver the graph and budget slice as an installable npm tarball, one direct check path, synthetic Git controls and an actual CI run. A complete greenfield policy can require more capabilities than this package supplies. A caller then receives an incomplete report. Public registry publication, OpenSpec transition gates, full onboarding and an evaluation benchmark have later decision points.
 
-## Accepted policy for TypeScript dependencies
+## Business-module boundaries in the first TypeScript profile
 
-A exports a public function that accepts B's public type. B calls that function. Both individual context directions in this example are permitted. With TypeScript 5.9.3 the emitted A module has no import of B. With dependency-cruiser 18.9.0, turning on pre-compilation dependencies exposed the additional A → B edge as `type-only`. The two graphs answer different questions.
+At [PR #5 revision 78c2ef0](https://github.com/alta7700/architecture-harness/commit/78c2ef0398aef8a9202459c49fff184082387181) the maintainer chose the source graph for context cycles and distinct-context coupling. The new decision tightens DEP-01 for the profile's business modules. The earlier [Phase 3 public-import control](https://github.com/alta7700/architecture-harness/blob/af9a76e10b17be0b072a89bd8a1e9dc17450671b/docs/architecture/verification.md) treated a permitted direction and public entry as sufficient. Here the imported item must also be a public type and its import must disappear completely from emitted JavaScript. A direct import of another business module's operation fails even when both the direction and entry are approved and the graph is acyclic.
 
-| Decision | Accepted behavior for this release | Cost and alternative considered |
-| --- | --- | --- |
-| Cycle through a type-only edge | Block a context cycle in the **source** graph. A change to B's public type can force A to change, so the two contexts already depend on each other. Label the witness so a reviewer sees the erased edge. | Valid runtime initialization can still get a failing build. Using runtime-only cycles permits this case and gives a narrower acyclicity guarantee. |
-| Counting distinct imported contexts | Count a context referenced exclusively through public types **once**. Importing values from it as well keeps the total at one. Use the source definition in the metric identity and report. | A context sharing many public types can attract a warning. A runtime-only metric would count zero until the first value import. |
+The adopted binding identifies business roots, each module's `public.ts`, the application composition root and its per-consumer assembly files. Classify a file by its approved role and resolved path. For example, `app/bootstrap/orders.ts` belongs to application assembly even though the filename refers to Orders. Changes to these classifications are policy inputs. The generic Harness core and its own driver/adapter layout retain their project bindings.
 
-Classify an edge using the approved compiler settings. With TypeScript 5.9.3 and `verbatimModuleSyntax`, `import type {Label}` disappeared from the emitted module, while `import {type Label}` emitted an empty import that still loads B. Label the latter edge as a runtime dependency in its witness. In the probe, dependency-cruiser labeled both edges `type-only`. With `tsPreCompilationDeps: "specify"` only the fully erased edge also had `pre-compilation-only`. Compare the observed classification with actual compiler output in the acceptance fixture. Exercise inline and whole-statement type imports with verbatim emit on and off.
+| Source → target | What the graph check verifies |
+| --- | --- |
+| Orders → Warehouse | An import of public types from Warehouse's `public.ts` can pass in an approved direction when fully erased. Several types from Warehouse contribute one context to Orders' coupling. Imports from a private file, an imported foreign operation, or an import that loads Warehouse at runtime block. |
+| Orders ↔ Warehouse | Two individually permitted, fully erased public-type imports in opposite directions still form a blocking source cycle. Report both file witnesses. An observed illegal value edge still appears in the graph and does not add a second count for the same target. |
+| Business module → application bootstrap | Block this dependency for every import kind. The consumer obtains operations as explicit factory parameters. |
+| Consumer bootstrap → business module | Runtime wiring may use the module's public entry. A private target blocks even if reached through a path alias. |
+| Consumer bootstrap → another consumer's bootstrap | Block the edge. The common application entry invokes both assembly functions. It creates module instances once and registers the resulting handlers. |
 
-On 2026-12-01 the maintainer accepted both source-graph definitions for the proposal reviewed at [PR #5 revision 78c2ef0](https://github.com/alta7700/architecture-harness/commit/78c2ef0398aef8a9202459c49fff184082387181). The public-entry rule also applies to foreign internal types. Budget severity and hard thresholds come from the approved project binding.
+For a cross-business import, check both the public symbol and the emitted edge. An operation imported solely to infer its signature is still a value export. An alias or re-export must resolve to the approved entry and preserve the applicable rule on each in-scope edge. With TypeScript 5.9.3 and `verbatimModuleSyntax`, `import type {Label}` disappeared from the emitted module, while `import {type Label}` emitted an empty import that still loads the provider. Dependency-cruiser 18.9.0 labeled both edges `type-only`. With `tsPreCompilationDeps: "specify"` only the fully erased edge also had `pre-compilation-only`. Exercise both spellings with verbatim emit on and off and compare their classification to actual compiler output. Known violations produce exit 1 with complete evidence. Unresolved required classification produces exit 2 and preserves independently proven violations.
+
+### Constructing and testing a consumer
+
+Each business module exposes operation contracts and plain TypeScript factories through `public.ts`. Orders declares the signature it needs for `reserveStock`. Its `createCheckout({ reserveStock })` returns the checkout handler. Warehouse owns the equivalent factory for shipment and declares its dependency on authorization. Factory arguments expose the dependencies directly. The fixture uses no Awilix container.
+
+| Location | Responsibility in the reference fixture |
+| --- | --- |
+| Common application entry | Create one Orders and one Warehouse instance with their own state. Pass these same instances to both assembly functions, then register the checkout and shipment handlers. |
+| `app/bootstrap/orders.ts` | Assemble checkout using `orders.createCheckout({ reserveStock: warehouse.reserve })`. Warehouse supplies the real public reserve operation. |
+| `app/bootstrap/warehouse.ts` | Assemble shipment using `warehouse.createShipment({ authorizeShipment: orders.authorizeShipment })`. Orders supplies the real public authorization query. |
+
+The two use cases can call in opposite directions. Each consumer imports its own dependencies according to the source rules and invokes the supplied function when its handler runs. A checkout can await a reservation. On a separate shipment request Warehouse can await authorization from Orders. Neither invocation creates a source import between the business modules. Keep bootstrap imports as application edges when checking their restrictions. Attribute the coupling of each business module to its actual source imports.
+
+Use separate evidence for public behavior. Call the real checkout from the Orders public factory with a recording `reserveStock` stub. For an order with two different line items, assert the submitted items and quantities and the checkout result when the stub refuses. Call Warehouse's real public reserve operation with insufficient stock and check through its public API that no reservation was created and the original stock remains. A graph-clean mutation that drops a line item should keep the graph check green and fail the Orders test.
+
+Choose the invocation and transaction boundary for each use case. Awaiting a reply from Warehouse alone makes no shared transaction commitment. For confirmed payment, Payments can save the payment and its `PaymentCaptured` outbox event in one local transaction, and Orders can process the event idempotently in its own transaction. These cases illustrate interactions the profile supports. Phase 4 implements graph checks and uses small fixture tests for their behavioral boundary. Payment processing, transaction coordination and outbox delivery remain examples.
 
 ## Decisions
 
