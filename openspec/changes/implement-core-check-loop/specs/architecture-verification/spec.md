@@ -28,6 +28,10 @@ The graph check SHALL identify in-scope TypeScript dependencies by their resolve
 - **WHEN** A uses B only through a type, then also imports a value from B
 - **THEN** the first measurement contributes either one context under source coupling or zero under runtime coupling according to the approved definition. The second contributes B exactly once under either definition. The report names the metric definition used.
 
+#### Scenario: An inline type specifier leaves a runtime load
+- **WHEN** accepted compiler options preserve an otherwise empty import at runtime
+- **THEN** the report retains the runtime dependency even when the analyzer labels the syntax type-only. With emit options that erase the dependency it records a source-only edge.
+
 #### Scenario: An alias resolves to a private entry or cannot be resolved
 - **WHEN** an in-scope import or re-export uses an alias that resolves to another context's internals
 - **THEN** the check identifies the resolved target and the public-entry violation even for type-only use. A required alias or dynamic target whose coverage cannot be established is reported as incomplete.

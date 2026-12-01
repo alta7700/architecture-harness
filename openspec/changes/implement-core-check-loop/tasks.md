@@ -9,14 +9,14 @@ Before Apply, obtain independent design review and explicit maintainer approval 
 
 ## 2. Produce independently verifiable evidence
 
-- [ ] 2.1 Derive the expected source inventory from the candidate and approved roots. Integrate the pinned graph tool. Exercise allowed public imports, inward direction, a private import, an aggregate-only context cycle, a type re-export, resolved and unresolved aliases, a newly uncovered file and a computed target omitted by the reporter.
+- [ ] 2.1 Derive the expected source inventory from the candidate and approved roots. Integrate the pinned graph tool. Exercise allowed public imports, inward direction, a private import, an aggregate-only context cycle, a type re-export, erased and retained empty imports under both verbatim emit settings, resolved and unresolved aliases, a newly uncovered file and a computed target omitted by the reporter.
 - [ ] 2.2 Implement the two bound budget metrics and record their definitions, witnesses and units. Test a purely type-only target, a mixed type/value target counted once, equality, warnings, an approved hard limit and maximum function complexity. Test the maintainer-selected mixed-edge cycle and coupling verdicts independently.
 - [ ] 2.3 Emit the version 1 JSON report and implement exits 0/1/2. Test complete clean and warning cases, native exit zero with a mandatory finding, missing/malformed/stale results, partial coverage and a simultaneous proven violation. Match each required result and input digest and preserve retrievable diagnostics.
 
 ## 3. Prove the loop in CI and on the Harness
 
-- [ ] 3.1 Add the local reproduction instructions and hosted CI path. Compare normalized output on the same base and candidate. Exercise ordinary clean, violating and incomplete controls, record which job failed and retain the failing report.
-- [ ] 3.2 Check the actual Harness source layout, exercise a forbidden dependency in an isolated copy and identify the effective bindings and revision IDs. Keep sample-baseline results distinct from live adoption. Present the initial real bindings and pins for independent review and maintainer adoption before claiming successful project conformance.
+- [ ] 3.1 Add the local reproduction instructions and hosted CI path. Record retrievable or reproducible base/head IDs, package digest, hosted run and artifact link. Compare normalized output on the same base and candidate. Exercise ordinary clean, violating and incomplete controls, record which job failed and retain the failing report.
+- [ ] 3.2 Check the actual Harness source layout, exercise a forbidden dependency in an isolated copy and identify the effective bindings and revision IDs. Keep the candidate-package job distinct from accepted-base project conformance. Show the real Phase 3 target has no trusted checker, the bootstrap preflight returns 2, and the conformance job uses the PR event base/head, approved runner and actual process exit after adoption. Present the initial real bindings and pins for independent review and maintainer adoption before claiming successful project conformance.
 - [ ] 3.3 Obtain independent implementation review against the precise approved design, real diff, reports and CI runs. Record the product's demonstrated coverage and remaining limitations and present the reviewed revision to the maintainer for acceptance.
 
 After acceptance, sync the affected architecture and decision records, archive the change, then verify the canonical specifications and evidence links.
