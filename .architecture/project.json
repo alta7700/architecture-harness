@@ -1,11 +1,24 @@
 {
+  "runnerLock": "npm-shrinkwrap.json",
   "schemaVersion": 1,
   "profile": "graph-budget-slice@0.1.0",
   "roots": ["src"],
   "contexts": {
-    "Core": { "root": "src/core", "publicEntry": "src/core/public.ts", "role": "component" },
-    "Profile": { "root": "src/profile", "publicEntry": "src/profile/public.ts", "role": "component" },
-    "Driver": { "root": "src/driver", "publicEntry": "src/driver/cli.ts", "role": "entry" }
+    "Core": {
+      "root": "src/core",
+      "publicEntry": "src/core/public.ts",
+      "role": "component"
+    },
+    "Profile": {
+      "root": "src/profile",
+      "publicEntry": "src/profile/public.ts",
+      "role": "component"
+    },
+    "Driver": {
+      "root": "src/driver",
+      "publicEntry": "src/driver/cli.ts",
+      "role": "entry"
+    }
   },
   "permittedContextEdges": [
     ["Driver", "Core"],
@@ -13,11 +26,29 @@
     ["Profile", "Core"]
   ],
   "layers": {},
-  "required": { "DEP-01": ["module-graph"], "BUD-01": ["module-budgets"] },
+  "required": {
+    "DEP-01": ["module-graph"],
+    "BUD-01": ["module-budgets"]
+  },
   "budgets": [
-    { "scope": "src/core", "metric": "distinct-imported-contexts", "threshold": 0, "severity": "warning" },
-    { "scope": "src/profile", "metric": "distinct-imported-contexts", "threshold": 1, "severity": "warning" },
-    { "scope": "src/driver", "metric": "distinct-imported-contexts", "threshold": 2, "severity": "warning" },
+    {
+      "scope": "src/core",
+      "metric": "distinct-imported-contexts",
+      "threshold": 0,
+      "severity": "warning"
+    },
+    {
+      "scope": "src/profile",
+      "metric": "distinct-imported-contexts",
+      "threshold": 1,
+      "severity": "warning"
+    },
+    {
+      "scope": "src/driver",
+      "metric": "distinct-imported-contexts",
+      "threshold": 2,
+      "severity": "warning"
+    },
     {
       "scope": "src/core",
       "metric": "max-function-cyclomatic-complexity",

@@ -3,28 +3,9 @@ import { join } from 'node:path';
 import { budgets, digest, graph, inside } from '../core/public.js';
 import type { Budget, Finding, Input, Policy, Required, Result } from '../core/public.js';
 import { boundaries } from './boundaries.js';
-import { complexity, cruise } from './native.js';
+import { complexity, cruise, toolchainProblems } from './native.js';
 import { inspectSources } from './source.js';
 
-export function requirements(policy: Policy, paths: string[]): Required[] {
-  const files = paths
-    .filter((f) => policy.roots.some((root) => inside(f, root)) && /\.[cm]?[jt]sx?$/.test(f))
-    .sort();
-  const rows: Required[] = [];
-  for (const [rule, checks] of Object.entries(policy.required))
-    for (const check of checks) {
-      const scopes =
-        check === budgets ? [...new Set(policy.budgets.map((b) => b.scope))].sort() : ['project'];
-      for (const scope of scopes)
-        rows.push({
-          check,
-          rule,
-          scope,
-          expected: check === budgets ? files.filter((f) => inside(f, scope)) : files
-        });
-    }
-  return rows;
-}
 export function analyze(
   dir: string,
   scratch: string,
@@ -36,9 +17,13 @@ export function analyze(
   const evidence: Record<string, unknown> = {},
     results: Result[] = [];
   const files = required.find((r) => r.check === graph)!.expected;
-  const native = cruise(dir, policy.roots, scratch);
+
   const manifest = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
   const config = JSON.parse(readFileSync(join(dir, 'tsconfig.json'), 'utf8'));
+  if (config.extends || config.references || config.compilerOptions?.plugins)
+    throw Error('Unsupported external compiler configuration');
+  const native = cruise(dir, policy.roots, scratch);
+  native.unresolved.push(...toolchainProblems());
   const external = new Set([
     ...Object.keys(manifest.dependencies ?? {}),
     ...Object.keys(manifest.devDependencies ?? {})
@@ -99,7 +84,14 @@ export function analyze(
         unit = 'decision paths per function';
         definition = 'Maximum ESLint 10.16.0 classic complexity, including implicit functions';
         for (const file of row.expected) {
-          if (!lint.has(file)) lint.set(file, complexity(file, readFileSync(join(dir, file), 'utf8')));
+          if (!lint.has(file)) {
+            try {
+              lint.set(file, complexity(file, readFileSync(join(dir, file), 'utf8')));
+            } catch {
+              unresolved.push('Missing or unreadable complexity input: ' + file);
+              continue;
+            }
+          }
           const measured = lint.get(file)!;
           messages[file] = measured.messages;
           unresolved.push(...measured.unresolved);

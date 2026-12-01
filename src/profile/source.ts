@@ -111,8 +111,6 @@ export function inspectSources(
 ) {
   const unresolved: string[] = [],
     edges: Edge[] = [];
-  if (config.extends || config.references || config.compilerOptions?.plugins)
-    throw Error('Unsupported external compiler configuration');
   const opts = ts.convertCompilerOptionsFromJson(config.compilerOptions ?? {}, dir);
   if (opts.errors.length) throw Error('Unsupported TypeScript compiler options');
   const options = {
@@ -191,7 +189,12 @@ export function inspectSources(
         .split('/')
         .slice(0, ref.name.startsWith('@') ? 2 : 1)
         .join('/');
-      if (!resolution && (isBuiltin(ref.name) || external.has(pkg))) continue;
+      const localAlias = Object.keys(options.paths ?? {}).some((pattern) => {
+        if (!pattern.includes('*')) return pattern === ref.name;
+        const [prefix, suffix] = pattern.split('*');
+        return ref.name.startsWith(prefix) && ref.name.endsWith(suffix);
+      });
+      if (!resolution && !localAlias && (isBuiltin(ref.name) || external.has(pkg))) continue;
       if (!resolution) {
         problems.push('Unresolved import ' + ref.name + ' at ' + location);
         continue;

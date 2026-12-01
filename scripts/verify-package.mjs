@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { root, history, commit, put, read, sha, json, check } from './history.mjs';
@@ -70,7 +70,7 @@ try {
   const consumer = join(temp, 'consumer');
   mkdirSync(consumer);
   json(consumer, 'package.json', { name: 'consumer', private: true });
-  npm(consumer, ['install', '--offline', '--ignore-scripts', '--no-audit', '--no-fund', tar]);
+  npm(consumer, ['install', '--prefer-offline', '--ignore-scripts', '--no-audit', '--no-fund', tar]);
   binary = join(consumer, 'node_modules/.bin/architecture-harness');
   const h = history(fresh());
   const original = read(h.dir, order);
@@ -282,6 +282,15 @@ try {
     0,
     { verify: (r) => assert.equal(measurement(r).threshold, 0) }
   );
+  const removed = history(fresh());
+  rmSync(join(removed.dir, '.architecture'), { recursive: true });
+  run('removed-policy-directory', removed, commit(removed.dir, 'remove entire binding'), 1, {
+    verify: (r) => assert.ok(r.adapterResults.length && r.verdict.blocking.length >= 2)
+  });
+  const linked = history(fresh());
+  put(linked.dir, 'docs/guide.md', 'fixture guide');
+  symlinkSync('guide.md', join(linked.dir, 'docs/CONTRIBUTING.md'));
+  run('unrelated-link', linked, commit(linked.dir, 'link two documentation files'), 0);
   const relaxation = history(fresh());
   const loosened = structuredClone(relaxation.policy);
   loosened.budgets = [];

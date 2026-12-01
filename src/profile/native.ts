@@ -1,10 +1,38 @@
 import { spawnSync } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Linter } from 'eslint';
 import * as parser from '@typescript-eslint/parser';
 
+// Resolve from the installed runner. A consumer can otherwise override a direct dependency under npm.
+export function toolchainProblems(): string[] {
+  const versions: Record<string, string> = {
+    'dependency-cruiser': '18.9.0',
+    typescript: '5.9.3',
+    eslint: '10.16.0',
+    '@typescript-eslint/parser': '8.71.0'
+  };
+  const problems: string[] = [];
+  for (const [name, expected] of Object.entries(versions)) {
+    let dir = dirname(fileURLToPath(import.meta.resolve(name)));
+    let version: string | undefined;
+    while (dir !== dirname(dir)) {
+      const file = join(dir, 'package.json');
+      if (existsSync(file)) {
+        const manifest = JSON.parse(readFileSync(file, 'utf8'));
+        if (manifest.name === name) {
+          version = manifest.version;
+          break;
+        }
+      }
+      dir = dirname(dir);
+    }
+    if (version !== expected)
+      problems.push('Tool version mismatch: ' + name + ' expected ' + expected + ', observed ' + version);
+  }
+  return problems;
+}
 export interface Dependency {
   module: string;
   resolved: string;

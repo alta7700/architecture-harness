@@ -4,9 +4,9 @@ export const profile = 'graph-budget-slice@0.1.0';
 export const graph = 'module-graph';
 export const budgets = 'module-budgets';
 export const policyFile = '.architecture/project.json';
-export const lockFile = 'npm-shrinkwrap.json';
+
 export const adoptionFile = '.architecture/adoption.json';
-export const protectedFiles = [policyFile, lockFile, 'tsconfig.json', 'package.json'];
+export const protectedFiles = [policyFile, 'tsconfig.json', 'package.json'];
 
 export function canonical(value: unknown): string {
   return JSON.stringify(value, (_, item) =>
@@ -56,6 +56,7 @@ export interface Budget {
   decision?: string;
 }
 export interface Policy {
+  runnerLock: string;
   schemaVersion: number;
   profile: string;
   roots: string[];
@@ -79,6 +80,25 @@ export interface Required {
   rule: string;
   scope: string;
   expected: string[];
+}
+export function requirements(policy: Policy, paths: string[]): Required[] {
+  const files = paths
+    .filter((f) => policy.roots.some((root) => inside(f, root)) && /\.[cm]?[jt]sx?$/.test(f))
+    .sort();
+  const rows: Required[] = [];
+  for (const [rule, checks] of Object.entries(policy.required))
+    for (const check of checks) {
+      const scopes =
+        check === budgets ? [...new Set(policy.budgets.map((b) => b.scope))].sort() : ['project'];
+      for (const scope of scopes)
+        rows.push({
+          check,
+          rule,
+          scope,
+          expected: check === budgets ? files.filter((f) => inside(f, scope)) : files
+        });
+    }
+  return rows;
 }
 export interface Finding {
   id: string;
@@ -151,12 +171,13 @@ export function finish(
       typeof result.evidenceRef !== 'string' ||
       !result.evidenceRef.startsWith('#/evidence/') ||
       !Object.hasOwn(evidence, result.evidenceRef.slice(11)) ||
-      result.rawExit !== 0
+      !Number.isInteger(result.rawExit)
     ) {
       incomplete.add('Invalid, duplicate or stale adapter evidence for ' + (key ?? 'unexpected check'));
       continue;
     }
     matched.add(key);
+    if (result.rawExit !== 0) incomplete.add('Analyzer exited ' + result.rawExit + ' for ' + key);
     if (!row.expected.length || canonical([...result.covered].sort()) !== canonical([...row.expected].sort()))
       incomplete.add('Coverage mismatch: ' + key);
     result.unresolved.forEach((x) => incomplete.add(x));

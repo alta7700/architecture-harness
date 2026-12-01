@@ -52,6 +52,10 @@ export class Snapshot {
       mkdirSync(dirname(path), { recursive: true });
       writeFileSync(path, overrides.get(file) ?? this.read(file));
     }
-    for (const [file, bytes] of overrides) writeFileSync(join(dir, file), bytes);
+    for (const [file, bytes] of overrides) {
+      const target = join(dir, file);
+      mkdirSync(dirname(target), { recursive: true });
+      writeFileSync(target, bytes);
+    }
   }
 }

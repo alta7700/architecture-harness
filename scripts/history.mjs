@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
@@ -58,7 +58,8 @@ export function history(
     ? ['src', 'package.json', 'tsconfig.json']
     : ['app', 'modules', 'behavior.test.mjs', 'package.json', 'tsconfig.json'])
     cpSync(join(src, name), join(dir, name), { recursive: true });
-  cpSync(join(root, 'npm-shrinkwrap.json'), join(dir, 'npm-shrinkwrap.json'));
+  const lockFile = self ? 'npm-shrinkwrap.json' : '.architecture/runner-shrinkwrap.json';
+  put(dir, lockFile, read(root, 'npm-shrinkwrap.json'));
   const policy = JSON.parse(read(src, self ? '.architecture/project.json' : 'project.json'));
   const config = JSON.parse(read(dir, 'tsconfig.json'));
   policyEdit(policy);

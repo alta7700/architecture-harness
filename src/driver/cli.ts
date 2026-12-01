@@ -2,9 +2,9 @@
 import { mkdtempSync, realpathSync, mkdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { finish, profile } from '../core/public.js';
+import { finish, profile, requirements } from '../core/public.js';
 import type { Finding, Input, Required, Result } from '../core/public.js';
-import { analyze, requirements } from '../profile/public.js';
+import { analyze } from '../profile/public.js';
 import { Snapshot } from './git.js';
 import { resolvePolicy } from './policy.js';
 
@@ -48,14 +48,14 @@ try {
     if (id) exceptions.set('BUD-01:' + b.scope + ':' + b.metric, id);
   }
   input = {
-    ...baseHead(),
+    baseCommit: base.commit,
+    headCommit: head.commit,
+    baseTree: base.tree,
+    headTree: head.tree,
     effectivePolicySha256: effective.policyHash,
     lockBlob: effective.lockBlob,
     profile
   };
-  function baseHead() {
-    return { baseCommit: base.commit, headCommit: head.commit, baseTree: base.tree, headTree: head.tree };
-  }
   required = requirements(effective.policy, [...head.entries.keys()]);
   scratch = realpathSync(mkdtempSync(join(tmpdir(), 'architecture-check-')));
   const dir = join(scratch, 'snapshot');
@@ -72,7 +72,8 @@ try {
   Object.assign(evidence, analyzed.evidence);
   results = analyzed.results;
 } catch (error) {
-  problems.push(error instanceof Error ? error.message : String(error));
+  const message = error instanceof Error ? error.message : String(error);
+  problems.push(scratch ? message.replaceAll(scratch, '<runner>') : message);
 } finally {
   if (scratch) rmSync(scratch, { recursive: true, force: true });
 }

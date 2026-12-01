@@ -1,9 +1,14 @@
 {
+  "runnerLock": ".architecture/runner-shrinkwrap.json",
   "schemaVersion": 1,
   "profile": "graph-budget-slice@0.1.0",
   "roots": ["modules", "app"],
   "contexts": {
-    "Orders": { "root": "modules/orders", "publicEntry": "modules/orders/public.ts", "role": "business" },
+    "Orders": {
+      "root": "modules/orders",
+      "publicEntry": "modules/orders/public.ts",
+      "role": "business"
+    },
     "Warehouse": {
       "root": "modules/warehouse",
       "publicEntry": "modules/warehouse/public.ts",
@@ -19,7 +24,11 @@
       "publicEntry": "app/bootstrap/warehouse.ts",
       "role": "assembly"
     },
-    "Application": { "root": "app/main.ts", "publicEntry": "app/main.ts", "role": "entry" }
+    "Application": {
+      "root": "app/main.ts",
+      "publicEntry": "app/main.ts",
+      "role": "entry"
+    }
   },
   "permittedContextEdges": [
     ["Orders", "Warehouse"],
@@ -34,7 +43,10 @@
     ["ShipmentAssembly", "Warehouse"]
   ],
   "layers": {},
-  "required": { "DEP-01": ["module-graph"], "BUD-01": ["module-budgets"] },
+  "required": {
+    "DEP-01": ["module-graph"],
+    "BUD-01": ["module-budgets"]
+  },
   "budgets": [
     {
       "scope": "modules/orders",

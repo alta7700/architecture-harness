@@ -4,7 +4,6 @@ import {
   canonical,
   digest,
   inside,
-  lockFile,
   policyFile,
   profile,
   protectedFiles,
@@ -124,7 +123,10 @@ export function resolvePolicy(
     });
   if (base.entries.get(adoptionFile)?.oid !== head.entries.get(adoptionFile)?.oid) amendments(adoptionFile);
   const overrides = new Map<string, Buffer>();
-  for (const file of protectedFiles) {
+  const lockFile = origin.json(policyFile).runnerLock;
+  if (!['npm-shrinkwrap.json', '.architecture/runner-shrinkwrap.json'].includes(lockFile))
+    throw Error('Unsupported adopted runner lock');
+  for (const file of [...protectedFiles, lockFile]) {
     const old = base.read(file);
     if (base.entries.get(file)?.oid !== origin.entries.get(file)?.oid)
       throw Error('Base does not match adopted origin for ' + file);
@@ -160,6 +162,8 @@ export function resolvePolicy(
   const installed = readFileSync(new URL('../../npm-shrinkwrap.json', import.meta.url));
   if (!installed.equals(lock)) problems.push('Installed runner lock differs from the effective lock');
   const policy: Policy = JSON.parse(overrides.get(policyFile)!.toString());
+  if (policy.runnerLock !== lockFile)
+    throw Error('A different runner lock requires adoption of a new origin');
   validate(policy, adoption);
   return {
     policy,
