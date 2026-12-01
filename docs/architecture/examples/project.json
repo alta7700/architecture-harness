@@ -30,5 +30,14 @@
     "comparison": ">",
     "threshold": 1,
     "severity": "warning"
+  }, {
+    "scope": "apps/api/catalog/importer",
+    "metric": "max-function-cyclomatic-complexity",
+    "definition": "Maximum over functions of one plus the number of branch decisions",
+    "unit": "decision paths per function",
+    "comparison": ">",
+    "threshold": 8,
+    "severity": "error",
+    "decision": "initial-hard-standard-at-B"
   }]
 }

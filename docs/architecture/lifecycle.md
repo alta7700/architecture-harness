@@ -6,7 +6,7 @@ This walkthrough has one functional change, `receipt-title`, in a small syntheti
 python3 docs/architecture/examples/receipt-history.py
 ```
 
-To inspect the commits interactively, pass `--keep <new-directory>` to the [exercise](examples/receipt-history.py). It prints the full IDs for each label below. For example, on a laptop and in CI the proposed CLI would receive base `1b0a589c57202f7a2a5969b8f077b51b648d468b` and corrected head `be28faa3f7e6521bcd210f379e7da53fca828d4e` for this history. A production run additionally needs the project's adopted pins, complete required inventory and observed evidence.
+With Node 24, add `--check-handler` to execute four calls against the corrected TypeScript handler. It returns both string fields on success, refuses a reserved book, and rejects a null title or numeric receipt ID. To inspect the commits interactively, pass `--keep <new-directory>` to the [exercise](examples/receipt-history.py). It prints the full IDs for each label below. For example, on a laptop and in CI the proposed CLI would receive base `464e1958e3e4fec7a829719a180d15e4c7d62025` and corrected head `28047a69a1ae53df1c79a655062feefb85e57a7f` for this history. A production run additionally needs the project's adopted pins, complete required inventory and observed evidence.
 
 ## What the maintainer decides
 
@@ -16,7 +16,7 @@ Return the title with the receipt, or let the caller request it separately. The 
 | --- | --- | --- |
 | Data ownership | `design.md#ownership` | Loans owns each receipt. Catalog owns titles and eligibility. |
 | Operation | `design.md#checkout`, functional spec `specs/receipt-response/spec.md` | Loans calls Catalog for the decision and title. An ineligible book yields no receipt. |
-| Public response | `design.md#checkout` and `contract.json` at `/operations/checkout/success → /$defs/Receipt → /$defs/Title` | A successful response contains string fields `receiptId` and `title`. The shape and the title type both matter. |
+| Public response | Functional `Receipt title` requirement at `specs/receipt-response/spec.md`, `design.md#checkout` and `contract.json` at `/operations/checkout/success → /$defs/Receipt → /$defs/Title` | A successful response contains string fields `receiptId` and `title`. The shape and the title type both matter. |
 
 B is the accepted project revision. D contains the proposed spec, design and contract. The independent reviewer records the design verdict at R. The maintainer's P decision refers to R, the selected D parts and the reason. The pre-Apply comparison B..P shows no feature implementation in `api/`. A gate with only native OpenSpec readiness and no P returns 2. With the reviewed, complete decision and the same obligations it returns 0.
 
@@ -37,13 +37,13 @@ B is the accepted project revision. D contains the proposed spec, design and con
 
 At I1 the implementation in `api/loans.ts:1` checks only whether the book was withdrawn. The owner in `api/catalog.ts:1` also rejects reservations. An unwithdrawn, reserved book therefore produces an improper receipt even if the graph is green. V1 records both locations, the failed obligation and a hold on acceptance.
 
-I2 uses Catalog's public lookup and its title. E binds the worked mechanical evidence to I2 and its source tree. At V2 a separate reviewer traces refusal and successful response, verifies the correction and closes ordinary fan-in warning W1 with the reason that an allowed additional reader preserves the owning operation. A changed owner or promise would return to the maintainer. The accept gate now returns 0, making the submission ready for the maintainer. A records the maintainer's subsequent acceptance and cites V2.
+I2 uses Catalog's public lookup and its title. Loans validates the receipt ID and Catalog validates its record before returning a successful response. E binds the worked mechanical evidence to I2 and its source tree. At V2 a separate reviewer traces refusal and successful response, verifies the correction and closes ordinary fan-in warning W1. One module, `api/loans.ts`, imports Catalog against the fixture warning threshold of zero. This allowed reader leaves eligibility and the public guarantee with the approved owners. A changed owner or promise would return to the maintainer. The accept gate now returns 0, making the submission ready for the maintainer. A records the maintainer's subsequent acceptance and cites V2.
 
 ## From acceptance to the next model
 
 At A the accepted response includes the title, but `architecture/model.json` still lists only the receipt identifier. Archive must wait. S records both fields, the owning context, operation, reason and references to P, V2 and A. In the ownership-transfer example the same comparison is `prices: Loans → Catalog`. A model still naming Loans fails the sync condition even if the new owner's code, checks and conformance verdict are correct.
 
-The integration supplies prompts with `rules.design` and advisory instructions with `operations.apply.guidance` and `operations.archive.guidance`. At each transition it invokes the corresponding Harness gate. A direct native Archive can succeed with complete OpenSpec artifacts even if the model is stale. CI checks the same change ID, submitted source and receipts at the final path. At S the archive gate can permit the native operation. At Z the original design and contract are in the dated archive directory, the canonical requirement is in `openspec/specs/receipt-response/spec.md`, and the project-owned records remain under `architecture/decisions/receipt-title/`.
+The integration supplies prompts with `rules.design` and advisory instructions with `operations.apply.guidance` and `operations.archive.guidance`. At each transition it invokes the corresponding Harness gate. A direct native Archive can succeed with complete OpenSpec artifacts even if the model is stale. CI checks the same change ID, submitted source and receipts at the final path. At X the change records a locator for S and the exact model path in `model-sync.json`. With this chain the archive gate can permit the native operation. At Z the original design and contract are in the dated archive directory, the canonical requirement is in `openspec/specs/receipt-response/spec.md`, and the project-owned records remain under `architecture/decisions/receipt-title/`.
 
 | Diff after I2 | Can E still support the reviewed implementation? |
 | --- | --- |
@@ -52,13 +52,14 @@ The integration supplies prompts with `rules.design` and advisory instructions w
 | Relocate the change at Z | Resolve its stable ID and compare the archived obligation contents to D. Verify the canonical result and reachability of records. A path-only move preserves the matching evidence. |
 | Edit implementation, an in-scope source root, tool lock, selected contract or effective policy | The recorded input identity is stale. Produce a new check, review the changed inputs and renew approval when an obligation changes. Moving the accepted base also requires fresh evidence. |
 
-The exercise checks the Git ancestry, the actual code tree from I2 through Z, the stale pre-sync model at A, the presence of the canonical specification and retrieval of versioned records after relocation. The following locators can be verified in the retained repository. Replace the labels with the full IDs printed by the exercise.
+The exercise checks the Git ancestry, the actual code tree from I2 through Z, the stale pre-sync model at A, the canonical requirement against the original delta and retrieval of versioned records after relocation. Starting in the dated archive directory, read `model-sync.json`, resolve its commit and path, then follow that model's approval, verdict and acceptance references. This still retrieves the right model after another feature changes it at HEAD. The following locators can be verified in the retained repository. Replace the labels with the full IDs printed by the exercise.
 
 | Object | Git locator |
 | --- | --- |
 | Approved design and selected response | `D:openspec/changes/receipt-title/design.md` and `D:openspec/changes/receipt-title/contract.json` |
 | Decision and conformance | `P:architecture/decisions/receipt-title/approval.json` and `V2:architecture/decisions/receipt-title/verdict.json` |
 | Acceptance and synced model | `A:architecture/decisions/receipt-title/acceptance.json` and `S:architecture/model.json` |
+| Forward reference from the archived change | `Z:openspec/changes/archive/<archive-date>-receipt-title/model-sync.json` points to `S:architecture/model.json`. |
 | Archived feature | `Z:openspec/changes/archive/<archive-date>-receipt-title/` |
 
 A reviewer can use `git show <revision>:<path>` for any file and `git merge-base --is-ancestor <earlier> <later>` for recorded order. These checks show the contents of the retained history. Off-branch work and identity control remain outside that evidence.
