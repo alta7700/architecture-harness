@@ -8,6 +8,20 @@ import { chromium } from 'playwright';
 import { connectDatabase } from '../apps/api/src/database.ts';
 import { createHttpApp } from '../apps/api/src/http.ts';
 
+import contract from '../contracts/openapi.json' with { type: 'json' };
+
+test('published identifier patterns accept library IDs and reject zero bytes', () => {
+  const pattern =
+    contract.paths['/v1/copies'].post.requestBody.content['application/json'].schema.properties.bookId
+      .pattern;
+  const shelfPattern = contract.paths['/v1/shelves/{shelfId}'].get.parameters[0].schema.pattern;
+  for (const published of [pattern, shelfPattern]) {
+    const identifier = new RegExp(published, 'u');
+    for (const valid of ['A-01', 'BK-101', 'CP-00001', '未登録']) assert.ok(identifier.test(valid));
+    assert.equal(identifier.test('A\u0000'), false);
+  }
+});
+
 test('physical copies survive intake, a new connection and a fresh React shelf view', async (t) => {
   assert.ok(process.env.DATABASE_URL, 'Set DATABASE_URL to a disposable database ending in _test');
   const pool = connectDatabase();

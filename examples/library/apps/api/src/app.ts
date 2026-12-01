@@ -4,7 +4,7 @@ import { createCatalog } from './catalog/public.ts';
 import { assembleStorage } from './bootstrap/storage.ts';
 
 // PostgreSQL text identifiers cannot contain a zero byte.
-const id = z.string().min(1).max(64).regex(/^[^\u0000]+$/u);
+const id = z.string().min(1).max(64).regex(/^[^\u0000]+$/);
 const copy = z.object({ copyId: id, bookId: id });
 const shelf = z.object({
   shelfId: id,
