@@ -19,7 +19,7 @@ A exports a public function that accepts B's public type. B calls that function.
 
 Classify an edge using the approved compiler settings. With TypeScript 5.9.3 and `verbatimModuleSyntax`, `import type {Label}` disappeared from the emitted module, while `import {type Label}` emitted an empty import that still loads B. Label the latter edge as a runtime dependency in its witness. In the probe, dependency-cruiser labeled both edges `type-only`. With `tsPreCompilationDeps: "specify"` only the fully erased edge also had `pre-compilation-only`. Compare the observed classification with actual compiler output in the acceptance fixture. Exercise inline and whole-statement type imports with verbatim emit on and off.
 
-On 2026-12-01 the maintainer accepted both source-graph definitions in [PR #5 at 78c2ef0](https://github.com/alta7700/architecture-harness/commit/78c2ef0398aef8a9202459c49fff184082387181). The public-entry rule also applies to foreign internal types. Budget severity and hard thresholds come from the approved project binding.
+On 2026-12-01 the maintainer accepted both source-graph definitions for the proposal reviewed at [PR #5 revision 78c2ef0](https://github.com/alta7700/architecture-harness/commit/78c2ef0398aef8a9202459c49fff184082387181). The public-entry rule also applies to foreign internal types. Budget severity and hard thresholds come from the approved project binding.
 
 ## Decisions
 

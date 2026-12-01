@@ -18,10 +18,10 @@ The installable CLI SHALL accept full base and candidate commit IDs, an optional
 - **THEN** the report names the missing capability and exits 2 even if every available adapter succeeds.
 
 ### Requirement: TypeScript dependency witnesses
-The check SHALL resolve TypeScript edges, label erased and runtime dependencies, and enforce layer direction and public entries for both. It SHALL detect cycles on the source context graph and show the witness edges. For each bound module it SHALL list and count distinct imported contexts once each, including contexts used only through types.
+For each resolved in-scope TypeScript edge the report SHALL identify its source path, resolved target path and kind (erased or runtime). The check SHALL enforce layer direction and public entries for both kinds. It SHALL detect cycles on the source context graph and show the witness edges. For each bound module it SHALL list and count distinct imported contexts once each, including contexts used only through types.
 
 #### Scenario: Two public edges form a cycle only in the source graph
-- **WHEN** A uses only a public type from B and B imports a public value from A, and both directions are individually allowed
+- **WHEN** the approved compiler settings fully erase A’s import of B’s public type, B imports a public value from A, and both directions are individually allowed
 - **THEN** the report shows the source cycle A → B → A with both witnesses, labels A → B as type-only and B → A as a runtime dependency, and records a blocking cycle. With complete required evidence the CLI exits 1.
 
 #### Scenario: Type-only and mixed imports contribute to coupling
