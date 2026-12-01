@@ -48,6 +48,11 @@ The feature SHALL let a user transfer an existing copy to a different shelf with
 - **WHEN** two different source copies concurrently request the destination's final space
 - **THEN** one succeeds and one receives the capacity refusal. Fresh reads show one placement per copy, the refused copy on its source shelf and occupancy within capacity.
 
+#### Scenario: Intake and transfer contend for one space
+
+- **WHEN** a move holds the destination's last space in an open transaction and an intake reaches the same destination through an independent database session
+- **THEN** the test observes actual contention, releases the first transaction and verifies one success and one capacity refusal. A refused intake creates no copy. Final persisted placements respect capacity. Bypassing the intake serialization fails the control.
+
 ### Requirement: Establish the writer and targets independently of imports
 
 The checker SHALL inventory write-capable paths in the adopted scope, resolve the acting context and every possible target against a unique owner, and retain witnesses. A complete check with a foreign write SHALL exit 1. Unknown ownership, unsupported access or incomplete coverage SHALL yield exit 2 and preserve independently confirmed violations.
@@ -62,6 +67,11 @@ The checker SHALL inventory write-capable paths in the adopted scope, resolve th
 - **WHEN** an in-scope writer uses an unclassified persistence path, an unbounded target or a target with ambiguous ownership
 - **THEN** the report names the missing evidence and exits 2. A separate known foreign write in the same revision remains visible.
 
+#### Scenario: A database-side effect crosses ownership
+
+- **WHEN** an otherwise permitted Storage write fires an unclassified database trigger that modifies Catalog
+- **THEN** the checker identifies the affected write site and trigger, reports incomplete OWN-01 evidence and exits 2. The direct Storage table alone cannot establish complete coverage.
+
 ### Requirement: Verify public contracts and actual consumers
 
 The profile SHALL derive versioned OpenAPI and client types from backend operation definitions and verify registered-operation coverage, artifact freshness, compatibility with accepted guarantees and a real React caller compiled against fresh output. Public behavior tests SHALL exercise success and refusal against the running application.
@@ -75,6 +85,16 @@ The profile SHALL derive versioned OpenAPI and client types from backend operati
 
 - **WHEN** a registered route is missing from contract evidence, or a separately tested mutation removes the copy from its original shelf before returning a refusal
 - **THEN** missing route evidence yields exit 2. The mutation can pass static architecture and contract checks, but the public refusal test observes the wrong state and holds conformance.
+
+#### Scenario: A mounted route escapes contract generation
+
+- **WHEN** a route under a known mounted prefix is omitted from the generated inventory, or the mount path cannot be statically determined
+- **THEN** the checker identifies the affected route or unresolved registration site and exits 2 even when the remaining routes generate and the React caller compiles.
+
+#### Scenario: The move route loses its refusal contract
+
+- **WHEN** the implemented transfer route keeps its success response but drops the agreed 409 response or widens its guaranteed refusal code
+- **THEN** complete evidence of the broken obligation yields exit 1. An unresolved schema reference or missing required comparison yields exit 2 and identifies the unmet evidence.
 
 ### Requirement: Complete one traceable feature cycle
 
