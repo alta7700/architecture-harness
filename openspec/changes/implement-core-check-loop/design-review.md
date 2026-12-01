@@ -1,6 +1,8 @@
 # Independent design review
 
-**Ready for the maintainer's decision.** An independent reviewer examined the [submitted design revision](https://github.com/alta7700/architecture-harness/tree/fa10cecdb678be985e3ddd5db3bd861a1975ec26/openspec/changes/implement-core-check-loop) against the [accepted architecture](https://github.com/alta7700/architecture-harness/tree/af9a76e10b17be0b072a89bd8a1e9dc17450671b/docs/architecture). Both review findings are closed. At that review, the cycle and coupling choices were open.
+## Initial proposal review
+
+**Verdict at fa10cec.** An independent reviewer examined the [submitted design revision](https://github.com/alta7700/architecture-harness/tree/fa10cecdb678be985e3ddd5db3bd861a1975ec26/openspec/changes/implement-core-check-loop) against the [accepted architecture](https://github.com/alta7700/architecture-harness/tree/af9a76e10b17be0b072a89bd8a1e9dc17450671b/docs/architecture). Both review findings are closed. At that review, the cycle and coupling choices were open.
 
 | Reviewed scope | Immutable Git object |
 | --- | --- |
@@ -20,4 +22,12 @@ The named change and full workspace passed OpenSpec 2.2.0 strict validation (six
 
 On 2026-12-01 the maintainer selected both source-graph recommendations in the [reviewed PR revision](https://github.com/alta7700/architecture-harness/commit/78c2ef0398aef8a9202459c49fff184082387181). Under DEP-01 a cycle with a fully erased type import still blocks. Under BUD-01 a target context contributes one when imported only for types and still contributes one after a value import is added.
 
-An independent reviewer checked [the exact decision diff](https://github.com/alta7700/architecture-harness/compare/78c2ef0398aef8a9202459c49fff184082387181...28d8ffb0851d40744099856a50f7a437e5f1e10e). The reviewer confirmed that the final scenarios implement both decisions, preserve the resolved source and target paths and edge kind, and retain the original delivery scope. Strict OpenSpec validation passed for the change and all six workspace items. Implementation approval for the eight tasks is the remaining decision.
+An independent reviewer checked [the exact decision diff](https://github.com/alta7700/architecture-harness/compare/78c2ef0398aef8a9202459c49fff184082387181...28d8ffb0851d40744099856a50f7a437e5f1e10e). The reviewer confirmed that the final scenarios implement both decisions, preserve the resolved source and target paths and edge kind, and retain the original delivery scope. Strict OpenSpec validation passed for the change and all six workspace items. At that revision eight tasks awaited implementation approval.
+
+## Revised business-module boundary
+
+**Ready for maintainer approval.** The independent reviewer checked the [material revision since the previous handoff](https://github.com/alta7700/architecture-harness/compare/0a8a71c097e55e3a8e09b78d4761fbf50f8fc0c2...8b42a696be3ba3840d9f05ff6e723b8174268440). The reviewed [design and task set](https://github.com/alta7700/architecture-harness/tree/8b42a696be3ba3840d9f05ff6e723b8174268440/openspec/changes/implement-core-check-loop) includes six added requirements, nineteen scenarios and nine implementation tasks. The maintainer's clarifications supply the new boundary. Implementation awaits approval of this revised proposal.
+
+The reviewer reproduced a counterexample with TypeScript 5.9.3 and dependency-cruiser 18.9.0. Importing an interface and importing a function solely for a type query both erased the import and produced the same file-edge classification. The revised scenarios require identification of the exported symbol as well as the emitted edge. They also cover private-factory access by the common entry and a successful assembled checkout whose reservation can be observed through the original Warehouse instance.
+
+The reviewer verified the public-type, cycle and coupling controls, per-consumer wiring, isolated forbidden bootstrap edges, and separate behavior tests. Payments and outbox delivery remain illustrative. Both findings from the first review of this revision are closed. The change and workspace passed OpenSpec 2.2.0 strict validation (six workspace items), and Git's whitespace check passed.
