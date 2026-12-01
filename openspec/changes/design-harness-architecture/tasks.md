@@ -15,7 +15,7 @@ Begin after the maintainer approves the reviewed Phase 3 design and the three ca
 
 ## 3. Exercise the change lifecycle
 
-- [ ] 3.1 Carry a synthetic obligation through a functional delta, review, approval, Apply and conformance. Show exact design and contract references, a transitive reference change, unrelated and editorial edits, a material edit, an uncertain edit and a new out-of-scope promise in the same feature. Challenge late approvals and a history rewrite that loses the pre-Apply checkpoint. Exercise an ordinary warning disposition and a semantic deviation corrected after review.
+- [ ] 3.1 Carry a synthetic obligation through a functional delta, review, approval, Apply and conformance. Show exact design and contract references, a transitive reference change, unrelated and editorial edits, a material edit, an uncertain edit and a new out-of-scope promise in the same feature. Exercise a second checkpoint after authorized work, once before and once after the new promise was implemented. Challenge late approvals and a history rewrite that loses the pre-Apply checkpoint. Exercise an ordinary warning disposition and a semantic deviation corrected after review.
 - [ ] 3.2 Walk the acceptance, sync and archive gates with stale and current model values. Demonstrate which evidence survives receipt-only and archive-only changes, and which input changes require rerunning checks. Verify the decision, versioned model and verdict are locatable after relocation. Distinguish native advisory guidance from the Harness verdict.
 
 ## 4. Review the Phase 3 delivery

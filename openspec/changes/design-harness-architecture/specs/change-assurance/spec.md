@@ -21,6 +21,10 @@ The integration SHALL use one change for the functional spec, architectural delt
 - **WHEN** the functional or implementation delta adds a public guarantee outside all originally approved selectors
 - **THEN** the prior decision covers its original scope and the expanded feature is held for independent review and maintainer approval before further implementation or acceptance.
 
+#### Scenario: A second checkpoint follows authorized work
+- **WHEN** an independently reviewed extension is approved after implementation of the first obligation has begun
+- **THEN** the second checkpoint can retain work covered by the first decision. The reviewer verifies the new obligation was unimplemented through that checkpoint and its implementation descends from it. If the earlier code already implements the extension, the late decision cannot qualify that submission.
+
 #### Scenario: A referenced response definition changes
 - **WHEN** an edit to a referenced definition permits a response previously excluded, even though its referring operation is unchanged
 - **THEN** the workflow identifies the affected obligation and holds Apply for independent review and renewed maintainer approval. Doubt about equivalent outcomes follows the same path.
