@@ -2,6 +2,10 @@
 
 **Ready for maintainer acceptance.** On 2026-12-01 an independent implementation reviewer checked the [full delivery diff](https://github.com/alta7700/architecture-harness/compare/40dab509a9da72943262596730d7fb7c35afd27a...932316c412bb74a46ef22cf36e3925cca43e8e1d) against the approved design, eight requirements and all 22 scenarios. The [approval checkpoint](https://github.com/alta7700/architecture-harness/commit/ac80901e71968bf3fb80d0857ad6cb59d186105f) precedes implementation. The reviewed implementation is `932316c412bb74a46ef22cf36e3925cca43e8e1d`, with [architecture tree](https://github.com/alta7700/architecture-harness/tree/932316c412bb74a46ef22cf36e3925cca43e8e1d/docs/architecture) `c3d16c06eff96784e5b713c4a110d6d7a2cd6c22`. The final independent verdict reported no outstanding findings.
 
+## Maintainer acceptance
+
+On 2026-12-01 the maintainer accepted [Phase 3 at b409d3e](https://github.com/alta7700/architecture-harness/commit/b409d3e4e3c1b5c529252fb953b853fffbb9a2ad) following the independent verdict above. The [accepted architecture model](https://github.com/alta7700/architecture-harness/tree/b409d3e4e3c1b5c529252fb953b853fffbb9a2ad/docs/architecture) has Git tree ID `c3d16c06eff96784e5b713c4a110d6d7a2cd6c22`. The named change validation below reproduces the active submission at that commit. After archive, run `openspec validate --all --strict` to validate the canonical specifications.
+
 ## Findings closed before handoff
 
 1. The first receipt implementation accepted a numeric identifier and a null title even though its approved success response required strings. The corrected handler checks its inputs and the fixture executes both negative controls, the permitted result and a reserved-item refusal.
