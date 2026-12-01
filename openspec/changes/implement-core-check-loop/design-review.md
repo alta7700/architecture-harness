@@ -31,3 +31,7 @@ An independent reviewer checked [the exact decision diff](https://github.com/alt
 The reviewer reproduced a counterexample with TypeScript 5.9.3 and dependency-cruiser 18.9.0. Importing an interface and importing a function solely for a type query both erased the import and produced the same file-edge classification. The revised scenarios require identification of the exported symbol as well as the emitted edge. They also cover private-factory access by the common entry and a successful assembled checkout whose reservation can be observed through the original Warehouse instance.
 
 The reviewer verified the public-type, cycle and coupling controls, per-consumer wiring, isolated forbidden bootstrap edges, and separate behavior tests. Payments and outbox delivery remain illustrative. Both findings from the first review of this revision are closed. The change and workspace passed OpenSpec 2.2.0 strict validation (six workspace items), and Git's whitespace check passed.
+
+## Maintainer approval before Apply
+
+On 2026-12-01 the maintainer explicitly approved [PR #5 at e89bf65](https://github.com/alta7700/architecture-harness/commit/e89bf65ae9eab23c9483f402dca63e494c2217ac) and authorized implementation. This checkpoint binds the reviewed design, six requirements, nineteen scenarios and nine delivery tasks at that revision. The maintainer requested an acceptance handoff after independent implementation review.
