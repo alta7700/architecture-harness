@@ -1,0 +1,96 @@
+# Greenfield TypeScript profile
+
+## Purpose
+
+Give a maintainer a reusable way to adopt a TypeScript backend and React profile, approve one feature and verify its architecture against the running application.
+
+## ADDED Requirements
+
+### Requirement: Adopt a project from workspace evidence
+
+The profile SHALL discover candidate workspaces, present evidence for their roles and record the selected roots, boundaries, write owners, operations, capabilities and tool pins in Git. Its first feature check SHALL require an independently reviewed project revision and an explicit maintainer adoption.
+
+#### Scenario: An uncertain React workspace
+
+- **WHEN** a repository contains two TypeScript workspaces and the detected evidence cannot establish which is the React client
+- **THEN** onboarding presents the evidence and asks the maintainer to resolve the client binding. The feature check remains incomplete until all required bindings, pins and adoption are present.
+
+#### Scenario: Onboard the baseline and reuse the profile
+
+- **WHEN** the maintainer adopts the reviewed library baseline, or later approves a change limited to one binding
+- **THEN** the report identifies the accepted inputs and applies the selected scope. Unrelated bindings retain their values. A control that renames the library paths and dataset identifiers through reviewed bindings exercises the same adapters.
+
+### Requirement: Run a useful library before introducing transfer
+
+The reference library SHALL distinguish a book description from each physical copy. Its baseline SHALL accept a copy of a known title onto a shelf with room and display persisted shelf contents in a React screen backed by the public API. The baseline SHALL precede the transfer design checkpoint.
+
+#### Scenario: Two copies of one title
+
+- **WHEN** two physical copies of one title are accepted and the user reloads the shelf screen
+- **THEN** the API and React screen show the two distinct copy identifiers on their assigned shelves. The baseline exposes intake and shelf viewing. Transfer becomes available only in the subsequent feature revision.
+
+### Requirement: Preserve placement when moving a copy
+
+The feature SHALL let a user transfer an existing copy to a different shelf with room. It SHALL preserve a unique placement for each copy and enforce the target's capacity. On a full destination the public operation SHALL refuse the transfer and the UI SHALL show the reason.
+
+#### Scenario: A successful move is visible from both shelves
+
+- **WHEN** a user moves one of two copies of the same book to a shelf with room
+- **THEN** a fresh read of both shelves shows exactly that copy at the destination, absent from the source. Its sibling and all other placements retain their previous locations.
+
+#### Scenario: A full shelf refuses without losing the copy
+
+- **WHEN** the user attempts the move to a full destination
+- **THEN** the UI identifies the capacity refusal, the API reports the agreed refusal outcome, and fresh reads after the request show both shelves in their original state.
+
+#### Scenario: Two moves compete for the last space
+
+- **WHEN** two different source copies concurrently request the destination's final space
+- **THEN** one succeeds and one receives the capacity refusal. Fresh reads show one placement per copy, the refused copy on its source shelf and occupancy within capacity.
+
+### Requirement: Establish the writer and targets independently of imports
+
+The checker SHALL inventory write-capable paths in the adopted scope, resolve the acting context and every possible target against a unique owner, and retain witnesses. A complete check with a foreign write SHALL exit 1. Unknown ownership, unsupported access or incomplete coverage SHALL yield exit 2 and preserve independently confirmed violations.
+
+#### Scenario: A permitted source graph contains a forbidden write
+
+- **WHEN** Storage updates placement through its public operation, or an isolated Catalog implementation directly updates the same dataset through its own handle with a clean import graph
+- **THEN** the owner write passes and the foreign write fails with actor, target, owner and source location. The CI job propagates each actual checker exit.
+
+#### Scenario: The target or acting context is uncertain
+
+- **WHEN** an in-scope writer uses an unclassified persistence path, an unbounded target or a target with ambiguous ownership
+- **THEN** the report names the missing evidence and exits 2. A separate known foreign write in the same revision remains visible.
+
+### Requirement: Verify public contracts and actual consumers
+
+The profile SHALL derive versioned OpenAPI and client types from backend operation definitions and verify registered-operation coverage, artifact freshness, compatibility with accepted guarantees and a real React caller compiled against fresh output. Public behavior tests SHALL exercise success and refusal against the running application.
+
+#### Scenario: Generated files hide a renamed field
+
+- **WHEN** a candidate renames a guaranteed shelf response field used by the React screen and retains the old schema and types
+- **THEN** regeneration exposes stale outputs, compatibility reports the affected operation and the unchanged caller fails against the fresh types. A break in an unused guaranteed field still fails compatibility.
+
+#### Scenario: Missing coverage and a graph-clean behavior defect
+
+- **WHEN** a registered route is missing from contract evidence, or a separately tested mutation removes the copy from its original shelf before returning a refusal
+- **THEN** missing route evidence yields exit 2. The mutation can pass static architecture and contract checks, but the public refusal test observes the wrong state and holds conformance.
+
+### Requirement: Complete one traceable feature cycle
+
+The library SHALL carry transfer through one OpenSpec change from a reviewed brief and pre-Apply decision to executable evidence, independent conformance review, explicit maintainer acceptance, synchronized model and native archive. The same deterministic checks and revision identities SHALL be usable locally and in CI.
+
+#### Scenario: A stale or late decision holds Apply
+
+- **WHEN** artifacts are ready but a reviewed transfer obligation lacks a timely approval, its capacity or response guarantee changes, or equivalence remains uncertain
+- **THEN** the workflow holds Apply or further implementation and identifies the affected obligation. An independently justified editorial correction may retain approval of the same meaning.
+
+#### Scenario: Acceptance and closure can be reconstructed
+
+- **WHEN** the reviewed implementation and evidence match the approved obligations, the maintainer accepts the feature, and the model records the accepted change
+- **THEN** the archive identifies the exact reviewed design, approval checkpoint, implementation, checks, conformance, acceptance and model revision. A stale model holds Archive. A native archive that skips the Harness checks cannot obtain a passing workflow verdict.
+
+#### Scenario: The approved toolchain governs local and hosted evidence
+
+- **WHEN** a candidate changes its own scripts, pins or required scope without an approved decision
+- **THEN** the local and hosted checks use the accepted runner, detect the policy amendment and compare the same Git inputs. A missing required adapter or unverified tool identity makes the result incomplete.

@@ -1,0 +1,27 @@
+# Proposal
+
+## Why
+
+Phase 4 can check imports and budgets in committed TypeScript. It cannot yet tell whether Catalog directly changed a copy's shelf, whether the React screen still understands the backend, or whether the maintainer approved the move before it was implemented. A library makes all three questions observable. A transfer that loses a copy on refusal can pass both the import graph and the typechecker.
+
+## What Changes
+
+- Deliver a reusable greenfield TypeScript backend and React profile. Guide the maintainer through workspace discovery, domain boundaries, write owners and public contracts. Record the reviewed inputs in Git.
+- Supply a runnable, synthetic library inside the Harness repository. Its **baseline** accepts a physical copy of a known title onto a shelf and displays a shelf in React. Catalog owns bibliographic records. Storage owns physical copies, shelves, capacity and placement.
+- Take exactly one new library feature through the supported OpenSpec workflow: moving an existing copy between shelves. After success it appears exactly once on the destination. If the destination is full, the user sees the refusal and the copy stays on its original shelf.
+- Extend the existing check and report with writer ownership, generated contract freshness, compatibility and typechecking of a real React consumer. Exercise Apply, conformance, acceptance and archive on retained Git revisions. The versioned profile also runs directly in CI.
+- Use this pilot to collect ordinary implementation and review evidence. The comparative benchmark remains a Phase 6 decision for the maintainer.
+
+## Capabilities
+
+### New Capabilities
+
+- `greenfield-typescript-profile` packages the onboarding, checks and lifecycle integration for a new TypeScript/React project and demonstrates them on the library.
+
+### Modified Capabilities
+
+The profile implements the existing project-policy-resolution, architecture-verification and change-assurance contracts. Their canonical requirements continue to govern adoption, report precedence and decision authority.
+
+## Impact
+
+The implementation extends the existing driver and profile adapters, adds a pinned profile toolchain, and supplies a small backend, React client and executable fixture histories. The Harness repository keeps its [adopted Phase 4 checker and rules](https://github.com/alta7700/architecture-harness/blob/707326460e2beebe409b4461c6a6045e62845d03/docs/adr/0003-core-check-adoption.md). This proposal requests approval of the Phase 5 design. The library's profile adoption, transfer design approval and transfer acceptance have their own decision points.
