@@ -20,6 +20,6 @@ Begin after the maintainer approves the reviewed Phase 3 design and the three ca
 
 ## 4. Review the Phase 3 delivery
 
-- [ ] 4.1 Have an independent reviewer trace all capability scenarios to the design and worked records. Record the reviewed revision, observed checks, expected future runtime behavior and remaining limitations. Present the reviewed architecture and the scope of the next implementation milestone to the maintainer for acceptance.
+- [x] 4.1 Have an independent reviewer trace all capability scenarios to the design and worked records. Record the reviewed revision, observed checks, expected future runtime behavior and remaining limitations. Present the reviewed architecture and the scope of the next implementation milestone to the maintainer for acceptance.
 
 After maintainer acceptance, sync the affected records, archive the change and verify the canonical specifications and evidence links from their final locations.
