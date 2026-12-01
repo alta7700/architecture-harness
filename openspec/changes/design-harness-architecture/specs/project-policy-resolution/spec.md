@@ -9,6 +9,10 @@ Let a maintainer inspect how shared standards and local decisions determine the 
 ### Requirement: Reviewable project adoption
 The Harness SHALL present workspace detection evidence and record the maintainer's selected profile, context boundaries, public entries, dataset owners and required capabilities in Git. Targeted onboarding SHALL preserve approved decisions outside the selected scope.
 
+#### Scenario: A new project has no approved base
+- **WHEN** a contributor proposes initial bindings and pins in a repository with no prior policy
+- **THEN** the feature check stays incomplete until an independent reviewer examines that onboarding revision and the maintainer adopts it. The resulting decision identifies the first accepted base for a subsequent candidate.
+
 #### Scenario: An ambiguous workspace
 - **WHEN** a manifest suggests TypeScript but the evidence does not establish a React client or its workspace
 - **THEN** the project receives a candidate with its evidence and a question about the missing binding before adopting that profile.
@@ -26,4 +30,4 @@ Effective policy SHALL identify the revision and source of each rule, project bi
 
 #### Scenario: A rule disappears from candidate policy
 - **WHEN** a feature deletes a required checker, drops its applicable source root or copies an exception approved for another change
-- **THEN** resolution against the approved policy identifies the difference, applies the original requirement and reports any missing evidence.
+- **THEN** resolution against the approved policy identifies the difference, applies the original requirement and reports any missing evidence. An unapproved policy edit blocks the candidate even when every checker under the old policy passes. An expired exception cannot alter the verdict.

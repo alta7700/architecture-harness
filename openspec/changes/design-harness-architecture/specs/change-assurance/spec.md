@@ -13,6 +13,14 @@ The integration SHALL use one change for the functional spec, architectural delt
 - **WHEN** OpenSpec reports its prerequisites ready and the decision for the reviewed obligations is missing or belongs to a prior revision with a material edit
 - **THEN** the Harness workflow holds Apply and reports the missing decision or changed obligation.
 
+#### Scenario: Approval appears after implementation
+- **WHEN** the decision was first recorded after the implementation, or the pre-Apply checkpoint already contains feature implementation
+- **THEN** the submitted change lacks the required sequence and is held. When retained evidence of ordering cannot be verified after a history rewrite, the result is incomplete.
+
+#### Scenario: The feature gains a new promise
+- **WHEN** the functional or implementation delta adds a public guarantee outside all originally approved selectors
+- **THEN** the prior decision covers its original scope and the expanded feature is held for independent review and maintainer approval before further implementation or acceptance.
+
 #### Scenario: A referenced response definition changes
 - **WHEN** an edit to a referenced definition permits a response previously excluded, even though its referring operation is unchanged
 - **THEN** the workflow identifies the affected obligation and holds Apply for independent review and renewed maintainer approval. Doubt about equivalent outcomes follows the same path.

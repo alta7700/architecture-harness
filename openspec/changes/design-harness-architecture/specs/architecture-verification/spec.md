@@ -49,3 +49,7 @@ For the reference profile the backend-owned definition SHALL determine the expor
 #### Scenario: The sample client never reads the field
 - **WHEN** a public field is removed and the representative client still compiles
 - **THEN** the compatibility check reports the affected operation against the approved contract even with a passing client result.
+
+#### Scenario: One incompatibility has an approved transition
+- **WHEN** the maintainer authorizes a particular operation and version change and the baseline comparison finds a second breaking difference
+- **THEN** both findings remain visible. Only the approved difference can be closed after verifying its transition evidence and support obligations. A still-supported consumer broken by retirement or an unapproved second break blocks acceptance. Missing required transition evidence is incomplete.
