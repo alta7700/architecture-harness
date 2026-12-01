@@ -37,6 +37,8 @@ B is the accepted project revision. D contains the proposed spec, design and con
 
 At I1 the implementation in `api/loans.ts:1` checks only whether the book was withdrawn. The owner in `api/catalog.ts:1` also rejects reservations. An unwithdrawn, reserved book therefore produces an improper receipt even if the graph is green. V1 records both locations, the failed obligation and a hold on acceptance.
 
+This Phase 3 history preserves the public-import rule that governed its synthetic revisions. Under the [adopted first-profile rule](../adr/0003-core-check-adoption.md), a direct import of Catalog's lookup would block with DEP-01. The Loans bootstrap supplies that lookup to the factory.
+
 I2 uses Catalog's public lookup and its title. Loans validates the receipt ID and Catalog validates its record before returning a successful response. E binds the worked mechanical evidence to I2 and its source tree. At V2 a separate reviewer traces refusal and successful response, verifies the correction and closes ordinary fan-in warning W1. One module, `api/loans.ts`, imports Catalog against the fixture warning threshold of zero. This allowed reader leaves eligibility and the public guarantee with the approved owners. A changed owner or promise would return to the maintainer. The accept gate now returns 0, making the submission ready for the maintainer. A records the maintainer's subsequent acceptance and cites V2.
 
 ## From acceptance to the next model

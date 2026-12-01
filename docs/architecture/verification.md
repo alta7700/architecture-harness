@@ -10,7 +10,7 @@ Here `checkout.ts` imports a Catalog internal. Both required scopes are covered.
 
 | Independent mutation to that report or its inputs | Expected result |
 | --- | --- |
-| Route the import through Catalog's public entry, include the entry in expected and covered inventory, and remove G1 after a fresh scan. | 0, complete. |
+| Import a public Catalog type through its public entry in the permitted direction. Verify that the compiler erases the import and cover the entry in the fresh scan. | 0, complete. |
 | Start from that control, add a second permitted external context, and cover its new files. | 0, warning. Two distinct contexts exceed one. Record module, unit, value, threshold and severity. The reviewer must give a reasoned disposition before acceptance. |
 | Use the same measurement and an approved hard binding above one. | 1, BUD-01 error. A threshold of exactly two would pass for a measurement of two under the strict `>` comparison. |
 | Emit G1 with native JSON exit zero. | 1, report retains the adapter's zero and the finding. |
@@ -24,15 +24,17 @@ The result computed from complete required evidence is 1 if any blocking finding
 
 ## Graph and ownership witnesses
 
-The following cases use the library project. Paths in the graph rows are relative to `apps/api`. A project-approved binding chooses whether each dependency is allowed. Independently of the underlying analyzer's exit convention, the expected Harness exit is 1 for a complete scan with a blocking finding.
+The following cases apply the accepted first-profile business-module rules to the library project. Paths in the graph rows are relative to `apps/api`. A project-approved binding chooses whether each dependency is allowed. Independently of the underlying analyzer's exit convention, the expected Harness exit is 1 for a complete scan with a blocking finding.
 
 | Case | Witness in the candidate | Evidence and expected verdict |
 | --- | --- | --- |
-| Public import | `loans/application/checkout.ts → catalog/index.ts` | Loans → Catalog is permitted and the target is public. Clean control, 0. |
+| Erased public type | Loans imports two types from `catalog/public.ts` in the permitted direction. Both disappear from JavaScript. | One Catalog dependency. Clean control, 0. |
+| Direct public operation | Loans imports Catalog's public `canLend` operation, including an erased import solely for `typeof canLend`. | DEP-01, exit 1. The original Phase 3 public-import control gave 0. |
+| Injected public operation | The Loans bootstrap passes Catalog's public `canLend` function to the Loans factory. | The business-module call adds no source import. With complete clean evidence the graph exits 0. A separate public test exercises refusal. |
 | Direction | `catalog/domain/price.ts → catalog/adapter/store.ts` | The domain layer can depend only on domain. Record both endpoints and DEP-01, exit 1. |
 | Internal import | `loans/application/checkout.ts → catalog/domain/price.ts` | The permitted context direction still requires the public entry. DEP-01, exit 1. |
-| Context cycle | Retain the public import. A separate file imports `catalog/application/audit.ts → loans/index.ts`. Neither entry leads back to the importing file. | The file graph is acyclic. Its two witnessed context edges form Loans → Catalog → Loans. Report the cycle and the disallowed reverse direction, exit 1. |
-| Coupling | Loans imports Catalog twice and, after approved scoped onboarding and a permitted edge, Reservations once. | Count two distinct external contexts. An approved warning above one produces exit 0 with BUD-01. The same approved hard standard produces 1. |
+| Context cycle | Retain the erased public-type import. A separate Catalog file imports a public Loans type from `loans/public.ts`. Neither entry leads back to the importing file. | The file graph is acyclic. Its two witnessed context edges form Loans → Catalog → Loans. Report the cycle and the disallowed reverse direction, exit 1. |
+| Coupling | Loans imports public types from Catalog twice and, after approved scoped onboarding and a permitted edge, from Reservations once. All three imports disappear from JavaScript. | Count two distinct external contexts. An approved warning above one produces exit 0 with BUD-01. The same approved hard standard produces 1. |
 | Unresolved edge | A computed import in a required module has no finite set of resolved paths. | Identify the module and unresolved expression. Partial graph coverage yields 2. |
 
 For the write cases an approved change reassigns `prices` from Loans to Catalog. Catalog owns `titles`, Loans owns `receipts`. CI enumerates the project entry points, follows imports, finds all sites that acquire or accept a write handle, identifies the logical actor through wrapper calls and resolves all possible targets. The database role can be shared. Coverage assumes the profile can classify every persistence dependency and obtain a closed inventory for the supported source language.
@@ -40,7 +42,7 @@ For the write cases an approved change reassigns `prices` from Loans to Catalog.
 | Call or mutation | Actor and targets | Expected CI evidence |
 | --- | --- | --- |
 | Catalog's registered store updates prices | Catalog → {prices} | One owner matches. Clean, 0. |
-| Loans calls Catalog.changePrice, which validates its command and writes through Catalog's store | Catalog performs the write to {prices} | The consumer crosses an approved public operation. The underlying owner write passes, 0. |
+| Loans calls the injected Catalog.changePrice operation, which validates its command and writes through Catalog's store | Catalog performs the write to {prices} | The consumer crosses an approved public operation. The underlying owner write passes, 0. |
 | Loans' store still updates prices directly after the move | Loans → {prices} | A known foreign write produces OWN-01, exit 1. Reassigning ownership requires this failing control and the passing new-owner control. |
 | Catalog uses a shared helper for prices or titles | Catalog → {prices, titles} | Resolve both argument values and their owners. Both are Catalog's, 0. |
 | The same helper can also reach receipts | Catalog → {prices, receipts} | Retain the receipts witness and call chain. One foreign destination makes the result 1. |
@@ -48,7 +50,7 @@ For the write cases an approved change reassigns `prices` from Loans to Catalog.
 | Prices has zero or two owners, or a shared helper's acting context cannot be derived | Dataset or actor lacks a unique binding | Record the affected dataset or call site and candidate bindings, exit 2. |
 | A newly reachable module opens an unmodeled driver or passes its handle to unclassified code | Coverage lacks the new path | Identify the entry, module and unresolved capability, exit 2. A known foreign write elsewhere still appears in the report. |
 
-These write verdicts are profile acceptance cases. The [Research graph probe](../research/phase-1/findings/A05.md) exercises the import cases with dependency-cruiser 18.9.0. Its native exits for clean, direction, internal import and cycle are 0, 1, 1 and 2. The [budget probe](../research/phase-1/findings/A06.md) demonstrates why JSON output needs inspection even when the tool exits zero.
+These write verdicts are profile acceptance cases. The [Research graph probe](../research/phase-1/findings/A05.md) records the historical native import results with dependency-cruiser 18.9.0. The [Phase 4 decision](../adr/0003-core-check-adoption.md) and [package verification](../../openspec/changes/archive/2026-12-01-implement-core-check-loop/verification.md) identify the current profile verdicts. Its native exits for clean, direction, internal import and cycle are 0, 1, 1 and 2. The [budget probe](../research/phase-1/findings/A06.md) demonstrates why JSON output needs inspection even when the tool exits zero.
 
 ## Trace a public guarantee
 

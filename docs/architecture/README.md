@@ -12,11 +12,11 @@ A maintainer approves the owner, operation and public guarantees for a feature. 
 | OpenSpec integration | Map one functional change, its design, decisions and architecture delta to a change ID and transition request. | Calls the same driver and core. Native OpenSpec owns artifact preparation, spec sync and archival. |
 | Project and reviewers | Own domain bindings, policy amendments, approval, warning dispositions and conformance. | Supply Git records. The implementing agent may propose or run a check. Only the maintainer adopts policy or accepts a feature. |
 
-One TypeScript package can contain these modules. Phase 4 delivers the direct CLI and a graph/budget adapter. Phase 5 adds greenfield onboarding, ownership and contract adapters and a full OpenSpec cycle. Missing applicable adapters yield incomplete verification.
+The adopted TypeScript package contains the CLI driver, core and graph/budget adapter. Phase 5 adds greenfield onboarding, ownership and contract adapters and a full OpenSpec cycle. Missing applicable adapters yield incomplete verification.
 
 ## One check on a laptop and in CI
 
-Suppose a reviewer receives a CI report for the target branch at B and feature head at I. The driver accepts two **full Git commit IDs**. The following illustrates its planned interface. In a project checkout, CI takes the base from the accepted target branch and the head from the submitted revision. A local reproduction uses those exact IDs from the report. Resolving a moving branch name again could change the result.
+Suppose a reviewer receives a CI report for the target branch at B and feature head at I. The driver accepts two **full Git commit IDs**. The `check` command is implemented. The `policy` and `gate` commands below describe the planned interface. In a project checkout, CI takes the base from the accepted target branch and the head from the submitted revision. A local reproduction uses those exact IDs from the report. Resolving a moving branch name again could change the result.
 
 ```sh
 architecture-harness check --base "$accepted_sha" --head "$candidate_sha" --change receipt-title --format json
@@ -37,4 +37,4 @@ architecture-harness gate apply --change receipt-title --base "$accepted_sha" --
 - [Verification](verification.md) derives the build verdicts for graph, write and contract cases.
 - [Feature lifecycle](lifecycle.md) follows a decision through an implementation correction, acceptance and model sync. Its disposable Git exercise produces explicit commit IDs for local and CI examples.
 
-The runnable Phase 4 slice starts with the same graph and budget inputs locally and in CI, a clean fixture and independent mutations. Apply it to the Harness itself as soon as its TypeScript source can be checked. Phase 5 adds the first complete project profile. The maintainer chooses when the later comparative benchmark begins.
+The Harness now uses its adopted runner for graph and budget checks. The first business profile permits fully erased public-type imports and wires runtime calls through consumer-specific bootstrap files. The [adoption decision](../adr/0003-core-check-adoption.md) records the source revision, boundaries and rationale. Phase 5 adds the first complete project profile. The maintainer chooses when the later comparative benchmark begins.

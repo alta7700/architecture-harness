@@ -1,17 +1,17 @@
 # Phase 4 acceptance evidence
 
-The maintainer approved the [design at e89bf65](https://github.com/alta7700/architecture-harness/tree/e89bf65ae9eab23c9483f402dca63e494c2217ac/openspec/changes/implement-core-check-loop). The [implementation diff](https://github.com/alta7700/architecture-harness/compare/e89bf65ae9eab23c9483f402dca63e494c2217ac...ae3e46f4549c3932143e165cf8f6b91f08b34aa9) ends at the proposed origin O, `ae3e46f4549c3932143e165cf8f6b91f08b34aa9`. The [GitHub PR run](https://github.com/alta7700/architecture-harness/actions/runs/46730682826) used the Phase 3 target `af9a76e10b17be0b072a89bd8a1e9dc17450671b` and that exact head. Its project change ID is `pr-5`.
+The maintainer approved the [design at e89bf65](https://github.com/alta7700/architecture-harness/tree/e89bf65ae9eab23c9483f402dca63e494c2217ac/openspec/changes/implement-core-check-loop). The [implementation diff](https://github.com/alta7700/architecture-harness/compare/e89bf65ae9eab23c9483f402dca63e494c2217ac...ae3e46f4549c3932143e165cf8f6b91f08b34aa9) ends at the adopted origin O, `ae3e46f4549c3932143e165cf8f6b91f08b34aa9`. The [GitHub PR run](https://github.com/alta7700/architecture-harness/actions/runs/46730682826) used the Phase 3 target `af9a76e10b17be0b072a89bd8a1e9dc17450671b` and that exact head. Its project change ID is `pr-5`.
 
-## What to adopt
+## Adopted inputs
 
-| Proposed input at O | Identity or setting |
+| Adopted input at O | Identity or setting |
 | --- | --- |
 | [Project binding](https://github.com/alta7700/architecture-harness/blob/ae3e46f4549c3932143e165cf8f6b91f08b34aa9/.architecture/project.json) | Git blob `98a7ab1512a71c8a1b9e9c3a5cca63afbc51dbda`. Driver → Core/Profile, Profile → Core. Coupling warnings above 2, 1 and 0 for Driver, Profile and Core respectively. Maximum function complexity warns above 10 in each component. |
 | [Package and exact pins](https://github.com/alta7700/architecture-harness/blob/ae3e46f4549c3932143e165cf8f6b91f08b34aa9/npm-shrinkwrap.json) | architecture-harness 0.1.0, graph-budget-slice@0.1.0. Lock blob `c77b2cb03813efbd10c87e018f5dfd3870aae6fb`. TypeScript 5.9.3, dependency-cruiser 18.9.0, ESLint 10.16.0 and @typescript-eslint/parser 8.71.0. |
 | Package manifest and TypeScript configuration | Git blobs `9a7a1450ec97ae6995582b362771d9ccb3af0516` and `0ec65a633085652ab2030d3be96289871a6e5388`. |
 | Installed tarball | Node 24.18.0. SHA-256 `2e6334de47b046b64da0185805b758e500198076cbf6d4399311cd7a4be1bc28`. |
 
-Maintainer adoption of O is a separate decision. At the current PR base the conformance job records incomplete verification and exits 2. A later PR targeting an adopted B can run the accepted checker. The project job reads its change ID from the trusted event number. It obtains source and dependencies for the runner from the reviewed origin reachable from B, then passes both event commits to that runner.
+On 2026-12-01 the maintainer accepted Phase 4 and approved O as the baseline for the checker and Harness rules. The [decision-only commit B](https://github.com/alta7700/architecture-harness/blob/06fc0edb89bb31197e752726fdf7e348fa66797a/.architecture/adoption.json) records the origin and reviewer with empty lists of exceptions, hard limits and scoped amendments. The [review handoff](https://github.com/alta7700/architecture-harness/commit/991293f5a02389da786d75f3f9ff9512d7f9c8d2) identifies the submission. At the original Phase 3 PR base the conformance job recorded incomplete verification and exited 2. A later PR targeting an adopted B can run the accepted checker. The project job reads its change ID from the trusted event number. It obtains source and dependencies for the runner from the reviewed origin reachable from B, then passes both event commits to that runner.
 
 ## Package and CI
 
@@ -52,3 +52,10 @@ The reviewer closed the three ordinary self-check warnings for this pilot revisi
 | Profile | 37 / 10 in `inspectSources` | The adapter relates TypeScript declarations and emitted positions to native graph coverage. Mixed, missing and computed targets have distinct controls. Its one imported project context is Core. |
 
 The deliverable covers a manually adopted graph/budget slice on committed TypeScript sources. Ownership enforcement, full contract evidence, onboarding, lifecycle gates and the evaluation benchmark retain their later decision points. A project that requires an unavailable capability receives exit 2.
+
+## Synchronized architecture model
+
+The canonical specification incorporates the six Phase 4 requirements and nineteen scenarios. The archived delta preserves their approved wording. The project binding at O and the decision at B identify the executable policy. The following Git blobs identify the architecture text at closure even after a later phase changes those paths.
+
+- `docs/adr/0003-core-check-adoption.md` — `51d231880758f4e5c8e00628103b833b64f92b6d`.
+- `openspec/specs/architecture-verification/spec.md` — `b946004a11d3904f37d0aeb9c6662e235aedabc2`.
