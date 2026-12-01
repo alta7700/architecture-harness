@@ -17,7 +17,8 @@
             "schema": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 64
+              "maxLength": 64,
+              "pattern": "^[^\\u0000]+$/u"
             },
             "required": true,
             "name": "shelfId",
@@ -35,7 +36,8 @@
                     "shelfId": {
                       "type": "string",
                       "minLength": 1,
-                      "maxLength": 64
+                      "maxLength": 64,
+                      "pattern": "^[^\\u0000]+$/u"
                     },
                     "name": {
                       "type": "string"
@@ -52,12 +54,14 @@
                           "copyId": {
                             "type": "string",
                             "minLength": 1,
-                            "maxLength": 64
+                            "maxLength": 64,
+                            "pattern": "^[^\\u0000]+$/u"
                           },
                           "bookId": {
                             "type": "string",
                             "minLength": 1,
-                            "maxLength": 64
+                            "maxLength": 64,
+                            "pattern": "^[^\\u0000]+$/u"
                           }
                         },
                         "required": [
@@ -135,12 +139,14 @@
                   "bookId": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 64
+                    "maxLength": 64,
+                    "pattern": "^[^\\u0000]+$/u"
                   },
                   "shelfId": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 64
+                    "maxLength": 64,
+                    "pattern": "^[^\\u0000]+$/u"
                   }
                 },
                 "required": [
@@ -163,17 +169,20 @@
                     "copyId": {
                       "type": "string",
                       "minLength": 1,
-                      "maxLength": 64
+                      "maxLength": 64,
+                      "pattern": "^[^\\u0000]+$/u"
                     },
                     "bookId": {
                       "type": "string",
                       "minLength": 1,
-                      "maxLength": 64
+                      "maxLength": 64,
+                      "pattern": "^[^\\u0000]+$/u"
                     },
                     "shelfId": {
                       "type": "string",
                       "minLength": 1,
-                      "maxLength": 64
+                      "maxLength": 64,
+                      "pattern": "^[^\\u0000]+$/u"
                     }
                   },
                   "required": [

@@ -61,13 +61,18 @@ test('physical copies survive intake, a new connection and a fresh React shelf v
     for (const [body, status, code] of [
       ['{', 400, 'INVALID_REQUEST'],
       ['{}', 400, 'INVALID_REQUEST'],
-      [JSON.stringify({ bookId: 'missing', shelfId: fixture }), 404, 'BOOK_UNKNOWN'],
+      [JSON.stringify({ bookId: 'BK-\u0000', shelfId: fixture }), 400, 'INVALID_REQUEST'],
+      [JSON.stringify({ bookId: 'BK-101', shelfId: 'A\u0000' }), 400, 'INVALID_REQUEST'],
+      [JSON.stringify({ bookId: '未登録', shelfId: fixture }), 404, 'BOOK_UNKNOWN'],
       [JSON.stringify({ bookId: 'BK-101', shelfId: 'missing' }), 404, 'SHELF_UNKNOWN']
     ] as const) {
       const res = await post(body);
       assert.equal(res.status, status);
       assert.deepEqual(await res.json(), { code });
     }
+    const invalid = await fetch(origin + '/v1/shelves/A%00');
+    assert.equal(invalid.status, 400);
+    assert.deepEqual(await invalid.json(), { code: 'INVALID_REQUEST' });
     const missing = await fetch(origin + '/v1/shelves/missing');
     assert.equal(missing.status, 404);
     assert.deepEqual(await missing.json(), { code: 'SHELF_UNKNOWN' });
