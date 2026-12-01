@@ -25,4 +25,4 @@ None.
 
 This is the first product code, package lock and CI workflow in the repository. OpenSpec integration gates, full greenfield onboarding and persistence analysis belong to Phase 5. Public npm release and changes to repository merge protection are separate operations.
 
-The [design](design.md) includes two choices about erased TypeScript imports. Its proposed answers form part of the review, and need a maintainer decision before Apply. The [acceptance scenarios](specs/architecture-verification/spec.md) and [tasks](tasks.md) define the work covered by that approval.
+The maintainer selected the source graph for cycle detection and distinct-context coupling. The [design](design.md) records the reasons and alternatives. The [acceptance scenarios](specs/architecture-verification/spec.md) and [tasks](tasks.md) define the Phase 4 implementation submitted for approval.

@@ -18,15 +18,15 @@ The installable CLI SHALL accept full base and candidate commit IDs, an optional
 - **THEN** the report names the missing capability and exits 2 even if every available adapter succeeds.
 
 ### Requirement: TypeScript dependency witnesses
-The graph check SHALL identify in-scope TypeScript dependencies by their resolved source and target, distinguish erased type-only use from runtime use, and enforce layer direction and public entries for both. It SHALL evaluate context cycles and distinct-context coupling according to the maintainer-reviewed definition of each. Each reported cycle SHALL include source witnesses and each coupling measurement SHALL identify the distinct contributing contexts.
+The check SHALL resolve TypeScript edges, label erased and runtime dependencies, and enforce layer direction and public entries for both. It SHALL detect cycles on the source context graph and show the witness edges. For each bound module it SHALL list and count distinct imported contexts once each, including contexts used only through types.
 
 #### Scenario: Two public edges form a cycle only in the source graph
 - **WHEN** A uses only a public type from B and B imports a public value from A, and both directions are individually allowed
-- **THEN** the report identifies each edge's kind and applies the approved cycle definition. The source-graph choice produces a blocking cycle and the runtime-only choice produces no cycle finding.
+- **THEN** the report shows the source cycle A → B → A with both witnesses, labels A → B as type-only and B → A as a runtime dependency, and records a blocking cycle. With complete required evidence the CLI exits 1.
 
 #### Scenario: Type-only and mixed imports contribute to coupling
 - **WHEN** A uses B only through a type, then also imports a value from B
-- **THEN** the first measurement contributes either one context under source coupling or zero under runtime coupling according to the approved definition. The second contributes B exactly once under either definition. The report names the metric definition used.
+- **THEN** B contributes one context in the first measurement and one in the second. The report names the source-graph metric definition and lists B once in each measurement.
 
 #### Scenario: An inline type specifier leaves a runtime load
 - **WHEN** accepted compiler options preserve an otherwise empty import at runtime

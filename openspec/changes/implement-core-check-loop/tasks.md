@@ -1,6 +1,6 @@
 # Tasks
 
-Before Apply, obtain independent design review and explicit maintainer approval for this revision, including the cycle and coupling choices in the design. Reflect any change to the proposed pair in the expected outcomes reviewed for implementation.
+The maintainer selected the source graph for cycles and coupling. Begin Apply after independent design review and explicit maintainer approval of the Phase 4 implementation scope.
 
 ## 1. Run the package on committed inputs
 
@@ -10,7 +10,7 @@ Before Apply, obtain independent design review and explicit maintainer approval 
 ## 2. Produce independently verifiable evidence
 
 - [ ] 2.1 Derive the expected source inventory from the candidate and approved roots. Integrate the pinned graph tool. Exercise allowed public imports, inward direction, a private import, an aggregate-only context cycle, a type re-export, erased and retained empty imports under both verbatim emit settings, resolved and unresolved aliases, a newly uncovered file and a computed target omitted by the reporter.
-- [ ] 2.2 Implement the two bound budget metrics and record their definitions, witnesses and units. Test a purely type-only target, a mixed type/value target counted once, equality, warnings, an approved hard limit and maximum function complexity. Test the maintainer-selected mixed-edge cycle and coupling verdicts independently.
+- [ ] 2.2 Implement the two bound budget metrics and record their definitions, witnesses and units. Test a purely type-only target, a mixed type/value target counted once, equality, warnings, an approved hard limit and maximum function complexity. Independently verify that a mixed type/value context cycle blocks and that adding a value import to an existing type-only target preserves its contribution of one.
 - [ ] 2.3 Emit the version 1 JSON report and implement exits 0/1/2. Test complete clean and warning cases, native exit zero with a mandatory finding, missing/malformed/stale results, partial coverage and a simultaneous proven violation. Match each required result and input digest and preserve retrievable diagnostics.
 
 ## 3. Prove the loop in CI and on the Harness

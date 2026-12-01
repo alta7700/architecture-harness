@@ -8,18 +8,18 @@ The [accepted CLI contract](https://github.com/alta7700/architecture-harness/blo
 
 Deliver the graph and budget slice as an installable npm tarball, one direct check path, synthetic Git controls and an actual CI run. A complete greenfield policy can require more capabilities than this package supplies. A caller then receives an incomplete report. Public registry publication, OpenSpec transition gates, full onboarding and an evaluation benchmark have later decision points.
 
-## Two choices for the maintainer
+## Accepted policy for TypeScript dependencies
 
 A exports a public function that accepts B's public type. B calls that function. Both individual context directions in this example are permitted. With TypeScript 5.9.3 the emitted A module has no import of B. With dependency-cruiser 18.9.0, turning on pre-compilation dependencies exposed the additional A → B edge as `type-only`. The two graphs answer different questions.
 
-| Decision | Proposed behavior for this release | Cost and alternative |
+| Decision | Accepted behavior for this release | Cost and alternative considered |
 | --- | --- | --- |
 | Cycle through a type-only edge | Block a context cycle in the **source** graph. A change to B's public type can force A to change, so the two contexts already depend on each other. Label the witness so a reviewer sees the erased edge. | Valid runtime initialization can still get a failing build. Using runtime-only cycles permits this case and gives a narrower acyclicity guarantee. |
 | Counting distinct imported contexts | Count a context referenced exclusively through public types **once**. Importing values from it as well keeps the total at one. Use the source definition in the metric identity and report. | A context sharing many public types can attract a warning. A runtime-only metric would count zero until the first value import. |
 
-Classify an edge using the approved compiler settings. With TypeScript 5.9.3 and `verbatimModuleSyntax`, `import type {Label}` disappeared from the emitted module, while `import {type Label}` emitted an empty import that still loads B. Retain the runtime edge in the latter case, including under a runtime-only choice. In the probe, dependency-cruiser labeled both edges `type-only`. With `tsPreCompilationDeps: "specify"` only the fully erased edge also had `pre-compilation-only`. Compare the observed classification with actual compiler output in the acceptance fixture. Exercise inline and whole-statement type imports with verbatim emit on and off.
+Classify an edge using the approved compiler settings. With TypeScript 5.9.3 and `verbatimModuleSyntax`, `import type {Label}` disappeared from the emitted module, while `import {type Label}` emitted an empty import that still loads B. Label the latter edge as a runtime dependency in its witness. In the probe, dependency-cruiser labeled both edges `type-only`. With `tsPreCompilationDeps: "specify"` only the fully erased edge also had `pre-compilation-only`. Compare the observed classification with actual compiler output in the acceptance fixture. Exercise inline and whole-statement type imports with verbatim emit on and off.
 
-The author recommends both source definitions. They are separate policy decisions for approval on this proposal. Record the selected pair and concrete expected verdicts before Apply. The package needs only the approved pair for this release. These choices do not establish numeric hard limits. Under either pair a direct import of a foreign internal type still violates the public-entry rule.
+On 2026-12-01 the maintainer accepted both source-graph definitions in [PR #5 at 78c2ef0](https://github.com/alta7700/architecture-harness/commit/78c2ef0398aef8a9202459c49fff184082387181). The public-entry rule also applies to foreign internal types. Budget severity and hard thresholds come from the approved project binding.
 
 ## Decisions
 
