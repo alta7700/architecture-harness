@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "catalog": {"revision": "1", "source": "../../constitution/rules.json"},
+  "profileLock": {
+    "package": "architecture-harness",
+    "version": "0.1.0-fixture.1",
+    "bundledProfile": "greenfield-ts-react",
+    "required": {
+      "DEP-01": ["module-graph"],
+      "BUD-01": ["module-budgets"],
+      "OWN-01": ["write-ownership"],
+      "APR-01": ["contract-freshness", "contract-compatibility", "client-typecheck"]
+    },
+    "budgetDefault": {"metric": "distinct-imported-contexts", "unit": "contexts", "comparison": ">", "threshold": 3, "severity": "warning"}
+  },
+  "developerStandard": {
+    "revision": "team-1",
+    "source": "team/architecture.json",
+    "metric": "distinct-imported-contexts",
+    "warningAbove": 2
+  },
+  "projectBinding": "project.json",
+  "effectiveExamples": [
+    {"rule": "DEP-01", "scope": "backend", "value": "module-graph", "origin": "profileLock.required.DEP-01", "revision": "0.1.0-fixture.1"},
+    {"rule": "OWN-01", "scope": "prices", "value": "Loans", "origin": "project.json#/datasetOwners/prices", "revision": "B"},
+    {"rule": "BUD-01", "scope": "apps/api/loans", "value": {"threshold": 1, "severity": "warning"}, "origin": "project.json#/budgets/0", "revision": "B"}
+  ],
+  "exceptionExample": {
+    "id": "E1", "rule": "BUD-01", "change": "import-titles", "scope": "Catalog/importer",
+    "reason": "temporary fan-out while splitting the importer",
+    "duration": "one-change", "decision": "maintainer-approved-E1"
+  }
+}

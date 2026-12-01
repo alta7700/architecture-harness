@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "change": "receipt-title",
+  "input": {
+    "baseCommit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "headCommit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "baseTree": "cccccccccccccccccccccccccccccccccccccccc",
+    "headTree": "dddddddddddddddddddddddddddddddddddddddd",
+    "effectivePolicySha256": "1111111111111111111111111111111111111111111111111111111111111111",
+    "lockBlob": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "profile": "graph-budget-slice@0.1.0-fixture.1"
+  },
+  "required": [
+    {"check": "module-graph", "rule": "DEP-01", "scope": "api", "expected": ["api/catalog/domain/title.ts", "api/loans/checkout.ts"]},
+    {"check": "module-budgets", "rule": "BUD-01", "scope": "api/loans", "expected": ["api/loans/checkout.ts"]}
+  ],
+  "adapterResults": [
+    {
+      "schemaVersion": 1, "check": "module-graph", "scope": "api", "observedInputSha256": "ad20014d5da017ea65329a94e21a5895e5815069eb66392ab5eaeee71c28c13a",
+      "adapter": "graph-adapter@0.1.0-fixture.1", "tool": "dependency-cruiser@18.9.0",
+      "command": ["depcruise", "--config", "graph.cjs", "--output-type", "json", "api"],
+      "rawExit": 0, "reporter": "json", "evidenceRef": "#/evidence/graph",
+      "covered": ["api/catalog/domain/title.ts", "api/loans/checkout.ts"], "unresolved": [],
+      "findings": [{"id": "G1", "rule": "DEP-01", "severity": "error", "location": "api/loans/checkout.ts:1", "target": "api/catalog/domain/title.ts", "reason": "Cross-context import bypasses Catalog's public entry"}]
+    },
+    {
+      "schemaVersion": 1, "check": "module-budgets", "scope": "api/loans", "observedInputSha256": "ad20014d5da017ea65329a94e21a5895e5815069eb66392ab5eaeee71c28c13a",
+      "adapter": "context-coupling@0.1.0-fixture.1", "tool": "dependency-cruiser@18.9.0",
+      "command": ["depcruise", "--config", "graph.cjs", "--output-type", "json", "api"],
+      "rawExit": 0, "reporter": "json", "evidenceRef": "#/evidence/budget",
+      "covered": ["api/loans/checkout.ts"], "unresolved": [], "findings": []
+    }
+  ],
+  "evidence": {
+    "graph": {"violations": [{"from": "api/loans/checkout.ts", "to": "api/catalog/domain/title.ts", "rule": {"name": "context-public-api", "severity": "error"}}]},
+    "budget": {"module": "api/loans", "metric": "distinct-imported-contexts", "unit": "contexts", "targetContexts": ["Catalog"], "value": 1, "comparison": ">", "threshold": 1, "severity": "warning"}
+  },
+  "verdict": {"exit": 1, "status": "violation", "blocking": ["G1"], "warnings": [], "incomplete": []}
+}
