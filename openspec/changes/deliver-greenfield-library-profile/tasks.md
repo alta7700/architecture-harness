@@ -4,7 +4,7 @@
 
 - [ ] 1.1 Extend the existing driver and installable package with selectable greenfield tooling. Record exact package/tool locks and workspace resolver inputs. Retain the Phase 4 CLI controls and the Harness repository's existing project-conformance run.
 - [ ] 1.2 Implement guided onboarding and scoped binding updates. Exercise missing and ambiguous React evidence, separate backend/client roots, project-specific owners and required capabilities, a renamed-binding control, and incomplete verification before adoption.
-- [ ] 1.3 Build and start the library baseline with Catalog and Storage, synthetic shelves and persistent physical copies. Exercise intake for two copies of one title and a fresh React shelf view over the real API. Record the baseline Git revision and verify that it has no transfer implementation.
+- [x] 1.3 Build and start the library baseline with Catalog and Storage, synthetic shelves and persistent physical copies. Exercise intake for two copies of one title and a fresh React shelf view over the real API. Record the baseline Git revision and verify that it has no transfer implementation.
 
 ## 2. Establish independent mechanical evidence
 
