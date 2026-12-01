@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "profile": "graph-budget-slice@0.1.0",
+  "roots": ["modules", "app"],
+  "contexts": {
+    "Orders": { "root": "modules/orders", "publicEntry": "modules/orders/public.ts", "role": "business" },
+    "Warehouse": {
+      "root": "modules/warehouse",
+      "publicEntry": "modules/warehouse/public.ts",
+      "role": "business"
+    },
+    "CheckoutAssembly": {
+      "root": "app/bootstrap/orders.ts",
+      "publicEntry": "app/bootstrap/orders.ts",
+      "role": "assembly"
+    },
+    "ShipmentAssembly": {
+      "root": "app/bootstrap/warehouse.ts",
+      "publicEntry": "app/bootstrap/warehouse.ts",
+      "role": "assembly"
+    },
+    "Application": { "root": "app/main.ts", "publicEntry": "app/main.ts", "role": "entry" }
+  },
+  "permittedContextEdges": [
+    ["Orders", "Warehouse"],
+    ["Warehouse", "Orders"],
+    ["Application", "Orders"],
+    ["Application", "Warehouse"],
+    ["Application", "CheckoutAssembly"],
+    ["Application", "ShipmentAssembly"],
+    ["CheckoutAssembly", "Orders"],
+    ["CheckoutAssembly", "Warehouse"],
+    ["ShipmentAssembly", "Orders"],
+    ["ShipmentAssembly", "Warehouse"]
+  ],
+  "layers": {},
+  "required": { "DEP-01": ["module-graph"], "BUD-01": ["module-budgets"] },
+  "budgets": [
+    {
+      "scope": "modules/orders",
+      "metric": "distinct-imported-contexts",
+      "threshold": 1,
+      "severity": "warning"
+    },
+    {
+      "scope": "modules/orders",
+      "metric": "max-function-cyclomatic-complexity",
+      "threshold": 5,
+      "severity": "warning"
+    }
+  ]
+}

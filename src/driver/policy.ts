@@ -1,0 +1,193 @@
+import { readFileSync } from 'node:fs';
+import {
+  adoptionFile,
+  canonical,
+  digest,
+  inside,
+  lockFile,
+  policyFile,
+  profile,
+  protectedFiles,
+  safePath
+} from '../core/public.js';
+import type { Budget, Finding, Policy } from '../core/public.js';
+import { git, Snapshot } from './git.js';
+
+interface Approval {
+  id: string;
+  reviewer: string;
+  maintainer: string;
+}
+interface Delta extends Approval {
+  change: string;
+  file: string;
+  pointer: string;
+  before: string;
+  after: string;
+}
+interface Exception extends Approval {
+  change: string;
+  rule: string;
+  scope: string;
+  metric: string;
+  binding: string;
+  duration: string;
+  reason: string;
+}
+interface Adoption extends Approval {
+  origin: string;
+  deltas: Delta[];
+  exceptions: Exception[];
+  hard: { id: string; binding: string }[];
+}
+function approved(a: Approval) {
+  return (
+    a &&
+    [a.id, a.reviewer, a.maintainer].every((x) => typeof x === 'string' && x.trim()) &&
+    a.reviewer !== a.maintainer
+  );
+}
+function changes(a: unknown, b: unknown, path = ''): string[] {
+  if (canonical(a) === canonical(b)) return [];
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b))
+    return [path];
+  const old = a as Record<string, unknown>,
+    next = b as Record<string, unknown>;
+  return [...new Set([...Object.keys(old), ...Object.keys(next)])]
+    .sort()
+    .flatMap((k) => changes(old[k], next[k], path + '/' + k.replaceAll('~', '~0').replaceAll('/', '~1')));
+}
+function validate(p: Policy, adoption: Adoption) {
+  if (p.schemaVersion !== 1 || p.profile !== profile || !p.roots.length || !p.roots.every(safePath))
+    throw Error('Unsupported profile or production roots');
+  const contexts = Object.entries(p.contexts);
+  if (
+    !contexts.length ||
+    contexts.some(
+      ([, c]) =>
+        !safePath(c.root) ||
+        !safePath(c.publicEntry) ||
+        !inside(c.publicEntry, c.root) ||
+        !['component', 'entry', 'assembly', 'business'].includes(c.role)
+    )
+  )
+    throw Error('Invalid context bindings');
+  for (const [a, b] of p.permittedContextEdges)
+    if (!p.contexts[a] || !p.contexts[b]) throw Error('Unknown permitted context');
+  for (const layer of Object.values(p.layers))
+    if (!layer.roots.every(safePath) || !layer.permits.every((name) => Object.hasOwn(p.layers, name)))
+      throw Error('Invalid layer binding');
+  for (const [rule, checks] of Object.entries(p.required))
+    if (!rule || !Array.isArray(checks) || !checks.length || checks.some((c) => typeof c !== 'string'))
+      throw Error('Invalid required capabilities');
+  if (
+    !p.required['DEP-01']?.includes('module-graph') ||
+    !p.required['BUD-01']?.includes('module-budgets') ||
+    !p.budgets.length
+  )
+    throw Error('Incomplete graph/budget binding');
+  const keys = new Set<string>();
+  for (const b of p.budgets) {
+    const key = b.scope + '/' + b.metric;
+    if (
+      keys.has(key) ||
+      !safePath(b.scope) ||
+      !['distinct-imported-contexts', 'max-function-cyclomatic-complexity'].includes(b.metric) ||
+      !Number.isSafeInteger(b.threshold) ||
+      b.threshold < 0 ||
+      !['warning', 'error'].includes(b.severity)
+    )
+      throw Error('Invalid budget: ' + key);
+    keys.add(key);
+    if (b.severity === 'error' && !adoption.hard.some((h) => h.id === b.decision && h.binding === digest(b)))
+      throw Error('Missing hard-budget approval: ' + key);
+  }
+}
+export function resolvePolicy(
+  base: Snapshot,
+  head: Snapshot,
+  change: string | null,
+  findings: Finding[],
+  problems: string[]
+) {
+  const adoption: Adoption = base.json(adoptionFile);
+  if (!approved(adoption)) throw Error('Missing independent review or maintainer adoption at base');
+  const origin = new Snapshot(adoption.origin);
+  git('merge-base', '--is-ancestor', origin.commit, base.commit);
+  const amendments = (file: string) =>
+    findings.push({
+      id: 'GOV-01:' + file,
+      rule: 'GOV-01',
+      severity: 'error',
+      location: file,
+      reason: 'Input amendment lacks a matching base decision'
+    });
+  if (base.entries.get(adoptionFile)?.oid !== head.entries.get(adoptionFile)?.oid) amendments(adoptionFile);
+  const overrides = new Map<string, Buffer>();
+  for (const file of protectedFiles) {
+    const old = base.read(file);
+    if (base.entries.get(file)?.oid !== origin.entries.get(file)?.oid)
+      throw Error('Base does not match adopted origin for ' + file);
+    overrides.set(file, old);
+    if (base.entries.get(file)?.oid === head.entries.get(file)?.oid) continue;
+    let allowed = false;
+    try {
+      const proposed = head.read(file),
+        before = JSON.parse(old.toString()),
+        after = JSON.parse(proposed.toString());
+      const paths = changes(before, after);
+      allowed =
+        !!change &&
+        paths.length > 0 &&
+        paths.every((pointer) =>
+          adoption.deltas.some(
+            (d) =>
+              approved(d) &&
+              d.change === change &&
+              d.file === file &&
+              d.pointer === pointer &&
+              d.before === digest(before) &&
+              d.after === digest(after)
+          )
+        );
+      if (allowed) overrides.set(file, proposed);
+    } catch {
+      /* Deleted, nonregular or malformed inputs cannot authorize a change. */
+    }
+    if (!allowed) amendments(file);
+  }
+  const lock = overrides.get(lockFile)!;
+  const installed = readFileSync(new URL('../../npm-shrinkwrap.json', import.meta.url));
+  if (!installed.equals(lock)) problems.push('Installed runner lock differs from the effective lock');
+  const policy: Policy = JSON.parse(overrides.get(policyFile)!.toString());
+  validate(policy, adoption);
+  return {
+    policy,
+    overrides,
+    policyHash: digest(
+      Object.fromEntries([...overrides].map(([p, v]) => [p, digest(JSON.parse(v.toString()))]))
+    ),
+    lockBlob: lock.equals(base.read(lockFile))
+      ? base.entries.get(lockFile)!.oid
+      : head.entries.get(lockFile)!.oid,
+    exception: (b: Budget) =>
+      adoption.exceptions.find(
+        (e) =>
+          approved(e) &&
+          change &&
+          e.change === change &&
+          e.rule === 'BUD-01' &&
+          e.scope === b.scope &&
+          e.metric === b.metric &&
+          e.binding === digest(b) &&
+          e.duration === 'one-change' &&
+          !!e.reason
+      )?.id,
+    adoption: {
+      id: adoption.id,
+      origin: origin.commit,
+      reviewer: adoption.reviewer,
+      maintainer: adoption.maintainer
+    }
+  };
+}

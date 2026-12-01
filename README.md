@@ -45,3 +45,7 @@ openspec new change research-engineering-harness --schema spec-driven
 ```
 
 Architecture Harness is published under the [MIT License](LICENSE).
+
+## Running the core check
+
+[Check two committed revisions, reproduce package validation and inspect the CI evidence](docs/architecture/core-check.md).
