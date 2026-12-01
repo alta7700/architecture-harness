@@ -23,3 +23,7 @@ The reviewer independently ran strict validation of the named change and the wor
 ## Integration evidence
 
 In a disposable copy using OpenSpec 2.2.0, the author configured one design rule and separate Apply and Archive guidance entries. The three named `openspec instructions` queries returned the matching `rules` or `operationGuidance` entry. After marking the synthetic tasks complete, direct native Archive exited 0 without any approval, conformance or model sync record. That observation supports the choice of a separate Harness gate and CI check. The proposed Harness CLI, adapters and gates have expected outcomes in this design. Their execution belongs to the later implementation phases.
+
+## Maintainer decision
+
+On 2026-12-01 the maintainer explicitly approved [PR #4 at 40dab50](https://github.com/alta7700/architecture-harness/commit/40dab509a9da72943262596730d7fb7c35afd27a) and authorized Phase 3 Apply. The decision covers D1–D5, the three capability deltas and the eight Phase 3 delivery tasks at the Git objects listed above. The only addition since the independently reviewed planning revision was this review record. This decision is the pre-Apply checkpoint. Phase 3 delivery goes back to the maintainer after independent conformance review.
