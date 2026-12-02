@@ -1,6 +1,6 @@
 # Library application checkpoint
 
-The [reference checkpoint](#reference-checkpoint-with-shared-transactions-and-owner-directories) records the 23-test comparison application. The maintainer reopened its design before acceptance. See the [module layout and testing amendment](design-review.md#module-layout-shared-unit-of-work-and-test-infrastructure) for the current decision. The [Unit of Work checkpoint](#revised-reference-application) and original functional snapshot below remain reproducible.
+The [module layout and testing checkpoint](#module-layout-and-testing-checkpoint) presents the current library for maintainer acceptance. The [directory checkpoint](#reference-checkpoint-with-shared-transactions-and-owner-directories) records the 23-test comparison application. The [Unit of Work checkpoint](#revised-reference-application) and original functional snapshot below remain reproducible.
 
 The maintainer approved the outer design at `137860d`. This checkpoint presents the running intake and shelf application for a separate decision. Task 1.3 covers this behavior. Runner onboarding and adoption (2.4), the versioned transfer design (3.1) and feature acceptance each have their own later decision.
 
@@ -84,12 +84,12 @@ The maintainer approved the [reference design at fe37c27](https://github.com/alt
 | Input | Revision or evidence |
 | --- | --- |
 | Application source in Harness | [3016ddd](https://github.com/alta7700/architecture-harness/commit/3016ddd64d4915b80e791091a0fa838e5aa5fc8a) |
-| Separate library history, branch `baseline` | `8c461cac2957d112b0867e2c29bf91f914e310f4`, parent `21880cbf96cb78d38bc6a1f3da2b2535808cf6bf` |
+| Separate library history, branch `directories-baseline` | `8c461cac2957d112b0867e2c29bf91f914e310f4`, parent `21880cbf96cb78d38bc6a1f3da2b2535808cf6bf` |
 | Library tree in both histories | `58fee3545b1c512c9bc9fdc8f68a22ee16562649` |
 
 ```sh
 (cd examples/library-history && shasum -a 256 -c library.bundle.sha256)
-git clone --branch baseline examples/library-history/library.bundle /tmp/library-reference
+git clone --branch directories-baseline examples/library-history/library.bundle /tmp/library-reference
 git -C /tmp/library-reference rev-parse HEAD 'HEAD^{tree}' 'HEAD^'
 ```
 
@@ -102,7 +102,7 @@ From that clone, follow the [library instructions](../../../examples/library/REA
 | Presentation reads from the owners | Updating a title, author and shelf name in PostgreSQL immediately before reload changed the options, card, menu and heading in the same built Chromium client. Directory failures allowed retry, and empty books and shelves had distinct UI behavior. |
 | Repeat intake after an uncertain result | While a reread was paused or failed, selecting the destination again kept submit disabled, including after switching away and back. The request count stayed at one until a fresh successful read and another deliberate submit. |
 | Public contract | The independent served-route inventory and four failure responses matched the published schema. Removing a route or 500 guarantee tripped its control. A Node module-resolution hook rejected a direct import of `pg`; with that hook active and the database URL unreachable, contract freshness still passed. |
-| Scope of local enforcement | The [source inventory and negative controls](../../../examples/library/test/dependencies.test.ts) exercised runtime and type-only imports across both applications and the administrative tools. A broken capacity check kept identical imports and failed the domain assertion. The [dependency map](../../../examples/library/README.md#dependency-map-and-checkpoint-controls) records the SQL FK and checkpoint coverage. Installation of the greenfield checker is a later Phase 5 task. |
+| Scope of local enforcement | The [source inventory and negative controls](https://github.com/alta7700/architecture-harness/blob/3016ddd64d4915b80e791091a0fa838e5aa5fc8a/examples/library/test/dependencies.test.ts) exercised runtime and type-only imports across both applications and the administrative tools. A broken capacity check kept identical imports and failed the domain assertion. The [dependency map](../../../examples/library/README.md#dependency-map-and-checkpoint-controls) records the SQL FK and checkpoint coverage. Installation of the greenfield checker is a later Phase 5 task. |
 
 The adopted Harness checker at `ae3e46f` evaluated `7073264 → 3016ddd` with exit 0 and three previously reviewed complexity warnings in Harness core, driver and profile. Hosted CI passed the [library suite](https://github.com/alta7700/architecture-harness/actions/runs/46902058198/job/143534053598) and [accepted-base project conformance](https://github.com/alta7700/architecture-harness/actions/runs/46902058093/job/143534052906). The architecture workflow also surfaced the ordinary failing exits for the deliberate violation and missing-evidence fixtures.
 
@@ -112,4 +112,44 @@ The adopted Harness checker at `ae3e46f` evaluated `7073264 → 3016ddd` with ex
 
 The reviewer found one blocking defect in the [first candidate](https://github.com/alta7700/architecture-harness/commit/3cdabdc700ce51186ceb518d9863a108fb995ab2). Reloading after PostgreSQL had committed but before the POST response arrived lost the destination marker. A second POST persisted another copy while the first contents read was still pending. The fix persists the destination before sending POST and ties each reconciliation to the attempt observed when its GET started.
 
-On the final revision a delayed acknowledgement, tab reload, delayed GET, failed GET and forced form submission left exactly one POST and one physical copy. A successful reread followed by an intentional new intake produced the second copy. In a separate browser control, failure to persist the marker produced a visible error and zero POSTs. A documented business refusal cleared the marker. The reviewer closed the finding and reported no further material findings. Maintainer acceptance of library revision `8c461cac2957d112b0867e2c29bf91f914e310f4` is pending.
+On the final revision a delayed acknowledgement, tab reload, delayed GET, failed GET and forced form submission left exactly one POST and one physical copy. A successful reread followed by an intentional new intake produced the second copy. In a separate browser control, failure to persist the marker produced a visible error and zero POSTs. A documented business refusal cleared the marker. The reviewer closed the finding and reported no further material findings. The maintainer requested the module layout and testing amendment before acceptance of this revision. It is the comparison point for the checkpoint below.
+
+## Module layout and testing checkpoint
+
+The maintainer approved [design ffa27f7](https://github.com/alta7700/architecture-harness/blob/ffa27f77aee0f953410131b2c910c0adc8810ea8/openspec/changes/deliver-greenfield-library-profile/design.md#module-layout-reusable-unit-of-work-and-test-infrastructure). The [implementation diff](https://github.com/alta7700/architecture-harness/compare/01822c0421b1bb7f2d575b46f8caea7661f7f388...915f787aa4b5ce24d60092a00729646b6c8afe0c) covers the library. Each owner registers its HTTP routes, the process assembles their public entries, and Storage binds its repository and outcome rule through the reusable PostgreSQL Unit of Work. The comparison and new application trees have byte-identical OpenAPI and generated React types.
+
+| Artifact | Revision |
+| --- | --- |
+| Source in the Harness PR | [915f787](https://github.com/alta7700/architecture-harness/tree/915f787aa4b5ce24d60092a00729646b6c8afe0c/examples/library) |
+| Standalone library, branch `baseline` | `bdea48a79fd2dfe83bf2829f6df7c7b6e3db932d` |
+| Standalone parent, branch `directories-baseline` | `8c461cac2957d112b0867e2c29bf91f914e310f4` |
+| Identical source tree in both histories | `f74799c58acf267490ae24a80119fa13428a6487` |
+
+```sh
+(cd examples/library-history && shasum -a 256 -c library.bundle.sha256)
+git clone --branch baseline examples/library-history/library.bundle /tmp/library-layout
+git -C /tmp/library-layout rev-parse HEAD 'HEAD^{tree}' 'HEAD^'
+git -C /tmp/library-layout diff --stat HEAD^ HEAD
+git -C /tmp/library-layout diff --exit-code HEAD^ HEAD -- contracts/openapi.json apps/web/src/api.generated.ts
+```
+
+The [library guide](../../../examples/library/README.md#verify-the-baseline) identifies test prerequisites, commands and fixture cleanup. The [regression map](../../../examples/library/test/README.md) traces all 23 comparison cases. Each focused command ran independently and the full `npm test` entry passed from a clean clone of the retained Git bundle with Node 24.18.0, PostgreSQL 18.3 and Playwright 1.63.0. Installation from the lock file, migration replay, contract freshness, TypeScript and the Vite build also passed.
+
+| Focused npm command | Passing cases | Observation |
+| --- | ---: | --- |
+| `test:domain` | 1 | Boundary capacity decisions without IO. |
+| `test:application` | 4 | Unknown title skips the UoW, absent/full shelves perform zero inserts, success returns the ID supplied by the callback repository. |
+| `test:postgres` | 11 | Two owners use one UoW factory and runner. A retained repository rejects writes before the completion decision and during rollback. No late SQL reaches the connection. Completion-rule failure discards staged work and a subsequent transaction succeeds. |
+| `test:http` | 4 | Four public routes map outcomes and validate inputs. Generation succeeds with driver resolution blocked and an unreachable database URL. |
+| `test:e2e` | 7 | Chromium exercises the built client on PostgreSQL, including persisted copies, changed owner directories and reload with ambiguous commit. |
+| `test:architecture` | 3 | Source/emitted inventory covers the reorganized tree. A private route import from app and a presentation import from the domain both fail. |
+
+The adopted checker at `ae3e46f` evaluated `7073264 → 915f787` with exit 0 and three previously reviewed complexity warnings in Harness core, driver and profile. Installed greenfield conformance and transfer have separate approval checkpoints.
+
+### Independent implementation review of the reorganized library
+
+**Ready for maintainer acceptance at [915f787](https://github.com/alta7700/architecture-harness/commit/915f787aa4b5ce24d60092a00729646b6c8afe0c).** The reviewer verified each suite separately, the full 30-case run, the comparison tree in the bundle and the mapping of all 23 original cases. They traced owner-local HTTP registration and confirmed a byte-identical contract. In addition to the repository expiry and completion-rule controls, a separate probe established rollback, revocation and subsequent success when the repository constructor throws.
+
+The first candidate lost an outer timeout when its browser recovery case moved to a separate file. A missing commit or missing post-reload GET could leave the test waiting indefinitely. The final implementation bounds both observations and releases barriers through normal cleanup. In independent Chromium runs, an early technical response before commit and a suppressed reload GET each produced exit 1 in approximately eleven seconds, with a specific diagnostic and zero cancelled tests. Fresh database reads found zero residual fixture shelves or copies for those runs. All 30 cases passed on the conforming application. The reviewer closed the finding and reported no further material findings.
+
+The reviewer independently verified the bundle checksum and the identical standalone and Harness trees. The [Linux library job](https://github.com/alta7700/architecture-harness/actions/runs/46923154291/job/143610254243) passed all six groups at 915f787. [Accepted-base project conformance](https://github.com/alta7700/architecture-harness/actions/runs/46923154257/job/143610255196), package validation and the clean fixture passed. The separate deliberate violation and missing-evidence fixtures returned their expected failing exits. Maintainer acceptance of standalone library `bdea48a79fd2dfe83bf2829f6df7c7b6e3db932d` is pending.
