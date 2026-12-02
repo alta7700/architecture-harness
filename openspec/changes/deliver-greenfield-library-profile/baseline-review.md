@@ -1,6 +1,6 @@
 # Library application checkpoint
 
-The [module layout and testing checkpoint](#module-layout-and-testing-checkpoint) presents the current library for maintainer acceptance. The [directory checkpoint](#reference-checkpoint-with-shared-transactions-and-owner-directories) records the 23-test comparison application. The [Unit of Work checkpoint](#revised-reference-application) and original functional snapshot below remain reproducible.
+The [module layout and testing checkpoint](#module-layout-and-testing-checkpoint) records the 30-test comparison application at standalone revision `bdea48a79fd2dfe83bf2829f6df7c7b6e3db932d`. The maintainer requested versioned migrations and code-quality tools before accepting the baseline. The [amendment review](design-review.md#versioned-migrations-and-code-quality-tools) identifies the design decision. Application acceptance follows implementation and independent review. The [directory checkpoint](#reference-checkpoint-with-shared-transactions-and-owner-directories) records the earlier 23-test application.
 
 The maintainer approved the outer design at `137860d`. This checkpoint presents the running intake and shelf application for a separate decision. Task 1.3 covers this behavior. Runner onboarding and adoption (2.4), the versioned transfer design (3.1) and feature acceptance each have their own later decision.
 
