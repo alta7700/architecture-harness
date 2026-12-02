@@ -1,6 +1,6 @@
 # Library application checkpoint
 
-The [module layout and testing checkpoint](#module-layout-and-testing-checkpoint) records the 30-test comparison application at standalone revision `bdea48a79fd2dfe83bf2829f6df7c7b6e3db932d`. The maintainer requested versioned migrations and code-quality tools before accepting the baseline. The [amendment review](design-review.md#versioned-migrations-and-code-quality-tools) identifies the design decision. Application acceptance follows implementation and independent review. The [directory checkpoint](#reference-checkpoint-with-shared-transactions-and-owner-directories) records the earlier 23-test application.
+The [migration and code-quality checkpoint](#versioned-migrations-and-code-quality-checkpoint) presents standalone library `a617fd9b` for maintainer acceptance. The [module layout checkpoint](#module-layout-and-testing-checkpoint) preserves its comparison application and the 30-case suite. The [approved amendment](design-review.md#versioned-migrations-and-code-quality-tools) identifies the design revision.
 
 The maintainer approved the outer design at `137860d`. This checkpoint presents the running intake and shelf application for a separate decision. Task 1.3 covers this behavior. Runner onboarding and adoption (2.4), the versioned transfer design (3.1) and feature acceptance each have their own later decision.
 
@@ -153,3 +153,43 @@ The adopted checker at `ae3e46f` evaluated `7073264 → 915f787` with exit 0 and
 The first candidate lost an outer timeout when its browser recovery case moved to a separate file. A missing commit or missing post-reload GET could leave the test waiting indefinitely. The final implementation bounds both observations and releases barriers through normal cleanup. In independent Chromium runs, an early technical response before commit and a suppressed reload GET each produced exit 1 in approximately eleven seconds, with a specific diagnostic and zero cancelled tests. Fresh database reads found zero residual fixture shelves or copies for those runs. All 30 cases passed on the conforming application. The reviewer closed the finding and reported no further material findings.
 
 The reviewer independently verified the bundle checksum and the identical standalone and Harness trees. The [Linux library job](https://github.com/alta7700/architecture-harness/actions/runs/46923154291/job/143610254243) passed all six groups at 915f787. [Accepted-base project conformance](https://github.com/alta7700/architecture-harness/actions/runs/46923154257/job/143610255196), package validation and the clean fixture passed. The separate deliberate violation and missing-evidence fixtures returned their expected failing exits. Maintainer acceptance of standalone library `bdea48a79fd2dfe83bf2829f6df7c7b6e3db932d` is pending.
+
+## Versioned migrations and code quality checkpoint
+
+The maintainer approved [design 75b307c](https://github.com/alta7700/architecture-harness/blob/75b307c55c48d73109cfedc396fc13ff1cad43c3/openspec/changes/deliver-greenfield-library-profile/design.md#versioned-migrations-and-code-quality-tools). The [implementation diff](https://github.com/alta7700/architecture-harness/compare/35d3ae2347a6c6fb728cee6ef18e2a2eb90de2ee...584de582f4a6c89255c492a09332c0d0a1b00b8f) includes the migration binding verifier and its fixtures. The [standalone application files](https://github.com/alta7700/architecture-harness/tree/584de582f4a6c89255c492a09332c0d0a1b00b8f/examples/library) contain the backend, React desk, migration entry point, tests and deployment guide.
+
+| Artifact | Revision |
+| --- | --- |
+| Harness source and profile | `584de582f4a6c89255c492a09332c0d0a1b00b8f` |
+| Standalone library, branch `baseline` | `a617fd9b920a1b71bd33f2aeed3773142e9bf390` |
+| Comparison parent, branch `layout-baseline` | `bdea48a79fd2dfe83bf2829f6df7c7b6e3db932d` |
+| Library tree in both repositories | `e42da36dd1a5ea2cdebf544a13d4085ecbcd3ec4` |
+| Bundle SHA-256 | `a97f58f2f7ebe8a1461b0889f95f166992ef3d5abe246234025c5a86b62e1783` |
+
+From the Harness root, verify and clone the checkpoint, then follow the [library commands](../../../examples/library/README.md#verify-the-baseline). The production bundle includes only migration 001. The upgrade controls add 002 in temporary release copies.
+
+```sh
+(cd examples/library-history && shasum -a 256 -c library.bundle.sha256)
+git clone --branch baseline examples/library-history/library.bundle /tmp/library-migrations
+git -C /tmp/library-migrations rev-parse HEAD 'HEAD^{tree}' 'HEAD^'
+git -C /tmp/library-migrations diff --stat HEAD^ HEAD
+```
+
+A clean standalone clone passed lock installation, both Biome 2.6.9 checks, OpenAPI freshness, TypeScript, Vite, `npm run db:migrate` with node-pg-migrate 9.0.0, and all 40 library cases under Node 24.18.0 and PostgreSQL 18.3. The focused suites reported domain 1, application 4, PostgreSQL 11, HTTP 4, React 7, architecture 3 and release tooling 10. The historical SQL, OpenAPI document and generated React types match the comparison tree byte for byte.
+
+| Check | Observation |
+| --- | --- |
+| Fresh install and populated upgrade | Concurrent initial commands converged on one baseline. The actual comparison application accepted a copy through its HTTP API. The new release applied a test-only 002 to that database. Public reads returned the edited title, edited shelf name, same copy ID and same placement through upgrade and replay. |
+| Failure and retry | A missing FK, extra unique index or mismatched digest blocked adoption. Changing the digest or packaged 001 after registration blocked pending 002. Failed transactional 002 left its table and history entry absent. A corrected file succeeded. |
+| Source quality | A formatted debugger statement failed lint alone. A lint-clean formatting change failed the format check alone. Both commands preserved source bytes. Explicit formatting fixed the latter case. |
+| Profile migration bindings | 13 cases passed from a clean Harness archive. PostgreSQL and SQLite were observed independently. An unused source, unused migrator, history-only effect or wrong database failed. In a three-version SQLite chain only the migration that actually introduced the table could claim it. |
+
+The adopted Harness checker returned 0 for `7073264 → 584de58` with its three existing complexity warnings. OpenSpec 2.2.0 strict validation passed all six workspace items. This checkpoint presents the library for acceptance. The remaining project onboarding decisions and the shelf transfer change each have their own approval.
+
+### Independent implementation review
+
+The independent reviewer cleared [584de58](https://github.com/alta7700/architecture-harness/commit/584de582f4a6c89255c492a09332c0d0a1b00b8f) for maintainer acceptance. On the first candidate they reproduced a version 1 database with a valid digest and its original foreign keys, plus a unique index on the book ID in Storage's copies table. Adoption allowed the next migration, then a second physical copy of that book failed with HTTP 500. The corrected adoption check rejects this database before recording either version.
+
+The reviewer also demonstrated that an unused file, the migrator's own history table, or an application table created by the following migration could satisfy an earlier probe. The final implementation observes the pinned entry being loaded and the actual file being exercised. It isolates the declared version between two independent reads, then verifies the full release. The reviewer independently placed the observed table in each of three real PostgreSQL releases with a binding to 002. They obtained exits 2, 0 and 2 when 001, 002 and 003 created the table respectively. The original two-file SQLite counterexample now exits 2.
+
+Independent reproduction from a clean Git archive passed all 40 library tests, 13 profile cases, lint, formatting, build, contract freshness and strict OpenSpec validation (6/6). The reviewer verified the bundle checksum, parent commit and the identical standalone and Harness library trees.
