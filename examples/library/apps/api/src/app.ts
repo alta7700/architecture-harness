@@ -1,4 +1,5 @@
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
+import type { CatalogOperations } from './catalog/public.ts';
 import type { StorageOperations } from './storage/public.ts';
 
 // PostgreSQL text identifiers cannot contain a zero byte.
@@ -19,6 +20,28 @@ const json = <T extends z.ZodType>(schema: T, description: string) => ({
   content: { 'application/json': { schema } },
   description
 });
+const readFailure = json(message(z.literal('SERVICE_UNAVAILABLE')), 'Cannot read this resource');
+const listBooks = createRoute({
+  method: 'get',
+  path: '/v1/books',
+  operationId: 'listBooks',
+  responses: {
+    200: json(
+      z.array(z.object({ bookId: id, title: z.string(), author: z.string() })),
+      'Book directory ordered by book ID'
+    ),
+    500: readFailure
+  }
+});
+const listShelves = createRoute({
+  method: 'get',
+  path: '/v1/shelves',
+  operationId: 'listShelves',
+  responses: {
+    200: json(z.array(shelf.omit({ copies: true })), 'Shelf directory ordered by shelf ID'),
+    500: readFailure
+  }
+});
 const getShelf = createRoute({
   method: 'get',
   path: '/v1/shelves/{shelfId}',
@@ -27,7 +50,8 @@ const getShelf = createRoute({
   responses: {
     200: json(shelf, 'Shelf and its physical copies'),
     400: json(message(z.literal('INVALID_REQUEST')), 'Invalid shelf identifier'),
-    404: json(message(z.literal('SHELF_UNKNOWN')), 'Shelf does not exist')
+    404: json(message(z.literal('SHELF_UNKNOWN')), 'Shelf does not exist'),
+    500: readFailure
   }
 });
 const intake = createRoute({
@@ -51,12 +75,19 @@ const intake = createRoute({
     )
   }
 });
-export function createLibrary(storage: StorageOperations) {
+export interface HttpOperations {
+  catalog: Pick<CatalogOperations, 'listBooks'>;
+  storage: StorageOperations;
+}
+
+export function createLibrary({ catalog, storage }: HttpOperations) {
   const api = new OpenAPIHono({
     defaultHook: (validation, c) => {
       if (!validation.success) return c.json({ code: 'INVALID_REQUEST' }, 400);
     }
   });
+  api.openapi(listBooks, async (c) => c.json(await catalog.listBooks(), 200));
+  api.openapi(listShelves, async (c) => c.json(await storage.listShelves(), 200));
   api.openapi(getShelf, async (c) => {
     const result = await storage.readShelf(c.req.valid('param').shelfId);
     if (!result) return c.json({ code: 'SHELF_UNKNOWN' } as const, 404);

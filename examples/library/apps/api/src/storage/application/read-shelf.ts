@@ -1,7 +1,10 @@
-export interface ShelfContents {
+export interface ShelfSummary {
   shelfId: string;
   name: string;
   capacity: number;
+}
+
+export interface ShelfContents extends ShelfSummary {
   copies: { copyId: string; bookId: string }[];
 }
 

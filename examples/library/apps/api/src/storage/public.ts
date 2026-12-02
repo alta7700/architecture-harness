@@ -1,18 +1,24 @@
+import type { SqlSession, Transactions } from '../infrastructure/postgres/transactions.ts';
 import { createAcceptCopy } from './application/accept-copy.ts';
-import type { StorageUnitOfWork } from './application/accept-copy.ts';
-import type { ReadShelf } from './application/read-shelf.ts';
+import type { Intake } from './application/accept-copy.ts';
+import type { ReadShelf, ShelfSummary } from './application/read-shelf.ts';
+import { createReadShelf, createListShelves } from './infrastructure/postgres-shelf.ts';
+import { createStorageUnitOfWork } from './infrastructure/postgres-unit-of-work.ts';
 
-export function createStorage(dependencies: {
-  containsBook: (bookId: string) => Promise<boolean>;
-  unitOfWork: StorageUnitOfWork;
+export interface StorageOperations {
+  acceptCopy(bookId: string, shelfId: string): Promise<Intake>;
   readShelf: ReadShelf;
-}) {
-  return {
-    acceptCopy: createAcceptCopy(dependencies.containsBook, dependencies.unitOfWork),
-    readShelf: dependencies.readShelf
-  };
+  listShelves(): Promise<ShelfSummary[]>;
 }
 
-export type StorageOperations = ReturnType<typeof createStorage>;
-export { createPostgresUnitOfWork } from './infrastructure/postgres-unit-of-work.ts';
-export { createReadShelf } from './infrastructure/postgres-shelf.ts';
+export function createStorage(
+  sql: SqlSession,
+  transactions: Transactions,
+  containsBook: (bookId: string) => Promise<boolean>
+): StorageOperations {
+  return {
+    acceptCopy: createAcceptCopy(containsBook, createStorageUnitOfWork(transactions)),
+    readShelf: createReadShelf(sql),
+    listShelves: createListShelves(sql)
+  };
+}

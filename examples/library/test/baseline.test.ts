@@ -1,4 +1,4 @@
-import { assembleStorage } from '../apps/api/src/bootstrap/storage.ts';
+import { assembleLibrary } from '../apps/api/src/bootstrap/library.ts';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
@@ -47,7 +47,7 @@ test('physical copies survive intake, a new connection and a fresh React shelf v
       await cleanup.end();
     }
   });
-  const app = createHttpApp(assembleStorage(pool));
+  const app = createHttpApp(assembleLibrary(pool));
   const server = serve({ fetch: app.fetch, hostname: '127.0.0.1', port: 0 });
   await once(server, 'listening');
   t.after(
@@ -70,7 +70,7 @@ test('physical copies survive intake, a new connection and a fresh React shelf v
       Object.entries(document.paths)
         .flatMap(([path, ops]) => Object.keys(ops!).map((op) => op + ' ' + path))
         .sort(),
-      ['get /v1/shelves/{shelfId}', 'post /v1/copies']
+      ['get /v1/books', 'get /v1/shelves', 'get /v1/shelves/{shelfId}', 'post /v1/copies']
     );
     assert.equal((await fetch(origin + '/v1/copies/CP-00001/move', { method: 'POST' })).status, 404);
     for (const [body, status, code] of [
@@ -110,7 +110,7 @@ test('physical copies survive intake, a new connection and a fresh React shelf v
     execFileSync(process.execPath, ['--import', 'tsx', 'scripts/setup.ts']);
     const fresh = connectDatabase();
     try {
-      const res = await createHttpApp(assembleStorage(fresh)).request('/v1/shelves/' + fixture);
+      const res = await createHttpApp(assembleLibrary(fresh)).request('/v1/shelves/' + fixture);
       assert.equal(res.status, 200);
       assert.deepEqual(await res.json(), {
         shelfId: fixture,

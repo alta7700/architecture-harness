@@ -1,12 +1,11 @@
-import type { Pool } from 'pg';
-import { createCatalog } from '../catalog/public.ts';
-import { createPostgresUnitOfWork, createReadShelf, createStorage } from '../storage/public.ts';
+import type { CatalogOperations } from '../catalog/public.ts';
+import type { SqlSession, Transactions } from '../infrastructure/postgres/transactions.ts';
+import { createStorage } from '../storage/public.ts';
 
-export function assembleStorage(pool: Pool) {
-  const catalog = createCatalog(pool);
-  return createStorage({
-    containsBook: catalog.containsBook,
-    unitOfWork: createPostgresUnitOfWork(pool),
-    readShelf: createReadShelf(pool)
-  });
+export function assembleStorage(
+  sql: SqlSession,
+  transactions: Transactions,
+  catalog: Pick<CatalogOperations, 'containsBook'>
+) {
+  return createStorage(sql, transactions, catalog.containsBook);
 }

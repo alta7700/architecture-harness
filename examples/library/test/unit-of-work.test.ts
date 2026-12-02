@@ -10,7 +10,9 @@ import { Pool } from 'pg';
 import type { PoolClient, QueryResult } from 'pg';
 import { createHttpApp } from '../apps/api/src/http.ts';
 import { createCatalog } from '../apps/api/src/catalog/public.ts';
-import { createStorage, createPostgresUnitOfWork, createReadShelf } from '../apps/api/src/storage/public.ts';
+import { createStorage } from '../apps/api/src/storage/public.ts';
+import { createStorageUnitOfWork } from '../apps/api/src/storage/infrastructure/postgres-unit-of-work.ts';
+import { createTransactions } from '../apps/api/src/infrastructure/postgres/transactions.ts';
 import type { IntakeRepository } from '../apps/api/src/storage/application/accept-copy.ts';
 import { placeCopy } from '../apps/api/src/storage/domain/shelf.ts';
 
@@ -66,13 +68,11 @@ test('Storage transaction guarantees on PostgreSQL', { timeout: 60000 }, async (
     return (await observer.query('SELECT id FROM storage.copies WHERE shelf_id=$1', [id])).rows.length;
   }
   function app(connectionProvider: { connect(): Promise<PoolClient> }) {
-    return createHttpApp(
-      createStorage({
-        ...createCatalog(observer),
-        readShelf: createReadShelf(observer),
-        unitOfWork: createPostgresUnitOfWork(connectionProvider)
-      })
-    );
+    const catalog = createCatalog(observer);
+    return createHttpApp({
+      catalog,
+      storage: createStorage(observer, createTransactions(connectionProvider), catalog.containsBook)
+    });
   }
   function intake(http: ReturnType<typeof app>, shelfId: string) {
     return Promise.resolve(
@@ -113,7 +113,7 @@ test('Storage transaction guarantees on PostgreSQL', { timeout: 60000 }, async (
   await t.test('a refusal rolls back staged work and invalidates the repository', async () => {
     const id = await shelf();
     let retained!: IntakeRepository;
-    const refusal = await createPostgresUnitOfWork(commands).run(async (repository) => {
+    const refusal = await createStorageUnitOfWork(createTransactions(commands)).run(async (repository) => {
       retained = repository;
       await repository.addCopy({ shelfId: id, bookId: 'BK-101' });
       return { accepted: false };
