@@ -1,0 +1,14 @@
+# Independent design review of shelf transfer
+
+**Verdict.** Ready for maintainer design approval on 2026-12-03 at standalone revision `07bb04dc89c79ead89bcc2c87236d5dd4bb62c57`. The library's accepted application is `a617fd9b920a1b71bd33f2aeed3773142e9bf390`. Acceptance and the model were recorded in its child `175dc1d585470acc6736734584fd3f2db0eb201a`. The design is the next commit. The diff from the recorded acceptance contains only the project OpenSpec configuration and planning artifacts. Application code, schema, tests, generated contracts and package locks match the accepted application.
+
+The reviewer examined the [proposal, specification, design, contract and tasks at the reviewed revision](https://github.com/alta7700/architecture-harness/tree/d45ae93120c0ee4770e45b7421df0abb05ac4629/examples/library/openspec/changes/move-copy-between-shelves). The library tree in that Harness revision matches the standalone design tree `907034b216bee8b19469e2003089342728388d51`.
+
+| Review question | Disposition |
+| --- | --- |
+| Can a stale screen overwrite a colleague's move? | The locked copy must still be on the expected source. A stale request returns COPY_MOVED before looking up destination capacity. A current source and full destination return SHELF_FULL. Equal input shelf IDs are invalid. |
+| Can two valid writers take the last place? | The design locks the selected copy and then the shelves in a stable order. A separate count after locking gets a fresh snapshot. The required fixture ties the waiting PID to the explicit destination capacity lock before count or write, so an FK wait alone cannot satisfy it. Use distinct source shelves in the two-move fixture to isolate that witness. Mixed contention exercises both winners. |
+| Does the UI know the result of a lost acknowledgement? | The desk persists the pending identities before dispatch, prohibits automatic replay and reads both shelves afresh. A concurrent third move can change the observed location. The desk reports what its reads establish. |
+| What does the proposed approval cover? | The five [version 1 obligations](https://github.com/alta7700/architecture-harness/blob/d45ae93120c0ee4770e45b7421df0abb05ac4629/examples/library/openspec/changes/move-copy-between-shelves/obligations.json) cover ownership and placement, public operation, concurrency, desk recovery, and verification and lifecycle. The reviewer resolved all 22 selectors and all eight transitive schema definitions at the design commit. |
+
+OpenSpec 2.2.0 strict validation passed the standalone change. All four planning artifacts are complete. A separate schema exercise accepted or rejected 19 request and response examples as expected. Implementation and concurrency controls are future work. The maintainer's design decision is pending. Before Apply, record that decision and establish the independently reviewed and adopted greenfield runner and project binding.
