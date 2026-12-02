@@ -11,12 +11,12 @@ const intakeErrors = {
 export function Intake({
   books,
   shelves,
-  blocked,
+  recovery,
   shelfId,
   onClose,
   onFinished
 }: Directories & {
-  blocked: ReadonlySet<string>;
+  recovery: { isPending(id: string): boolean; begin(id: string): boolean; confirm(id: string): void };
   shelfId: string;
   onClose: () => void;
   onFinished: (id: string, copyId?: string) => void;
@@ -32,7 +32,13 @@ export function Intake({
   }, []);
   async function submit(event: React.FormEvent) {
     event.preventDefault();
-    if (submitting.current || blocked.has(shelf)) return;
+    if (submitting.current || recovery.isPending(shelf)) return;
+    if (!recovery.begin(shelf)) {
+      setError(
+        'Не удалось сохранить состояние приёма в этой вкладке. Разрешите браузеру сохранять данные и повторите.'
+      );
+      return;
+    }
     submitting.current = true;
     setBusy(true);
     setError('');
@@ -43,6 +49,7 @@ export function Intake({
         return;
       }
       if (error && Object.hasOwn(intakeErrors, error.code) && error.code !== 'SERVICE_UNAVAILABLE') {
+        recovery.confirm(shelf);
         setError(intakeErrors[error.code]);
       } else {
         onFinished(shelf);
@@ -105,10 +112,10 @@ export function Intake({
             {error}
           </p>
         )}
-        {blocked.has(shelf) && (
+        {!busy && recovery.isPending(shelf) && (
           <p role="status">Для нового приёма откройте полку и дождитесь сверки её содержимого.</p>
         )}
-        <button className="primary" disabled={busy || blocked.has(shelf)}>
+        <button className="primary" disabled={busy || recovery.isPending(shelf)}>
           {busy ? 'Принимаем…' : 'Принять'}
         </button>
       </form>

@@ -27,7 +27,7 @@ To use an existing local PostgreSQL instance, create a database owned by the app
 | `GET /v1/shelves` | 200 with shelf ID, display name and capacity, ordered by shelf ID. |
 | `GET /v1/shelves/A-01` | 200 with the shelf ID, name, capacity and its physical copies, newest first. An unknown shelf returns 404. |
 
-An empty directory returns 200 with an empty array. All four operations declare `500 SERVICE_UNAVAILABLE`. After an uncertain intake the desk blocks the destination until a fresh successful contents read. Switching shelves or a failed reconciliation keeps that destination pending. After inspecting the shelf the operator can deliberately submit another intake.
+An empty directory returns 200 with an empty array. All four operations declare `500 SERVICE_UNAVAILABLE`. Before sending intake, the desk records the destination in tab storage. This protects a reload while the response is pending. A confirmed response clears the record. After an uncertain response a fresh successful contents read clears it. Switching shelves or a failed reconciliation keeps that destination pending. After inspecting the shelf the operator can deliberately submit another intake.
 
 ## Follow an intake through the application
 

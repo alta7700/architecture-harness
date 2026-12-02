@@ -45,7 +45,8 @@ const bindings: Record<string, string[]> = {
   'web/api': ['openapi-fetch', 'type web/api.generated'],
   'web/api.generated': [],
   'web/Intake': ['react', 'web/api'],
-  'web/ShelfDesk': ['react', 'web/api', 'web/Intake'],
+  'web/ShelfDesk': ['react', 'web/api', 'web/Intake', 'web/useIntakeRecovery'],
+  'web/useIntakeRecovery': ['react', 'type web/api'],
   'web/main': [
     'react',
     'react-dom/client',

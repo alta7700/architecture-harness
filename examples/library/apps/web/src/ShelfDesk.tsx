@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { client } from './api';
 import type { Book, Copy, Directories, Shelf } from './api';
 import { Intake } from './Intake';
+import { useIntakeRecovery } from './useIntakeRecovery';
+
 function CopyCard({ copy, book }: { copy: Copy; book?: Book }) {
   return (
     <li className="card">
@@ -21,23 +23,8 @@ function CopyCard({ copy, book }: { copy: Copy; book?: Book }) {
 
 export function ShelfDesk({ books, shelves }: Directories) {
   const byBook = new Map(books.map((b) => [b.bookId, b]));
-  const [blocked, setBlocked] = useState<Set<string>>(() => {
-    try {
-      const saved: unknown = JSON.parse(sessionStorage.getItem('library:unconfirmed') ?? '[]');
-      if (Array.isArray(saved) && saved.every((id) => typeof id === 'string')) return new Set<string>(saved);
-    } catch {
-      /* Reconcile before intake if the tab cannot restore its record. */
-    }
-    return new Set(shelves.map((s) => s.shelfId));
-  });
+  const recovery = useIntakeRecovery(shelves);
   const generation = useRef(0);
-  useEffect(() => {
-    try {
-      sessionStorage.setItem('library:unconfirmed', JSON.stringify([...blocked]));
-    } catch {
-      /* The in-memory record still protects this visit. */
-    }
-  }, [blocked]);
   const [shelfId, select] = useState(() => {
     const id = new URL(location.href).searchParams.get('shelf');
     return shelves.find((s) => s.shelfId === id)?.shelfId ?? shelves[0].shelfId;
@@ -61,6 +48,7 @@ export function ShelfDesk({ books, shelves }: Directories) {
   useEffect(() => {
     const abort = new AbortController();
     const version = generation.current;
+    const reconcile = recovery.beforeRead(shelfId);
     async function read() {
       try {
         const { data } = await client.GET('/v1/shelves/{shelfId}', {
@@ -69,13 +57,7 @@ export function ShelfDesk({ books, shelves }: Directories) {
         });
         if (!abort.signal.aborted && version === generation.current) {
           setView({ id: shelfId, data, error: !data });
-          if (data)
-            setBlocked((previous) => {
-              if (!previous.has(shelfId)) return previous;
-              const next = new Set(previous);
-              next.delete(shelfId);
-              return next;
-            });
+          if (data) reconcile();
         }
       } catch {
         if (!abort.signal.aborted && version === generation.current) setView({ id: shelfId, error: true });
@@ -156,11 +138,12 @@ export function ShelfDesk({ books, shelves }: Directories) {
           shelfId={shelfId}
           books={books}
           shelves={shelves}
-          blocked={blocked}
+          recovery={recovery}
           onClose={closeIntake}
           onFinished={(id, copyId) => {
             generation.current++;
-            if (!copyId) setBlocked((previous) => new Set(previous).add(id));
+            if (copyId) recovery.confirm(id);
+            else recovery.uncertain(id);
             closeIntake();
             showShelf(id);
             setView(undefined);

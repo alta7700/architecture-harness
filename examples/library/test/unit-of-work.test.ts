@@ -223,6 +223,84 @@ test('Storage transaction guarantees on PostgreSQL', { timeout: 60000 }, async (
     }
   });
 
+  await t.test(
+    'reload after a committed intake preserves the destination until a fresh read succeeds',
+    async (t) => {
+      const id = await shelf();
+      await observer.query('UPDATE storage.shelves SET capacity=2 WHERE shelf_id=$1', [id]);
+      const committed = Promise.withResolvers<void>(),
+        ack = Promise.withResolvers<void>();
+      const http = app(
+        instrument(commands, async (client, sql, values) => {
+          const result = await client.query(sql, values);
+          if (sql === 'COMMIT') {
+            committed.resolve();
+            await ack.promise;
+          }
+          return result;
+        })
+      );
+      const server = serve({ fetch: http.fetch, hostname: '127.0.0.1', port: 0 });
+      await once(server, 'listening');
+      const address = server.address();
+      assert.ok(address && typeof address !== 'string');
+      const browser = await chromium.launch();
+      const page = await browser.newPage();
+      const reading = Promise.withResolvers<void>(),
+        failRead = Promise.withResolvers<void>();
+      t.after(async () => {
+        ack.resolve();
+        failRead.resolve();
+        await browser.close();
+        await new Promise<void>((resolve, reject) => server.close((err) => (err ? reject(err) : resolve())));
+      });
+      let requests = 0;
+      page.on('request', (req) => {
+        if (req.method() === 'POST' && new URL(req.url()).pathname === '/v1/copies') requests++;
+      });
+      await page.goto('http://127.0.0.1:' + address.port + '/?shelf=' + id);
+      await page.getByText('На этой полке пока нет экземпляров.').waitFor();
+      const dialog = page.getByRole('dialog');
+      const open = () => page.getByRole('button', { name: 'Принять экземпляр' }).click();
+      const submit = dialog.getByRole('button', { name: 'Принять', exact: true });
+      await open();
+      await submit.click();
+      await committed.promise;
+      assert.equal(await copies(id), 1);
+      await page.route(
+        '**/v1/shelves/' + id,
+        async (route) => {
+          reading.resolve();
+          await failRead.promise;
+          await route.fulfill({ status: 500, json: { code: 'SERVICE_UNAVAILABLE' } });
+        },
+        { times: 1 }
+      );
+      await page.reload();
+      await reading.promise;
+      await open();
+      assert.ok(await submit.isDisabled());
+      await dialog.locator('form').evaluate((form) => (form as HTMLFormElement).requestSubmit());
+      await dialog.getByRole('button', { name: 'Закрыть' }).click();
+      failRead.resolve();
+      await page.getByText(/Не удалось загрузить полку/).waitFor();
+      await open();
+      assert.ok(await submit.isDisabled());
+      await dialog.getByRole('button', { name: 'Закрыть' }).click();
+      assert.equal(requests, 1);
+      assert.equal(await copies(id), 1);
+      ack.resolve();
+      await page.getByRole('button', { name: 'Повторить' }).click();
+      await page.getByText('1 из 2 мест').waitFor();
+      await open();
+      assert.ok(await submit.isEnabled());
+      await submit.click();
+      await page.getByText('2 из 2 мест').waitFor();
+      assert.equal(requests, 2);
+      assert.equal(await copies(id), 2);
+    }
+  );
+
   await t.test('two public intakes contend on the final shelf place', async () => {
     const id = await shelf();
     const holding = Promise.withResolvers<number>();
