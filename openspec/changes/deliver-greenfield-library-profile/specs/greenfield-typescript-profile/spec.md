@@ -63,6 +63,30 @@ The profile SHALL bind UOW-01 to the inventory of applicable production commands
 - **WHEN** an adapter test holds commit acknowledgement pending after the real use case has requested commit
 - **THEN** the HTTP request cannot complete successfully while acknowledgement is pending. Releasing a successful acknowledgement permits success. If acknowledgement is lost, the caller receives a technical failure that promises neither success nor rollback, and the adapter discards the connection of uncertain state. A business refusal promising unchanged state rolls back any staged write before returning.
 
+### Requirement: Compose owners over shared infrastructure and serve authoritative directories
+
+The reference SHALL compose each owner once, inject cross-context operations through public factories and share a domain-independent local transaction runner across owner adapters. Its React client SHALL use generated contracts for Catalog and Storage directories and shelf contents. Runtime HTTP and contract generation SHALL use one route registry. The reference SHALL identify data owners and physical dependencies independently of its import graph.
+
+#### Scenario: Another owner uses the transaction runner
+
+- **WHEN** a disposable Catalog command performs a write using its own transaction-bound repository
+- **THEN** commit and rollback succeed using the same runner with Storage sources unchanged. The callback has no Storage write capability. An owner import from the shared runner or a driver type in the domain or application fails the dependency control. The common root constructs one instance per module and injects its operations into the consumer.
+
+#### Scenario: Bootstrap serves authoritative book and shelf directories
+
+- **WHEN** the database contains changed book and shelf descriptions and the user reopens the existing client build
+- **THEN** the generated client reads `GET /v1/books` and `GET /v1/shelves`, both returning 200 with owner-provided records sorted by ID. The intake options, card, menu and shelf heading reflect the stored data. Empty directories have an empty state and failed queries can be retried without posting intake.
+
+#### Scenario: The destination read after uncertain intake is delayed
+
+- **WHEN** intake returns an unconfirmed outcome and the follow-up shelf read is pending or fails
+- **THEN** trying to submit again to that destination sends no second POST until a fresh read succeeds, including after switching shelves. Retrying the read recovers the screen and an intentional new intake can proceed.
+
+#### Scenario: Each read failure matches the published contract
+
+- **WHEN** the registered book list, shelf list or shelf contents query fails
+- **THEN** each operation returns its documented 500 with `SERVICE_UNAVAILABLE`. Generate the same four baseline method/path entries without creating database infrastructure. Removing a served route or its failure guarantee fails the corresponding inventory or contract control.
+
 ### Requirement: Preserve placement when moving a copy
 
 The feature SHALL let a user transfer an existing copy to a different shelf with room. It SHALL preserve a unique placement for each copy and enforce the target's capacity. On a full destination the public operation SHALL refuse the transfer and the UI SHALL show the reason.
