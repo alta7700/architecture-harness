@@ -1,0 +1,77 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { cp, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { isolatedDatabase } from '../../../examples/library/test/support/migration-database.mjs';
+
+const fixture = fileURLToPath(new URL('./fixture/', import.meta.url));
+const library = fileURLToPath(new URL('../../../examples/library/', import.meta.url));
+const cli = fileURLToPath(new URL('../verify-migrations.mjs', import.meta.url));
+const configPath = '.architecture/migrations.json';
+const readJson = async (path) => JSON.parse(await readFile(path, 'utf8'));
+
+function run(project, env = {}) {
+  const result = spawnSync(process.execPath, [cli, project], {
+    encoding: 'utf8',
+    env: { ...process.env, ...env },
+    timeout: 60000
+  });
+  assert.ifError(result.error);
+  return { exit: result.status, stores: JSON.parse(result.stdout) };
+}
+
+async function projectCopy(t) {
+  const project = await mkdtemp(join(tmpdir(), 'binding-project-'));
+  t.after(() => rm(project, { recursive: true, force: true }));
+  for (const path of ['db', 'package.json', 'package-lock.json', '.architecture']) {
+    await cp(join(fixture, path), join(project, path), { recursive: true });
+  }
+  await symlink(join(fixture, 'node_modules'), join(project, 'node_modules'), 'dir');
+  return project;
+}
+
+test('library onboarding observes its real PostgreSQL target, history and table', async (t) => {
+  const db = await isolatedDatabase(t);
+  const result = run(library, { LIBRARY_MIGRATION_PROBE_URL: db.url });
+  assert.equal(result.exit, 0, JSON.stringify(result));
+  assert.equal(result.stores[0].appliedVersion, '001-baseline');
+});
+
+test('one project can bind both engines independently', async (t) => {
+  const db = await isolatedDatabase(t);
+  const project = await projectCopy(t);
+  const config = await readJson(join(project, configPath));
+  config.stores.push({ id: 'warehouse', engine: 'postgresql', targetEnv: 'WAREHOUSE_TEST_URL' });
+  config.bindings.warehouse = { ...config.bindings.editions };
+  await writeFile(join(project, configPath), JSON.stringify(config));
+  const target = new URL(db.url);
+  target.searchParams.set('sslmode', 'disable');
+  const result = run(project, { WAREHOUSE_TEST_URL: target.href });
+  assert.equal(result.exit, 0, JSON.stringify(result));
+  assert.deepEqual(
+    result.stores.map((s) => s.engine),
+    ['sqlite', 'postgresql']
+  );
+});
+
+for (const defect of ['missing binding', 'incompatible tool', 'no effect', 'wrong file', 'wrong version']) {
+  test('SQLite migration binding fails incomplete: ' + defect, async (t) => {
+    const project = await projectCopy(t);
+    const config = await readJson(join(project, configPath));
+    const pkg = await readJson(join(project, 'package.json'));
+    if (defect === 'missing binding') delete config.bindings.editions;
+    if (defect === 'incompatible tool') config.bindings.editions.tool = 'node-pg-migrate';
+    if (defect === 'no effect') pkg.scripts['db:migrate'] = 'node --version';
+    if (defect === 'wrong file')
+      pkg.scripts['db:migrate'] = 'dbmate --url sqlite:other.sqlite --no-dump-schema migrate';
+    if (defect === 'wrong version') config.bindings.editions.history.version = '002';
+    await writeFile(join(project, configPath), JSON.stringify(config));
+    await writeFile(join(project, 'package.json'), JSON.stringify(pkg));
+    const result = run(project);
+    assert.equal(result.exit, 2, JSON.stringify(result));
+    assert.equal(result.stores[0].status, 'incomplete');
+  });
+}

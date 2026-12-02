@@ -4,6 +4,7 @@ on:
     paths:
       - 'examples/library/**'
       - 'examples/library-history/**'
+      - 'profiles/greenfield/**'
       - '.github/workflows/library-baseline.yml'
 permissions:
   contents: read
@@ -36,8 +37,15 @@ jobs:
         with:
           node-version: 24.18.0
       - run: npm ci --no-audit --no-fund
+      - run: npm run lint
+      - run: npm run format:check
       - run: npm run contracts -- --check
       - run: npm run build
-      - run: npm run db:setup
+      - run: npm run db:migrate
       - run: npx --no-install playwright install --with-deps chromium
       - run: npm test
+      - name: Verify project migration bindings on PostgreSQL and SQLite
+        working-directory: .
+        run: |
+          npm ci --prefix profiles/greenfield/test/fixture --no-audit --no-fund
+          node --test profiles/greenfield/test/migrations.test.mjs

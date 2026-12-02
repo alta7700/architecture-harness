@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { client } from './api';
 import type { Book, Copy, Directories, Shelf } from './api';
 import { Intake } from './Intake';
@@ -45,10 +45,11 @@ export function ShelfDesk({ books, shelves }: Directories) {
     url.searchParams.set('shelf', id);
     history.replaceState(null, '', url);
   }
+  const beginShelfRead = useEffectEvent((id: string) => recovery.beforeRead(id));
   useEffect(() => {
     const abort = new AbortController();
     const version = generation.current;
-    const reconcile = recovery.beforeRead(shelfId);
+    const reconcile = beginShelfRead(shelfId);
     async function read() {
       try {
         const { data } = await client.GET('/v1/shelves/{shelfId}', {
@@ -74,6 +75,7 @@ export function ShelfDesk({ books, shelves }: Directories) {
         <div className="title-row">
           <h1>Книжные полки</h1>
           <button
+            type="button"
             ref={intakeButton}
             disabled={!books.length}
             className="primary"
@@ -88,6 +90,7 @@ export function ShelfDesk({ books, shelves }: Directories) {
             <h2>Полки</h2>
             {shelves.map((s) => (
               <button
+                type="button"
                 key={s.shelfId}
                 aria-current={s.shelfId === shelfId ? 'true' : undefined}
                 onClick={() => showShelf(s.shelfId)}
@@ -115,7 +118,10 @@ export function ShelfDesk({ books, shelves }: Directories) {
             <div role="status">{notice && <p className="notice">{notice}</p>}</div>
             {current?.error ? (
               <div className="empty" role="alert">
-                Не удалось загрузить полку. <button onClick={() => reload((v) => v + 1)}>Повторить</button>
+                Не удалось загрузить полку.{' '}
+                <button type="button" onClick={() => reload((v) => v + 1)}>
+                  Повторить
+                </button>
               </div>
             ) : !shelf ? (
               <p className="empty" role="status">

@@ -23,7 +23,7 @@ test('HTTP inventory, validation and capacity', async (t) => {
   assert.ok(document.paths);
   assert.deepEqual(
     Object.entries(document.paths)
-      .flatMap(([path, ops]) => Object.keys(ops!).map((op) => op + ' ' + path))
+      .flatMap(([path, ops]) => Object.keys(ops ?? {}).map((op) => op + ' ' + path))
       .sort(),
     ['get /v1/books', 'get /v1/shelves', 'get /v1/shelves/{shelfId}', 'post /v1/copies']
   );
@@ -61,7 +61,9 @@ test('HTTP inventory, validation and capacity', async (t) => {
     })
     .sort((a, b) => a.copyId.localeCompare(b.copyId, undefined, { numeric: true }));
   assert.notEqual(copies[0].copyId, copies[1].copyId);
-  assert.deepEqual(await responses.find((r) => r.status === 409)!.json(), { code: 'SHELF_FULL' });
+  const refusal = responses.find((r) => r.status === 409);
+  assert.ok(refusal);
+  assert.deepEqual(await refusal.json(), { code: 'SHELF_FULL' });
   execFileSync(process.execPath, ['--import', 'tsx', 'scripts/setup.ts']);
   const fresh = connectDatabase();
   try {

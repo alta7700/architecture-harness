@@ -34,7 +34,7 @@ export function createTransactions(pool: { connect(): Promise<PoolClient> }): Tr
       let reusable = false;
       try {
         await connection.query('BEGIN ISOLATION LEVEL READ COMMITTED');
-        let outcome;
+        let outcome: Awaited<ReturnType<typeof work>>;
         try {
           outcome = await work(scope.session);
         } catch (error) {

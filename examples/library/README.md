@@ -9,7 +9,7 @@ Use Node 24, npm and PostgreSQL 18. From this directory, the following commands 
 ```sh
 docker compose up -d --wait
 npm ci
-npm run db:setup
+npm run db:migrate
 npm run build
 npm start
 ```
@@ -17,6 +17,25 @@ npm start
 Open [the library desk](http://127.0.0.1:4317/). Click **Принять экземпляр**, choose a title and shelf, then click **Принять**. Repeat for the same title. Reload the shelf to see both `CP-` numbers. Each shelf begins empty. Re-running setup or restarting the application preserves the copies. Compose keeps the database in a named volume.
 
 To use an existing local PostgreSQL instance, create a database owned by the application role and export its connection string as `DATABASE_URL` before running setup and start. `PORT` overrides the HTTP port. The server binds to loopback.
+
+## Deploy database changes
+
+Run commands from this library directory. Install the release lock with `npm ci --include=dev` on the migration host so the TypeScript entry point and the pinned node-pg-migrate runner are available. Select the target with `DATABASE_URL`. The Compose default selects the local `library` database on port 55435.
+
+- **First deployment.** Once PostgreSQL is ready, run `npm run db:migrate` before starting the server. Migration 001 creates the schema and seeds the initial collection.
+- **Upgrade.** Install the new release and point `DATABASE_URL` at the existing database. Run the same `npm run db:migrate` command and wait for exit 0 before starting the updated server. A nonzero exit stops deployment. Once the cause is resolved, rerun the command. Completed versions are skipped. The legacy `npm run db:setup` and direct setup script use the same path.
+
+Add the next ordered file under [db/migrations](db/migrations), for example `002-add-index.sql`. Use a unique numeric prefix and transactional SQL. Use a new version for a change to an applied migration. The runner records applied names in `public.library_versions`. When adopting the old v1 database it verifies the legacy digest and schema and preserves the live collection. Keep [the original SQL](db/001-baseline.sql) byte-for-byte. Its digest and the legacy history are checked on each invocation.
+
+## Check code and formatting
+
+Run these commands from the library directory after `npm ci`. The local Biome version and [configuration](biome.json) cover authored JavaScript, TypeScript and TSX in the applications, scripts, migrations and tests. The generated API client and OpenAPI document have their own freshness check.
+
+| Command | Effect |
+| --- | --- |
+| `npm run lint` | Report code defects. Leaves the source untouched. |
+| `npm run format:check` | Check formatting and fail on differences. Leaves the source untouched. |
+| `npm run format` | Apply formatting to the working tree. Review the diff before committing. |
 
 ## Public operations
 
@@ -50,12 +69,16 @@ Create a separate, disposable database owned by the application role. Its name m
 ```sh
 docker compose exec -T db createdb -U library library_test
 export DATABASE_URL=postgresql://library:library@127.0.0.1:55435/library_test
-npm run db:setup
+npm run db:migrate
+npm run lint
+npm run format:check
 npm run contracts -- --check
 npm run build
 npx --no-install playwright install chromium
 npm test
 ```
+
+The migration suite creates and drops uniquely named disposable databases. Compose's local test role can create them. With a restricted application role, set `MIGRATION_TEST_ADMIN_URL` to a test-cluster role that can create a database owned by the application role and drop it afterwards. The PostgreSQL and browser application suites use the existing test database. For the upgrade fixture, run from the Harness checkout with its adjacent Git bundle, or from the standalone library clone with comparison commit `bdea48a79fd2dfe83bf2829f6df7c7b6e3db932d` available. The historical API and setup run from that Git tree.
 
 Run these commands from this library directory. With Node 24 and `npm ci` complete, the domain, application, HTTP and architecture suites run offline.
 
@@ -67,8 +90,9 @@ Run these commands from this library directory. With Node 24 and `npm ci` comple
 | `npm run test:http` | [contract/http](test/contract/http) | None. Call the mounted Hono routes with controlled operations and check status, payload, inventory and schema generation with driver loading blocked. |
 | `npm run test:e2e` | [e2e/react](test/e2e/react) | Initialized disposable database, production web build, loopback and Playwright Chromium. Drives the library desk and reads back persisted copies. |
 | `npm run test:architecture` | [architecture](test/architecture) | None. Resolve imports against both compiler configurations, compare source and emitted edges, and exercise the adverse controls. |
+| `npm run test:tooling` | [tooling](test/tooling) | Disposable databases, the historical Git tree, upgrade and rollback controls, independent lint and format failures. |
 
-`npm test` runs all six scripts and propagates a failing exit. The **Library intake and shelf view** CI job installs locked dependencies, checks generated files, typechecks both projects, builds the browser bundle, initializes PostgreSQL 18.3, installs Chromium with its system dependencies and runs `npm test`. The [test support files](test/support) guard the connected database name before fixture writes, track the IDs allocated to each case, clean them up and close pools, servers and browsers. Tests that hold transaction acknowledgements release their own barriers. SQL and browser assertions live alongside each scenario.
+`npm test` runs all seven scripts and propagates a failing exit. The **Library intake and shelf view** CI job installs locked dependencies, runs both code-quality checks, checks generated files, typechecks both projects, builds the browser bundle, initializes PostgreSQL 18.3, installs Chromium with its system dependencies and runs `npm test`. A separate step verifies the profile migration bindings on both engines. The [test support files](test/support) guard the connected database name before fixture writes, track the IDs allocated to each case, clean them up and close pools, servers and browsers. Tests that hold transaction acknowledgements release their own barriers. SQL and browser assertions live alongside each scenario.
 
 The [regression map](test/README.md) traces the 23 cases from the previous library revision to their current suites. The tests call the public HTTP operations over a real PostgreSQL database and use Chromium to accept two copies, refresh and switch shelves. They also repeat the migration, reopen an independent database connection and check the published route inventory. The baseline's only placement-changing operation is intake.
 
@@ -76,7 +100,7 @@ The [transaction tests](test/integration/postgres/intake-transaction.test.ts) ex
 
 ## Dependency map and checkpoint controls
 
-The [executable import inventory](test/architecture/dependencies.test.ts) records direct TypeScript imports by file, including targets erased from JavaScript. It covers both application source roots and both administrative scripts. Added or removed source files and changed import edges require updating this reference inventory. It is a test of this example. The installed greenfield profile and its independent write-site verification have separate adoption and evidence checkpoints.
+The [executable import inventory](test/architecture/dependencies.test.ts) records direct TypeScript imports by file, including targets erased from JavaScript. It covers both application source roots, administrative scripts and executable migration files. Added or removed source files and changed import edges require updating this reference inventory. It is a test of this example. The installed greenfield profile and its independent write-site verification have separate adoption and evidence checkpoints.
 
 | Production or administrative root | Imported capabilities and physical dependencies | Executable evidence |
 | --- | --- | --- |

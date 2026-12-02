@@ -88,7 +88,16 @@ const bindings: Record<string, string[]> = {
     '@fontsource/pt-serif/cyrillic-400.css',
     '@fontsource-variable/inter/wght.css'
   ],
-  'scripts/setup': ['node:crypto', 'node:fs/promises', 'infrastructure/postgres/pool', 'db/collection.json'],
+  'scripts/setup': [
+    'node:crypto',
+    'node:fs/promises',
+    'node:url',
+    'node-pg-migrate',
+    'infrastructure/postgres/pool',
+    'scripts/check-baseline'
+  ],
+  'scripts/check-baseline': ['type pg'],
+  'db/migrations/001-baseline.mjs': ['node:crypto', 'node:fs/promises'],
   'scripts/contracts': ['node:fs/promises', 'openapi-typescript', 'app/routes']
 };
 
@@ -160,7 +169,7 @@ function verify(file: string, source: string) {
 }
 test('reviewed source and emitted dependencies cover both applications and administrative scripts', () => {
   const seen: string[] = [];
-  for (const sub of ['apps/api/src', 'apps/web/src', 'scripts']) {
+  for (const sub of ['apps/api/src', 'apps/web/src', 'scripts', 'db/migrations']) {
     const dir = join(root, sub);
     for (const entry of readdirSync(dir, { recursive: true, withFileTypes: true })) {
       if (!entry.isFile() || !/\.[cm]?[jt]sx?$/.test(entry.name)) continue;

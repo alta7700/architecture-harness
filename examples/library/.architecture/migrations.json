@@ -1,0 +1,14 @@
+{
+  "stores": [{ "id": "library", "engine": "postgresql", "targetEnv": "LIBRARY_MIGRATION_PROBE_URL" }],
+  "bindings": {
+    "library": {
+      "tool": "node-pg-migrate",
+      "version": "9.0.0",
+      "script": "db:migrate",
+      "targetEnv": "DATABASE_URL",
+      "source": "db/migrations/001-baseline.mjs",
+      "object": "storage.copies",
+      "history": { "table": "public.library_versions", "column": "name", "version": "001-baseline" }
+    }
+  }
+}

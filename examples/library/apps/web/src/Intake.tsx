@@ -115,7 +115,7 @@ export function Intake({
         {!busy && recovery.isPending(shelf) && (
           <p role="status">Для нового приёма откройте полку и дождитесь сверки её содержимого.</p>
         )}
-        <button className="primary" disabled={busy || recovery.isPending(shelf)}>
+        <button type="submit" className="primary" disabled={busy || recovery.isPending(shelf)}>
           {busy ? 'Принимаем…' : 'Принять'}
         </button>
       </form>

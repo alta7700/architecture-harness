@@ -29,3 +29,9 @@ The [library guide](../README.md#verify-the-baseline) lists working directories,
 | Two intakes contend on the final place | [Intake transactions](integration/postgres/intake-transaction.test.ts) observes the PostgreSQL waiter and lock holder, then one 201, one 409 and one copy. |
 
 New focused tests exercise the [application's port calls](unit/application/accept-copy.test.ts), [HTTP dispatch and domain outcome mapping](contract/http/routes.test.ts), [offline generation while driver loading is blocked](contract/http/offline.test.ts), and [repository revocation before completion and rollback](integration/postgres/owners.test.ts). Each uses the production implementation for the behavior it claims.
+
+## Versioned migrations and code quality
+
+Run `npm run test:tooling` from the library directory or `npm test` for the complete run. The [release fixtures](support/release.mjs) extract the actual comparison commit and create disposable release copies. The [database fixture](support/migration-database.mjs) creates each database under a unique name, connects the application as its usual role, and drops only that generated database at teardown. See the [setup and test prerequisites](../README.md#verify-the-baseline).
+
+The [migration tests](tooling/migrations.test.mjs) exercise first installation, simultaneous invocations, upgrade with edited data, rejection before and after registration of 001, and transactional retry. The [quality tests](tooling/quality.test.mjs) run the documented commands in separate scratch directories and compare the probe file before and after each read-only check. Hosted CI runs lint, format, contract freshness, build, migration, all seven library suites and the separate profile binding controls.

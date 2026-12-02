@@ -6,6 +6,7 @@ export const id = z
   .string()
   .min(1)
   .max(64)
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: the public ID contract excludes the PostgreSQL NUL byte.
   .regex(/^[^\u0000]+$/);
 export const message = <T extends z.ZodType>(code: T) => z.object({ code });
 export const json = <T extends z.ZodType>(schema: T, description: string) => ({

@@ -54,7 +54,10 @@ function Library() {
           <h1>Книжные полки</h1>
           {error ? (
             <p className="empty" role="alert">
-              Не удалось загрузить справочники. <button onClick={() => retry((v) => v + 1)}>Повторить</button>
+              Не удалось загрузить справочники.{' '}
+              <button type="button" onClick={() => retry((v) => v + 1)}>
+                Повторить
+              </button>
             </p>
           ) : (
             <p className="empty" role="status">
@@ -66,4 +69,6 @@ function Library() {
     </>
   );
 }
-createRoot(document.getElementById('root')!).render(<Library />);
+const root = document.getElementById('root');
+if (!root) throw Error('Missing library root element.');
+createRoot(root).render(<Library />);
