@@ -30,3 +30,19 @@ The independent reviewer closed both findings. OpenSpec 2.2.0 strict validation 
 The requested decision is approval to implement this amended design. The exact catalog diff and its activation under GOV-01, acceptance of the revised library, and the later transfer design retain separate decisions. [Amendment against the previous handoff](https://github.com/alta7700/architecture-harness/compare/9b96738590641fe01e6f56dedf033e6d5a1553c1...3f0f152a3a93c6a7e6138400b8b8d0230879822a)
 
 On 2026-12-02 the maintainer accepted the reviewed amendment at `3f0f152a3a93c6a7e6138400b8b8d0230879822a` and authorized implementation. Present the revised reference application for acceptance before transfer. Catalog activation and library runner adoption retain their separate decisions.
+
+## Reference dependencies and directories
+
+After reviewing the running application, the maintainer requested a reusable reference across layers and explicitly selected the two owner-backed directory operations. The architecture audit covers library source `2a3a8c9` and the handoff `b09084a`.
+
+| Evidence from the reference application | Design disposition |
+| --- | --- |
+| The Storage transaction adapter selects SQL completion from the business field `accepted`. Its bootstrap constructs Catalog. The current startup creates a single instance of each owner. | Extract a server-local runner with explicit transaction outcomes. Keep the mapping and repository capability with each owner. The common root owns instances. Demonstrate reuse in a disposable second owner. |
+| In a rolled-back PostgreSQL fixture, renaming a book and shelf changed the shelf heading in Chromium. Navigation and the book card continued to show values from the bundled seed. | Both owners expose read-only directories. The existing browser build must see the stored descriptions after reload. |
+| A thrown read error on the public shelf handler gave HTTP 500 and `SERVICE_UNAVAILABLE`. The published GET documented 200, 400 and 404. | Register and exercise the technical failure on each operation. Generate from runtime registration without constructing the PostgreSQL pool. |
+| Chromium sent a second intake while the first one's reconciliation GET was still pending. | Gate a repeat submission to that destination on a successful fresh contents read. Exercise failure, delay and switching shelves. |
+| The schema has a non-cascading FK from a physical copy to its Catalog title. | Retain and test referential integrity in the modular monolith. Record this physical dependency in addition to the TypeScript graph. |
+
+The approved Phase 4 project binding checks the Harness's own production roots. It does not certify the library's graph. The library's previous 14 passing tests remain evidence for the behaviors they exercise. Full installed-profile adoption, transfer design and application acceptance retain their separate checkpoints.
+
+**Independent verdict: ready for maintainer design approval at [fe37c27](https://github.com/alta7700/architecture-harness/commit/fe37c273324286e1e2f5ad1c3473532088262d67).** The reviewer examined the four changed planning artifacts against the previous handoff, the shared UOW-01 amendment and Phase 4's accepted assembly constraints. No material findings remain on the design. OpenSpec 2.2.0 strict validation passed for the change and all six workspace items. The adopted Harness checker returned 0 for `7073264 → fe37c27` with the three previously reviewed complexity warnings. The requested decision is approval to implement this complete design revision.

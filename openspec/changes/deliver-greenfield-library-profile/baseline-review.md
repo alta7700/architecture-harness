@@ -1,6 +1,6 @@
 # Library application checkpoint
 
-The [revised application](#revised-reference-application) is the current acceptance candidate. The earlier functional snapshot below remains reproducible.
+The [revised application](#revised-reference-application) records the UoW checkpoint. Broader reference acceptance was reopened in the [dependency review](design-review.md#reference-dependencies-and-directories). The earlier functional snapshot below remains reproducible.
 
 The maintainer approved the outer design at `137860d`. This checkpoint presents the running intake and shelf application for a separate decision. Task 1.3 covers this behavior. Runner onboarding and adoption (2.4), the versioned transfer design (3.1) and feature acceptance each have their own later decision.
 
@@ -71,7 +71,7 @@ Follow the [library instructions](../../../examples/library/README.md) to start 
 | Staged refusal and repository lifetime | A callback inserted before returning refusal. The Unit of Work rolled back, rejected a subsequent write through the retained repository, and the independent reader found an empty shelf. |
 | Commit acknowledgement | Holding acknowledgement kept the HTTP response pending. Acknowledging produced 201. Losing acknowledgement after a real commit produced a technical failure, one committed row, no replay and disposal of the uncertain connection. Chromium reread the selected destination after the error, including when that shelf was already open. |
 
-The accepted Phase 4 checker evaluated the Harness PR. Installed greenfield provenance checks and activation of the shared catalog remain separately tracked. Application acceptance is the outstanding maintainer decision in task 1.3.
+The accepted Phase 4 checker evaluated the Harness PR. Installed greenfield provenance checks and activation of the shared catalog remain separately tracked. The subsequent dependency audit reopened application acceptance. Re-evaluate the revised application against tasks 1.3 and 1.5 before transfer.
 
 **Independent implementation verdict: ready for maintainer acceptance at 2a3a8c9.** The reviewer traced the command and its ports on the approved design, reproduced all 14 tests from a clean Git archive, verified the technical response schema and exercised the lock and acknowledgement controls. A retained repository rejected writes while commit acknowledgement was pending. After an uncertain commit a pool limited to one connection supplied a different PostgreSQL backend PID, and the original write was visible exactly once.
 
