@@ -87,6 +87,39 @@ The reference SHALL compose each owner once, inject cross-context operations thr
 - **WHEN** the registered book list, shelf list or shelf contents query fails
 - **THEN** each operation returns its documented 500 with `SERVICE_UNAVAILABLE`. Generate the same four baseline method/path entries without creating database infrastructure. Removing a served route or its failure guarantee fails the corresponding inventory or contract control.
 
+### Requirement: Locate owner behavior, presentation and shared persistence in the reference
+
+The reference server SHALL organize business modules under `src/modules/<owner>/`, placing domain rules, application scenarios and their ports, owner-specific persistence, and existing external adapters in their respective layers. The common `src/app/` SHALL compose resources and register modules through public entries. The reference SHALL provide one reusable server-local `createUnitOfWork` to bind a transaction runner, an owner repository factory and an owner completion rule.
+
+#### Scenario: Find and exercise the shelf rule and its external contract
+
+- **WHEN** a developer follows the library tree and its guide to change a shelf rule or its HTTP representation
+- **THEN** the guide resolves to the production Storage domain rule, application use case, owner HTTP presentation and matching tests. Catalog owns its book route and schemas. Storage owns its three routes, schemas and HTTP result mappings. Each module implements the layers and external entries its behavior needs.
+
+#### Scenario: Register the same owner routes online and offline
+
+- **WHEN** the server registers real owner operations and the contract generator repeats registration with inert operations and the PostgreSQL driver blocked
+- **THEN** both use the same public registrations, the served method/path inventory and OpenAPI agree on the four operations, and the published statuses, schemas and generated client remain compatible with the comparison revision. A direct app import of a private route and a domain import of presentation each fail the import control.
+
+#### Scenario: Connect an additional repository without another Unit of Work implementation
+
+- **WHEN** Storage and a disposable Catalog writer bind their respective repository factories and completion rules through the production shared factory and one runner
+- **THEN** both obtain a typed callback-scoped Unit of Work without implementing their own `run`. A Catalog insert commits on acceptance and rolls back on staged refusal, observed from a fresh connection. Typechecking rejects Storage writer access from that callback. A completion-rule exception after a staged insert rolls it back and a subsequent transaction succeeds.
+
+### Requirement: Organize and reproduce the reference tests by layer
+
+The reference SHALL retain the existing 23-test comparison run's scenarios and guarantees, provide focused domain, application, PostgreSQL, HTTP contract, React end-to-end and dependency checks, and document their setup and use in CI. Shared test support SHALL isolate test data and resource lifecycle while leaving scenario assertions visible.
+
+#### Scenario: Exercise intake without external services
+
+- **WHEN** a developer runs the domain and application suites with the database and browser unavailable
+- **THEN** the real shelf rule and intake command execute with explicit test ports. An unknown title returns before entering the Unit of Work. An unknown or full shelf makes zero insert calls. An accepted intake uses the scoped repository and returns its new copy identifier.
+
+#### Scenario: Locate regressions and repeat a full CI run
+
+- **WHEN** a developer follows the library instructions from a clean checkout and a disposable database
+- **THEN** each documented suite can run independently with its listed prerequisites, and the full local and hosted commands include every suite. The evidence maps the prior 23 reported cases to their new tests, including adverse import and transaction controls, FK rejection, route contract drift, uncertain intake across reload and failed reconciliation. Teardown releases resources and isolated fixture data so another invocation can pass.
+
 ### Requirement: Preserve placement when moving a copy
 
 The feature SHALL let a user transfer an existing copy to a different shelf with room. It SHALL preserve a unique placement for each copy and enforce the target's capacity. On a full destination the public operation SHALL refuse the transfer and the UI SHALL show the reason.
