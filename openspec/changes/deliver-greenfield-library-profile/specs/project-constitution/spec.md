@@ -23,3 +23,8 @@ For adopting projects with a transactional store, UOW-01 SHALL require each comm
 
 - **WHEN** a project adopts the catalog revision containing UOW-01
 - **THEN** its binding identifies the transactional stores, owning commands, Unit of Work ports or framework equivalents, adapters and executable evidence. A demonstrated write outside the required transaction blocks acceptance. Missing evidence of participation makes verification incomplete. An ordinary query can pass without opening a command transaction.
+
+#### Scenario: An atomic outcome is refused or commit acknowledgement is lost
+
+- **WHEN** a business refusal guarantees no change after work was staged
+- **THEN** the Unit of Work discards the staged changes before returning that refusal. When the transaction outcome instead becomes unknown during commit, the application reports an unconfirmed outcome and never claims success or a known rollback.

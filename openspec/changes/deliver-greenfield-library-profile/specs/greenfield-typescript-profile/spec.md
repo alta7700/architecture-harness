@@ -53,6 +53,16 @@ The profile SHALL bind UOW-01 to the inventory of applicable production commands
 - **WHEN** a scoped production repository uses an independently acquired connection, or a separately tested unresolved helper obscures its transaction identity
 - **THEN** the installed checker reports the command and write site, returning 1 for the proven escape with complete coverage and 2 for the unresolved case. The bound same-transaction implementation passes. The report retains any independently established violation when evidence is also incomplete.
 
+#### Scenario: The connection outlives the transaction
+
+- **WHEN** a faulty adapter commits an insert early and continues on the same connection, or a retained repository writes after its Unit of Work finishes
+- **THEN** the trusted check identifies the command and write outside its active transaction (exit 1 for a proven bypass). In the early-commit control a fresh read detects the leaked insert after a later injected failure. In the retained-repository control the conforming adapter prevents the late write and a fresh read confirms the original state.
+
+#### Scenario: Commit outcome reaches the HTTP caller
+
+- **WHEN** an adapter test holds commit acknowledgement pending after the real use case has requested commit
+- **THEN** the HTTP request cannot complete successfully while acknowledgement is pending. Releasing a successful acknowledgement permits success. If acknowledgement is lost, the caller receives a technical failure that promises neither success nor rollback, and the adapter discards the connection of uncertain state. A business refusal promising unchanged state rolls back any staged write before returning.
+
 ### Requirement: Preserve placement when moving a copy
 
 The feature SHALL let a user transfer an existing copy to a different shelf with room. It SHALL preserve a unique placement for each copy and enforce the target's capacity. On a full destination the public operation SHALL refuse the transfer and the UI SHALL show the reason.
