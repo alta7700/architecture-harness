@@ -72,7 +72,6 @@ function checkStore(project, store, binding, scratch) {
   const field = identifier(column);
   if (typeof version !== 'string' || !/^[A-Za-z0-9_-]+$/.test(version))
     throw Error('Invalid expected version');
-  const count = `SELECT count(*) FROM ${history} WHERE ${field} = '${version}'`;
   let url;
   const file = join(scratch, 'store.sqlite');
   if (store.engine === 'postgresql') {
@@ -94,41 +93,38 @@ function checkStore(project, store, binding, scratch) {
   } else {
     url = 'sqlite:' + file;
   }
-  const requireMissingObject = () => {
+  function observe() {
     if (store.engine === 'postgresql') {
-      if (pgScalar(url, `SELECT to_regclass('${object}') IS NULL`) !== 't')
-        throw Error('Application table already exists before the verified migration');
-    } else if (existsSync(file)) {
-      const probe = new DatabaseSync(file, { readOnly: true });
-      try {
-        if (probe.prepare('SELECT 1 FROM sqlite_schema WHERE name=?').get(binding.object))
-          throw Error('Application table already exists before the verified migration');
-      } finally {
-        probe.close();
-      }
+      const kind = pgScalar(url, `SELECT relkind FROM pg_class WHERE oid=to_regclass('${object}')`);
+      const hasHistory = pgScalar(url, `SELECT to_regclass('${history}') IS NOT NULL`) === 't';
+      const versions = hasHistory
+        ? JSON.parse(
+            pgScalar(
+              url,
+              `SELECT coalesce(json_agg(${field}::text ORDER BY ${field}), '[]'::json) FROM ${history}`
+            )
+          )
+        : [];
+      return { object: kind, versions };
     }
-  };
-  requireMissingObject();
-  exerciseSource(project, binding, url, scratch, requireMissingObject);
-  if (store.engine === 'postgresql') {
-    if (
-      pgScalar(url, `SELECT relkind FROM pg_class WHERE oid = to_regclass('${object}')`) !== 'r' ||
-      pgScalar(url, count) !== '1'
-    ) {
-      throw Error('PostgreSQL schema or applied version is missing');
-    }
-  } else {
+    if (!existsSync(file)) return { object: '', versions: [] };
     const db = new DatabaseSync(file, { readOnly: true });
     try {
-      if (
-        !db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name=?").get(binding.object) ||
-        db.prepare(count + ' HAVING count(*) = 1').get() === undefined
-      )
-        throw Error('SQLite schema or applied version is missing');
+      const kind = db.prepare('SELECT type FROM sqlite_schema WHERE name=?').get(binding.object)?.type;
+      const hasHistory = db.prepare("SELECT 1 FROM sqlite_schema WHERE name=? AND type='table'").get(table);
+      const versions = hasHistory
+        ? db
+            .prepare(`SELECT CAST(${field} AS TEXT) AS v FROM ${history} ORDER BY ${field}`)
+            .all()
+            .map((row) => row.v)
+        : [];
+      return { object: kind === 'table' ? 'r' : (kind ?? ''), versions };
     } finally {
       db.close();
     }
   }
+  if (observe().object) throw Error('Application table already exists before the verified migration');
+  exerciseSource(project, binding, url, scratch, observe);
   return {
     tool: binding.tool,
     version: pin,

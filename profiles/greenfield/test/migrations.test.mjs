@@ -82,11 +82,11 @@ for (const defect of [
       config.bindings.editions.source = 'inactive/20260101000000_create_edition.sql';
       await writeFile(
         join(project, config.bindings.editions.source),
-        '-- migrate:up\nCREATE TABLE other(id integer);'
+        '-- migrate:up\nCREATE TABLE other(id integer);\n-- migrate:down\n'
       );
     }
     if (defect === 'history only') {
-      await writeFile(join(project, config.bindings.editions.source), '-- migrate:up\nSELECT 1;');
+      await writeFile(join(project, config.bindings.editions.source), '-- migrate:up\nSELECT 1;\n-- migrate:down\n');
       config.bindings.editions.object = 'schema_migrations';
     }
     if (defect === 'unused tool') {
@@ -107,4 +107,33 @@ for (const defect of [
     assert.equal(result.exit, 2, JSON.stringify(result));
     assert.equal(result.stores[0].status, 'incomplete');
   });
+}
+
+for (const index of [0, 1, 2]) {
+  test(
+    'the application table must appear at the declared version, actual version ' + (index + 1),
+    async (t) => {
+      const project = await projectCopy(t);
+      const config = await readJson(join(project, configPath));
+      const input = config.bindings.editions;
+      const versions = ['20260101000000', '20260102000000', '20260103000000'];
+      const names = ['create_edition', 'second', 'third'];
+      for (const [i, version] of versions.entries()) {
+        const file = 'db/migrations/' + version + '_' + names[i] + '.sql';
+        await writeFile(
+          join(project, file),
+          '-- migrate:up\nCREATE TABLE ' + (i === index ? 'edition' : 'other_' + i) + ' (id integer);\n-- migrate:down\n'
+        );
+        if (i === 1) {
+          input.history.version = version;
+          input.source = file;
+        }
+      }
+      await writeFile(join(project, configPath), JSON.stringify(config));
+      const result = run(project);
+      assert.equal(result.exit, index === 1 ? 0 : 2, JSON.stringify(result));
+      if (index === 0) assert.match(result.stores[0].reason, /exists before the declared file/);
+      if (index === 2) assert.match(result.stores[0].reason, /must create the application table/);
+    }
+  );
 }
