@@ -34,6 +34,11 @@ The maintainer accepted [the architecture at b409d3e](https://github.com/alta770
 
 The maintainer accepted Phase 4 and adopted the checker and Harness binding at [ae3e46f](https://github.com/alta7700/architecture-harness/commit/ae3e46f4549c3932143e165cf8f6b91f08b34aa9). The [decision](docs/adr/0003-core-check-adoption.md) and [archived verification](openspec/changes/archive/2026-12-01-implement-core-check-loop/verification.md) record the scope and evidence. Phase 5 starts with a separately reviewed OpenSpec proposal for the first new TypeScript backend and React project. Its exit condition is one feature that goes from a reviewed design and maintainer approval through implementation, ownership and contract checks, independent conformance review and model sync.
 
+## Queued follow-up · Project tool selection guide
+
+- [ ] After the current Phase 5 reference amendment, prepare a separate guide to selecting project tools. For each documented tool, explain the project conditions that call for it. For each mandatory dependency, name the triggering choice, the companion capability and the conditions under which it is required. Distinguish an approved requirement from an example implementation. A developer should be able to answer both “Does my project need this tool?” and “What else must I install if I choose it?”
+- The first approved dependency to document is a migration tool for each PostgreSQL or SQLite store the project uses. The library's PostgreSQL choice supplies an example. Bring any additional mandatory dependencies to the maintainer for decision. This guide has its own planning and review after the migration and code-quality checkpoint.
+
 ## After the greenfield reference works
 
 Brownfield adoption starts with read-only discovery, a reviewed baseline of existing debt and a ratchet against new violations. Later profiles may cover Rust for justified specialist use and Python or Go for existing systems. External profile extensions, stronger separation of authority, distributed-system checks and delivery infrastructure each need their own evidence and design. A database or web interface for the Harness would require a demonstrated need. Sequence these items after validation.
