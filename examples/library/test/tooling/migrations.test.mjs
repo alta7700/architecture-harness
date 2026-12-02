@@ -91,7 +91,7 @@ test('simultaneous initial installation seeds once and the old command remains i
   assert.deepEqual(counts.rows, [{ books: 4, shelves: 3 }]);
 });
 
-for (const stage of ['legacy digest', 'legacy FK', 'recorded digest', 'packaged SQL']) {
+for (const stage of ['legacy digest', 'legacy FK', 'legacy uniqueness', 'recorded digest', 'packaged SQL']) {
   test('a pending 002 is blocked by invalid ' + stage, async (t) => {
     const db = await isolatedDatabase(t);
     const candidate = await copyRelease(t);
@@ -102,11 +102,18 @@ for (const stage of ['legacy digest', 'legacy FK', 'recorded digest', 'packaged 
       await db.pool.query("UPDATE public.library_migrations SET digest='changed'");
     if (stage === 'legacy FK')
       await db.pool.query('ALTER TABLE storage.copies DROP CONSTRAINT copies_book_id_fkey');
+    if (stage === 'legacy uniqueness') {
+      await db.pool.query('CREATE UNIQUE INDEX one_copy_per_book ON storage.copies(book_id)');
+    }
     if (stage === 'packaged SQL') await appendFile(join(candidate, 'db/001-baseline.sql'), '\n');
     await writeFile(join(candidate, 'db/migrations', next + '.sql'), sql);
     await assert.rejects(
       run(candidate, db.url),
-      stage === 'legacy FK' ? /Missing version 1 constraint/ : /applied baseline migration differs/
+      stage === 'legacy FK'
+        ? /Missing version 1 constraint/
+        : stage === 'legacy uniqueness'
+          ? /Incompatible version 1 table or write constraint/
+          : /applied baseline migration differs/
     );
     assert.deepEqual(await observe(db.pool), { effect: false, versions: legacy ? [] : ['001-baseline'] });
   });

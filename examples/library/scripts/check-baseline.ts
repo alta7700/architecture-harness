@@ -25,13 +25,24 @@ export async function verifyBaselineSchema(db: PoolClient) {
   if (!expected.every((field) => fields.includes(field)) || fields.length !== expected.length) {
     throw Error('Incompatible version 1 library columns.');
   }
+  // Legacy setup owns these three ordinary tables. Extra write controls can change a valid
+  // second intake into an error even when every expected column and foreign key exists.
+  const layout = await db.query(`SELECT c.oid::regclass AS owner FROM pg_class c
+    JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname IN ('catalog','storage')
+      AND c.relkind IN ('r','p','v','m','f')
+      AND (c.oid NOT IN ('catalog.books'::regclass,'storage.copies'::regclass,'storage.shelves'::regclass)
+        OR c.relkind <> 'r' OR c.relrowsecurity OR c.relispartition
+        OR EXISTS (SELECT 1 FROM pg_trigger t WHERE t.tgrelid=c.oid AND NOT t.tgisinternal)
+        OR EXISTS (SELECT 1 FROM pg_rewrite r WHERE r.ev_class=c.oid)
+        OR EXISTS (SELECT 1 FROM pg_index i WHERE i.indrelid=c.oid AND i.indisunique AND NOT i.indisprimary))`);
+  if (layout.rowCount) throw Error('Incompatible version 1 table or write constraint.');
   const constraints = await db.query<{ definition: string }>(`
     SELECT conrelid::regclass || ' ' || pg_get_constraintdef(oid) AS definition
     FROM pg_constraint WHERE conrelid IN ('catalog.books'::regclass,'storage.copies'::regclass,
       'storage.shelves'::regclass,'public.library_migrations'::regclass)
-      AND contype IN ('p','f','c') AND convalidated AND NOT condeferrable`);
+      AND contype <> 'n'`);
   const definitions = constraints.rows.map((row) => row.definition);
-  for (const required of [
+  const requiredConstraints = [
     'library_migrations PRIMARY KEY (version)',
     'catalog.books PRIMARY KEY (book_id)',
     'storage.shelves PRIMARY KEY (shelf_id)',
@@ -39,9 +50,11 @@ export async function verifyBaselineSchema(db: PoolClient) {
     'storage.copies PRIMARY KEY (id)',
     'storage.copies FOREIGN KEY (book_id) REFERENCES catalog.books(book_id)',
     'storage.copies FOREIGN KEY (shelf_id) REFERENCES storage.shelves(shelf_id)'
-  ]) {
+  ];
+  for (const required of requiredConstraints) {
     if (!definitions.includes(required)) throw Error('Missing version 1 constraint: ' + required);
   }
+  if (definitions.length !== requiredConstraints.length) throw Error('Unexpected version 1 constraint.');
   const index =
     await db.query(`SELECT 1 FROM pg_index WHERE indexrelid = to_regclass('storage.copies_on_shelf')
     AND indrelid = 'storage.copies'::regclass AND indisvalid AND indpred IS NULL

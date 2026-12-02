@@ -1,9 +1,11 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
+
+import { exerciseSource } from './migration-source.mjs';
 
 const readJson = (path) => JSON.parse(readFileSync(path, 'utf8'));
 const supported = { 'node-pg-migrate': ['postgresql'], dbmate: ['postgresql', 'sqlite'] };
@@ -63,6 +65,10 @@ function checkStore(project, store, binding, scratch) {
   if (!fileVersion || version !== fileVersion) throw Error('Migration file and expected history disagree');
   const history = table.split('.').map(identifier).join('.');
   const object = binding.object.split('.').map(identifier).join('.');
+  const canonical = (name) =>
+    name.includes('.') ? name : (store.engine === 'postgresql' ? 'public.' : 'main.') + name;
+  if (canonical(binding.object) === canonical(table))
+    throw Error('Select an application table distinct from migration history');
   const field = identifier(column);
   if (typeof version !== 'string' || !/^[A-Za-z0-9_-]+$/.test(version))
     throw Error('Invalid expected version');
@@ -88,16 +94,22 @@ function checkStore(project, store, binding, scratch) {
   } else {
     url = 'sqlite:' + file;
   }
-  try {
-    execFileSync('npm', ['run', binding.script], {
-      cwd: project,
-      env: { ...process.env, [binding.targetEnv]: url },
-      stdio: ['ignore', 'pipe', 'pipe'],
-      timeout: 30000
-    });
-  } catch {
-    throw Error('Bound migration command failed');
-  }
+  const requireMissingObject = () => {
+    if (store.engine === 'postgresql') {
+      if (pgScalar(url, `SELECT to_regclass('${object}') IS NULL`) !== 't')
+        throw Error('Application table already exists before the verified migration');
+    } else if (existsSync(file)) {
+      const probe = new DatabaseSync(file, { readOnly: true });
+      try {
+        if (probe.prepare('SELECT 1 FROM sqlite_schema WHERE name=?').get(binding.object))
+          throw Error('Application table already exists before the verified migration');
+      } finally {
+        probe.close();
+      }
+    }
+  };
+  requireMissingObject();
+  exerciseSource(project, binding, url, scratch, requireMissingObject);
   if (store.engine === 'postgresql') {
     if (
       pgScalar(url, `SELECT relkind FROM pg_class WHERE oid = to_regclass('${object}')`) !== 'r' ||

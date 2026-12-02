@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { cp, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -57,7 +57,16 @@ test('one project can bind both engines independently', async (t) => {
   );
 });
 
-for (const defect of ['missing binding', 'incompatible tool', 'no effect', 'wrong file', 'wrong version']) {
+for (const defect of [
+  'missing binding',
+  'incompatible tool',
+  'no effect',
+  'wrong file',
+  'wrong version',
+  'unused source',
+  'history only',
+  'unused tool'
+]) {
   test('SQLite migration binding fails incomplete: ' + defect, async (t) => {
     const project = await projectCopy(t);
     const config = await readJson(join(project, configPath));
@@ -68,6 +77,30 @@ for (const defect of ['missing binding', 'incompatible tool', 'no effect', 'wron
     if (defect === 'wrong file')
       pkg.scripts['db:migrate'] = 'dbmate --url sqlite:other.sqlite --no-dump-schema migrate';
     if (defect === 'wrong version') config.bindings.editions.history.version = '002';
+    if (defect === 'unused source') {
+      await mkdir(join(project, 'inactive'));
+      config.bindings.editions.source = 'inactive/20260101000000_create_edition.sql';
+      await writeFile(
+        join(project, config.bindings.editions.source),
+        '-- migrate:up\nCREATE TABLE other(id integer);'
+      );
+    }
+    if (defect === 'history only') {
+      await writeFile(join(project, config.bindings.editions.source), '-- migrate:up\nSELECT 1;');
+      config.bindings.editions.object = 'schema_migrations';
+    }
+    if (defect === 'unused tool') {
+      pkg.scripts['db:migrate'] = 'node alternate.mjs';
+      await writeFile(
+        join(project, 'alternate.mjs'),
+        `import { DatabaseSync } from 'node:sqlite';
+        import {readFileSync} from 'node:fs';
+        const db = new DatabaseSync(process.env.DATABASE_URL.slice(7));
+        const source = readFileSync('db/migrations/20260101000000_create_edition.sql', 'utf8');
+        db.exec(source.split('-- migrate:down')[0]);
+        db.exec("CREATE TABLE schema_migrations(version TEXT); INSERT INTO schema_migrations VALUES ('20260101000000')");`
+      );
+    }
     await writeFile(join(project, configPath), JSON.stringify(config));
     await writeFile(join(project, 'package.json'), JSON.stringify(pkg));
     const result = run(project);
