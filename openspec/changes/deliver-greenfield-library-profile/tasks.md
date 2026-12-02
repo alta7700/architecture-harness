@@ -4,7 +4,8 @@
 
 - [ ] 1.1 Extend the existing driver and installable package with selectable greenfield tooling. Record exact package/tool locks and workspace resolver inputs. Retain the Phase 4 CLI controls and the Harness repository's existing project-conformance run.
 - [ ] 1.2 Implement guided onboarding and scoped binding updates. Exercise missing and ambiguous React evidence, separate backend/client roots, project-specific owners and required capabilities, a renamed-binding control, and incomplete verification before adoption.
-- [x] 1.3 Build and start the library baseline with Catalog and Storage, synthetic shelves and persistent physical copies. Exercise intake for two copies of one title and a fresh React shelf view over the real API. Record the baseline Git revision and verify that it has no transfer implementation.
+- [ ] 1.3 Reopen the reference application after approval of the amended design. Extract the domain decision, application command, owner-scoped Unit of Work and PostgreSQL adapters. Test the pure shelf rule, last-slot intake contention, commit and rollback after insert on real PostgreSQL, including a separate-connection mutation. Independently review the production path and obtain maintainer approval for the revised application before transfer. Build and start the library baseline with Catalog and Storage, synthetic shelves and persistent physical copies. Exercise intake for two copies of one title and a fresh React shelf view over the real API. Record the baseline Git revision and verify that it has no transfer implementation.
+- [ ] 1.4 Prepare the versioned shared catalog amendment for UOW-01 under GOV-01, record its applicability to single-write commands, owner, consequences and evidence, and bind it during project onboarding. Present its exact diff for maintainer adoption before activation.
 
 ## 2. Establish independent mechanical evidence
 
@@ -12,6 +13,8 @@
 - [ ] 2.2 Cover the registered backend API and generate OpenAPI and client types. Check freshness, compatibility with accepted operations and referenced schemas, and the actual React caller on freshly generated types. Exercise a stale rename, an unused broken guarantee, a missing mounted route, an unsupported computed mount, a dropped 409 refusal or widened refusal code, an unresolved response reference and a clean additive operation.
 - [ ] 2.3 Implement and test the three lifecycle gates in a fresh consumer. Exercise absent and late approvals, changed referenced guarantees, scoped editorial disposition, stale evidence, native archive without synchronized model and resolution of receipts after relocation.
 - [ ] 2.4 Package the new profile runner from a reviewed revision and verify its immutable locator separately from the library Git origin. Obtain independent onboarding review and explicit maintainer adoption of the library baseline. Install from accepted pins in clean local and hosted environments. Exercise candidate changes to pins, scripts or coverage.
+
+- [ ] 2.5 Verify transaction participation for the bound command inventory in the installed profile. Retain the same-session positive control, an escaped write, an unresolved participant and their combined result. Exercise the domain-to-adapter import violation. Retain local and hosted evidence on immutable revisions.
 
 ## 3. Run the transfer through one real OpenSpec change
 

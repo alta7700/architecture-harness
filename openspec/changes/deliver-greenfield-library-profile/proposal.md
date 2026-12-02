@@ -8,6 +8,7 @@ Phase 4 can check imports and budgets in committed TypeScript. It cannot yet tel
 
 - Deliver a reusable greenfield TypeScript backend and React profile. Guide the maintainer through workspace discovery, domain boundaries, write owners and public contracts. Record the reviewed inputs in Git.
 - Supply a runnable, synthetic library inside the Harness repository. Its **baseline** accepts a physical copy of a known title onto a shelf and displays a shelf in React. Catalog owns bibliographic records. Storage owns physical copies, shelves, capacity and placement.
+- Demonstrate Clean Architecture in the baseline intake. The Storage domain decides capacity, the application command owns its Unit of Work and PostgreSQL implements the transaction-scoped ports. Onboarding binds this shared rule to the consuming project.
 - Take exactly one new library feature through the supported OpenSpec workflow: moving an existing copy between shelves. After success it appears exactly once on the destination. If the destination is full, the user sees the refusal and the copy stays on its original shelf.
 - Extend the existing check and report with writer ownership, generated contract freshness, compatibility and typechecking of a real React consumer. Exercise Apply, conformance, acceptance and archive on retained Git revisions. The versioned profile also runs directly in CI.
 - Use this pilot to collect ordinary implementation and review evidence. The comparative benchmark remains a Phase 6 decision for the maintainer.
@@ -19,6 +20,8 @@ Phase 4 can check imports and budgets in committed TypeScript. It cannot yet tel
 - `greenfield-typescript-profile` packages the onboarding, checks and lifecycle integration for a new TypeScript/React project and demonstrates them on the library.
 
 ### Modified Capabilities
+
+- `project-constitution` gains UOW-01 for every adopting project with transactional persistence, including commands that make one write. Publish the next catalog revision through GOV-01.
 
 The profile implements the existing project-policy-resolution, architecture-verification and change-assurance contracts. Their canonical requirements continue to govern adoption, report precedence and decision authority.
 

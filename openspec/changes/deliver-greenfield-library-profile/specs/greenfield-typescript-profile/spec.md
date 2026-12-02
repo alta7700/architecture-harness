@@ -29,6 +29,30 @@ The reference library SHALL distinguish a book description from each physical co
 - **WHEN** two physical copies of one title are accepted and the user reloads the shelf screen
 - **THEN** the API and React screen show the two distinct copy identifiers on their assigned shelves. The baseline exposes intake and shelf viewing. Transfer becomes available only in the subsequent feature revision.
 
+### Requirement: Verify the owner-scoped Unit of Work in the reference profile
+
+The profile SHALL bind UOW-01 to the inventory of applicable production commands, scoped repositories and transaction adapters. The library SHALL exercise the Storage domain decision, application port and real PostgreSQL adapter through intake. Its design and review evidence SHALL trace the actual production path and dependency direction.
+
+#### Scenario: Domain and use case respect inward dependencies
+
+- **WHEN** the production shelf rule is exercised at the last free slot and at full capacity without an HTTP server or database
+- **THEN** it accepts the first and refuses the second. The intake use case calls that rule through its production path. A control importing a persistence adapter from the domain fails the boundary check.
+
+#### Scenario: An intake commits or rolls back on the same connection
+
+- **WHEN** an intake succeeds or a fault is injected after the repository inserts the copy and before commit
+- **THEN** a fresh connection sees the committed copy on success and the original contents on failure. A control that inserts on a separate autocommit connection fails the rollback test. The unchanged HTTP and browser cases still pass on the conforming implementation.
+
+#### Scenario: Two intakes compete for the last place
+
+- **WHEN** an independent PostgreSQL session is observed waiting on the first intake's lock on the last available shelf place and the first intake commits
+- **THEN** the first intake succeeds, the second is refused, and a fresh shelf read contains exactly one additional copy.
+
+#### Scenario: A repository escapes the transaction or its participation is unknown
+
+- **WHEN** a scoped production repository uses an independently acquired connection, or a separately tested unresolved helper obscures its transaction identity
+- **THEN** the installed checker reports the command and write site, returning 1 for the proven escape with complete coverage and 2 for the unresolved case. The bound same-transaction implementation passes. The report retains any independently established violation when evidence is also incomplete.
+
 ### Requirement: Preserve placement when moving a copy
 
 The feature SHALL let a user transfer an existing copy to a different shelf with room. It SHALL preserve a unique placement for each copy and enforce the target's capacity. On a full destination the public operation SHALL refuse the transfer and the UI SHALL show the reason.
