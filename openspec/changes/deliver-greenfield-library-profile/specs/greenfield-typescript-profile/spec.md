@@ -125,6 +125,34 @@ The reference SHALL retain the existing 23-test comparison run's scenarios and g
 - **WHEN** a developer follows the library instructions from a clean checkout and a disposable database
 - **THEN** each documented suite can run independently with its listed prerequisites, and the full local and hosted commands include every suite. The evidence maps the prior 23 reported cases to their new tests, including adverse import and transaction controls, FK rejection, route contract drift, uncertain intake across reload and failed reconciliation. Teardown releases resources and isolated fixture data so another invocation can pass.
 
+### Requirement: Migrate each PostgreSQL or SQLite store using versioned changes
+
+A project adopting the profile SHALL bind every PostgreSQL or SQLite store it uses to a versioned migration tool suitable for that engine. Deployment instructions SHALL identify the target and the command to run both before first startup and before starting an updated release against existing data. The reference library SHALL demonstrate the requirement on PostgreSQL.
+
+#### Scenario: Bind tooling to the database selected by the project
+
+- **WHEN** onboarding evaluates a PostgreSQL project, a SQLite project, or a project using both
+- **THEN** each applicable store has its own verified engine-compatible binding, migration source, history and reproducible command. A missing tool or a PostgreSQL-only command offered for a SQLite store leaves migration verification incomplete.
+
+#### Scenario: Apply a new file to a populated version 1 database
+
+- **WHEN** the comparison library has accepted a physical copy, and a disposable copy of the new release gains a version 002 migration file and runs the documented production command on that database
+- **THEN** the tool recognizes the verified legacy baseline and applies 002 without a dispatch-code edit. The schema effect and a single 002 history entry are observable. The public shelf read returns the same copy ID and book ID exactly once on the same shelf, including after a repeat run.
+
+#### Scenario: Bootstrap, reject invalid history and recover from a failed step
+
+- **WHEN** the operator migrates a fresh database and repeats the command
+- **THEN** the schema and initial collection are established once. A separately exercised incompatible legacy history blocks adoption and subsequent steps. A deliberately failing transactional 002 leaves no partial effect or applied entry and can be retried after correction.
+
+### Requirement: Check reference source with a configured linter and formatter
+
+The reference library SHALL ship pinned lint and format tooling, project configuration and documented scripts. The library README SHALL tell developers how to check code, check formatting, and explicitly apply formatting from the library directory. Local and hosted verification SHALL check authored backend, frontend, administrative and test code without rewriting it.
+
+#### Scenario: Lint and formatting detect independent defects
+
+- **WHEN** a clean checkout passes both commands and two disposable variants introduce a formatted lint error or a lint-clean formatting defect
+- **THEN** each variant fails the relevant check with a nonzero exit and passes the other. The check commands leave source bytes intact. The documented format command repairs the formatting-only variant. CI runs the same two checks and propagates failure.
+
 ### Requirement: Preserve placement when moving a copy
 
 The feature SHALL let a user transfer an existing copy to a different shelf with room. It SHALL preserve a unique placement for each copy and enforce the target's capacity. On a full destination the public operation SHALL refuse the transfer and the UI SHALL show the reason.
