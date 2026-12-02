@@ -106,6 +106,11 @@ The reference server SHALL organize business modules under `src/modules/<owner>/
 - **WHEN** Storage and a disposable Catalog writer bind their respective repository factories and completion rules through the production shared factory and one runner
 - **THEN** both obtain a typed callback-scoped Unit of Work without implementing their own `run`. A Catalog insert commits on acceptance and rolls back on staged refusal, observed from a fresh connection. Typechecking rejects Storage writer access from that callback. A completion-rule exception after a staged insert rolls it back and a subsequent transaction succeeds.
 
+#### Scenario: Repository access ends before the owner chooses completion
+
+- **WHEN** a callback stages a write, retains its scoped repository and returns, and the owner completion rule attempts a second insert through that repository before commit
+- **THEN** the second call is rejected before SQL dispatch. An independent reader sees only the intended committed row, and a subsequent Unit of Work succeeds. A callback failure also revokes the capability before rollback.
+
 ### Requirement: Organize and reproduce the reference tests by layer
 
 The reference SHALL retain the existing 23-test comparison run's scenarios and guarantees, provide focused domain, application, PostgreSQL, HTTP contract, React end-to-end and dependency checks, and document their setup and use in CI. Shared test support SHALL isolate test data and resource lifecycle while leaving scenario assertions visible.
