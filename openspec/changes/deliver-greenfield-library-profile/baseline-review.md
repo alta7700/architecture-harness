@@ -1,20 +1,22 @@
 # Library application checkpoint
 
+The [revised application](#revised-reference-application) is the current acceptance candidate. The earlier functional snapshot below remains reproducible.
+
 The maintainer approved the outer design at `137860d`. This checkpoint presents the running intake and shelf application for a separate decision. Task 1.3 covers this behavior. Runner onboarding and adoption (2.4), the versioned transfer design (3.1) and feature acceptance each have their own later decision.
 
 | Input | Revision |
 | --- | --- |
 | Harness source and baseline CI | [d44b061](https://github.com/alta7700/architecture-harness/commit/d44b06176ec0909c4d834b3f582538d99f3654c0) |
-| Library source in its own Git history | `aa1c28ad7188437ca1888c27944a828d67139c45` on `baseline` |
+| Library source in its own Git history | `aa1c28ad7188437ca1888c27944a828d67139c45` on `functional-baseline` |
 | Library tree in both repositories | `90071b68ce2611204939d4bb3ecdf0d15f7f2576` |
 
-## Reproduce the checkpoint
+## Reproduce the original functional checkpoint
 
 From the Harness checkout run the following commands. The first checks the bundle bytes. The next two restore the independent library and identify its revision and tree. The library [README](../../../examples/library/README.md) contains the database, build, start and test commands.
 
 ```sh
 (cd examples/library-history && shasum -a 256 -c library.bundle.sha256)
-git clone --branch baseline examples/library-history/library.bundle /tmp/library-baseline
+git clone --branch functional-baseline examples/library-history/library.bundle /tmp/library-baseline
 git -C /tmp/library-baseline rev-parse HEAD 'HEAD^{tree}'
 ```
 
@@ -40,3 +42,37 @@ Open the library, accept two copies of the same title on the same shelf, and rel
 The reviewer restarted the real server and found two copies of one title on their respective shelves in React. A full shelf refused intake and retained its contents. In a separate last-slot check the reviewer observed PostgreSQL blocking the second session on the first writer's shelf lock. After the first transaction committed, the second request received 409 and a fresh read showed one copy. These observations cover intake at this checkpoint.
 
 **Application acceptance reopened.** This report preserves the behavioral evidence for library revision `aa1c28ad7188437ca1888c27944a828d67139c45`. The maintainer requested a DDD reference implementation with an application-owned Unit of Work. Task 1.3 now requires a new application revision, implementation review and maintainer acceptance. The [amended design review](design-review.md#unit-of-work-amendment) records the current decision point.
+
+## Revised reference application
+
+The maintainer approved the [amended design](https://github.com/alta7700/architecture-harness/commit/3f0f152a3a93c6a7e6138400b8b8d0230879822a). The revised application retains the two public operations and adds the technical intake failure to the generated contract. Its README links the HTTP route, application command, domain decision, transaction port, PostgreSQL adapter and bootstrap in execution order.
+
+| Input | Revision or evidence |
+| --- | --- |
+| Source in the Harness PR | [2a3a8c9](https://github.com/alta7700/architecture-harness/commit/2a3a8c92f4ddac6f828644cea652ff3c7baeba06) |
+| Separate library history, branch `baseline` | `21880cbf96cb78d38bc6a1f3da2b2535808cf6bf`, parent `aa1c28ad7188437ca1888c27944a828d67139c45` |
+| Library tree in both histories | `85d3df577ae1fba8b3b1b4327a649366b4cd4224` |
+
+### Reproduce this revision
+
+```sh
+(cd examples/library-history && shasum -a 256 -c library.bundle.sha256)
+git clone --branch baseline examples/library-history/library.bundle /tmp/library-uow
+git -C /tmp/library-uow rev-parse HEAD 'HEAD^{tree}' 'HEAD^'
+```
+
+Follow the [library instructions](../../../examples/library/README.md) to start and test the checkout. The verified clone passed `npm ci`, `npm run contracts -- --check`, `npm run build` and `npm test` with Node 24.18.0, PostgreSQL 18.3 and Playwright 1.63.0. All 14 tests passed.
+
+| Check | Observation |
+| --- | --- |
+| Production intake and user-visible behavior | A full shelf refused intake. Chromium accepted two copies of one title, refreshed and found both inventory numbers. The registry exposed only intake and shelf viewing. |
+| Domain and contention | The production shelf rule accepted the last space and refused a full shelf in isolation. PostgreSQL identified the second intake waiting for the first session; 201 and 409 followed, with a single additional copy. |
+| Failure after insert | The real adapter rolled back. The identical fresh-read assertion detected an escaped insert on a second connection and an early commit on the same connection in separate negative controls. |
+| Staged refusal and repository lifetime | A callback inserted before returning refusal. The Unit of Work rolled back, rejected a subsequent write through the retained repository, and the independent reader found an empty shelf. |
+| Commit acknowledgement | Holding acknowledgement kept the HTTP response pending. Acknowledging produced 201. Losing acknowledgement after a real commit produced a technical failure, one committed row, no replay and disposal of the uncertain connection. Chromium reread the selected destination after the error, including when that shelf was already open. |
+
+The accepted Phase 4 checker evaluated the Harness PR. Installed greenfield provenance checks and activation of the shared catalog remain separately tracked. Application acceptance is the outstanding maintainer decision in task 1.3.
+
+**Independent implementation verdict: ready for maintainer acceptance at 2a3a8c9.** The reviewer traced the command and its ports on the approved design, reproduced all 14 tests from a clean Git archive, verified the technical response schema and exercised the lock and acknowledgement controls. A retained repository rejected writes while commit acknowledgement was pending. After an uncertain commit a pool limited to one connection supplied a different PostgreSQL backend PID, and the original write was visible exactly once.
+
+At the first implementation revision the reviewer found a stale React shelf after uncertain intake and an undocumented 500 response. The final revision declares `SERVICE_UNAVAILABLE` in the registered contract, regenerates the client and refreshes the selected shelf automatically. The reviewer observed a new GET and the actual copy ID when intake targeted a different shelf and again when that shelf was already open. [Library CI](https://github.com/alta7700/architecture-harness/actions/runs/46891511056/job/143496565490) · [Accepted-base project conformance](https://github.com/alta7700/architecture-harness/actions/runs/46891511066/job/143496565835)
