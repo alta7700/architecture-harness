@@ -1,6 +1,6 @@
 # Library application checkpoint
 
-Review the [current reference checkpoint](#reference-checkpoint-with-shared-transactions-and-owner-directories) for maintainer acceptance. The [Unit of Work checkpoint](#revised-reference-application) and original functional snapshot below remain reproducible.
+The [reference checkpoint](#reference-checkpoint-with-shared-transactions-and-owner-directories) records the 23-test comparison application. The maintainer reopened its design before acceptance. See the [module layout and testing amendment](design-review.md#module-layout-shared-unit-of-work-and-test-infrastructure) for the current decision. The [Unit of Work checkpoint](#revised-reference-application) and original functional snapshot below remain reproducible.
 
 The maintainer approved the outer design at `137860d`. This checkpoint presents the running intake and shelf application for a separate decision. Task 1.3 covers this behavior. Runner onboarding and adoption (2.4), the versioned transfer design (3.1) and feature acceptance each have their own later decision.
 
