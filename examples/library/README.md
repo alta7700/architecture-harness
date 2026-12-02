@@ -25,7 +25,17 @@ To use an existing local PostgreSQL instance, create a database owned by the app
 | `POST /v1/copies` with `{"bookId":"BK-101","shelfId":"A-01"}` | 201 with the new copy ID, book ID and shelf ID. A full shelf returns 409 with `SHELF_FULL`. An unknown book or shelf returns 404. |
 | `GET /v1/shelves/A-01` | 200 with the shelf ID, name, capacity and its physical copies, newest first. An unknown shelf returns 404. |
 
-Catalog owns the title records. Storage owns shelves, capacity and placement. Its intake factory receives Catalog's lookup in the Storage bootstrap. Each intake locks the destination shelf before counting and inserting. The React client uses types generated from the registered Hono/Zod API. Regenerate the OpenAPI document and client types with `npm run contracts`.
+## Follow an intake through the application
+
+| Step | Where to read | What happens |
+| --- | --- | --- |
+| HTTP | [Registered routes](apps/api/src/app.ts) | Parse the request, invoke intake and map its outcome to an HTTP response. |
+| Application | [Accept a copy](apps/api/src/storage/application/accept-copy.ts) | Check the title through Catalog's public lookup. Enter Storage's Unit of Work, load the destination under lock, apply its shelf rule and persist the permitted placement. |
+| Domain | [Shelf placement](apps/api/src/storage/domain/shelf.ts) | A known title can have several physical copies. Each new copy consumes one place. A full shelf refuses it. This rule uses plain TypeScript. |
+| Persistence | [Unit of Work](apps/api/src/storage/infrastructure/postgres-unit-of-work.ts) and [repository](apps/api/src/storage/infrastructure/postgres-shelf.ts) | Bind the repository to one active transaction on one connection. Lock the shelf before reading occupancy and wait for commit before reporting success. Discard an uncertain connection if acknowledgement is lost. |
+| Assembly | [Storage bootstrap](apps/api/src/bootstrap/storage.ts) | Wire Catalog's public lookup, the PostgreSQL Unit of Work and the read-only shelf query. |
+
+The query side reads shelf contents independently. The React client uses types generated from the registered Hono/Zod API. Regenerate the OpenAPI document and client types with `npm run contracts`.
 
 ## Verify the baseline
 
@@ -42,3 +52,5 @@ npm test
 ```
 
 The tests call the public HTTP operations over a real PostgreSQL database and use Chromium to accept two copies, refresh and switch shelves. They also repeat the migration, reopen an independent database connection and check the published route inventory. The baseline's only placement-changing operation is intake.
+
+The [transaction tests](test/unit-of-work.test.ts) exercise a last-slot lock wait between two public requests, a failure after insert, a refusal after staged work, an expired repository, delayed commit acknowledgement and acknowledgement lost after a real commit. Two broken adapters insert outside the transaction or commit early on the same connection. The same fresh-read rollback assertion detects both leaked rows. A technical failure during commit can leave a copy on the shelf; check its contents before a new intake.

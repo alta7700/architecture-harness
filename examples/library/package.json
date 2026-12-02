@@ -15,7 +15,7 @@
     "typecheck": "tsc -p apps/api && tsc -p apps/web",
     "build": "npm run typecheck && npm run build -w @library/web",
     "start": "node --import tsx apps/api/src/server.ts",
-    "test": "node --import tsx --test test/baseline.test.ts"
+    "test": "node --import tsx --test test/*.test.ts"
   },
   "devDependencies": {
     "@types/node": "24.19.4",

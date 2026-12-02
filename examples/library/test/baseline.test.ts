@@ -1,3 +1,4 @@
+import { assembleStorage } from '../apps/api/src/bootstrap/storage.ts';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
@@ -46,7 +47,7 @@ test('physical copies survive intake, a new connection and a fresh React shelf v
       await cleanup.end();
     }
   });
-  const app = createHttpApp(pool);
+  const app = createHttpApp(assembleStorage(pool));
   const server = serve({ fetch: app.fetch, hostname: '127.0.0.1', port: 0 });
   await once(server, 'listening');
   t.after(
@@ -109,7 +110,7 @@ test('physical copies survive intake, a new connection and a fresh React shelf v
     execFileSync(process.execPath, ['--import', 'tsx', 'scripts/setup.ts']);
     const fresh = connectDatabase();
     try {
-      const res = await createHttpApp(fresh).request('/v1/shelves/' + fixture);
+      const res = await createHttpApp(assembleStorage(fresh)).request('/v1/shelves/' + fixture);
       assert.equal(res.status, 200);
       assert.deepEqual(await res.json(), {
         shelfId: fixture,

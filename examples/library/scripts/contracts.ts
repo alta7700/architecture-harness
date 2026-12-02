@@ -1,3 +1,4 @@
+import { assembleStorage } from '../apps/api/src/bootstrap/storage.ts';
 import { writeFile, readFile } from 'node:fs/promises';
 import openapiTS, { astToString } from 'openapi-typescript';
 import { createLibrary } from '../apps/api/src/app.ts';
@@ -5,7 +6,7 @@ import { connectDatabase } from '../apps/api/src/database.ts';
 
 const pool = connectDatabase();
 try {
-  const schema = createLibrary(pool).getOpenAPI31Document({
+  const schema = createLibrary(assembleStorage(pool)).getOpenAPI31Document({
     openapi: '3.1.0',
     info: { title: 'Library', version: '1.0.0' }
   });

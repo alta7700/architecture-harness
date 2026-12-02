@@ -1,7 +1,5 @@
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
-import type { Pool } from 'pg';
-import { createCatalog } from './catalog/public.ts';
-import { assembleStorage } from './bootstrap/storage.ts';
+import type { StorageOperations } from './storage/public.ts';
 
 // PostgreSQL text identifiers cannot contain a zero byte.
 const id = z.string().min(1).max(64).regex(/^[^\u0000]+$/);
@@ -45,9 +43,7 @@ const intake = createRoute({
     409: json(message(z.literal('SHELF_FULL')), 'Shelf has no remaining space')
   }
 });
-export function createLibrary(pool: Pool) {
-  const catalog = createCatalog(pool);
-  const storage = assembleStorage(pool, catalog);
+export function createLibrary(storage: StorageOperations) {
   const api = new OpenAPIHono({
     defaultHook: (validation, c) => {
       if (!validation.success) return c.json({ code: 'INVALID_REQUEST' }, 400);
