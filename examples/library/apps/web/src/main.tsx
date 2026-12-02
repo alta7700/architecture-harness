@@ -41,11 +41,11 @@ function CopyCard({ copy }: { copy: Copy }) {
 function Intake({
   shelfId,
   onClose,
-  onAccepted
+  onFinished
 }: {
   shelfId: string;
   onClose: () => void;
-  onAccepted: (id: string, copyId: string) => void;
+  onFinished: (id: string, copyId?: string) => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const submitting = useRef(false);
@@ -65,14 +65,16 @@ function Intake({
     try {
       const { data, error } = await client.POST('/v1/copies', { body: { bookId: book, shelfId: shelf } });
       if (data) {
-        onAccepted(data.shelfId, data.copyId);
+        onFinished(data.shelfId, data.copyId);
         return;
       }
-      setError(
-        (error && intakeErrors[error.code]) || 'Не удалось подтвердить приём. Проверьте содержимое полки.'
-      );
+      if (error && Object.hasOwn(intakeErrors, error.code) && error.code !== 'SERVICE_UNAVAILABLE') {
+        setError(intakeErrors[error.code]);
+      } else {
+        onFinished(shelf);
+      }
     } catch {
-      setError('Связь прервалась. Проверьте полку перед повторным приёмом.');
+      onFinished(shelf);
     } finally {
       submitting.current = false;
       setBusy(false);
@@ -242,12 +244,16 @@ function Library() {
         <Intake
           shelfId={shelfId}
           onClose={closeIntake}
-          onAccepted={(id, copyId) => {
+          onFinished={(id, copyId) => {
             closeIntake();
             showShelf(id);
             setView(undefined);
             reload((v) => v + 1);
-            setNotice('Принят экземпляр ' + copyId + '.');
+            setNotice(
+              copyId
+                ? 'Принят экземпляр ' + copyId + '.'
+                : 'Приём не подтверждён. Сверьте содержимое этой полки перед новым приёмом.'
+            );
           }}
         />
       )}

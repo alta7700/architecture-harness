@@ -22,7 +22,7 @@ To use an existing local PostgreSQL instance, create a database owned by the app
 
 | Operation | Observable result |
 | --- | --- |
-| `POST /v1/copies` with `{"bookId":"BK-101","shelfId":"A-01"}` | 201 with the new copy ID, book ID and shelf ID. A full shelf returns 409 with `SHELF_FULL`. An unknown book or shelf returns 404. |
+| `POST /v1/copies` with `{"bookId":"BK-101","shelfId":"A-01"}` | 201 with the new copy ID, book ID and shelf ID. A full shelf returns 409 with `SHELF_FULL`. An unknown book or shelf returns 404. A 500 response leaves the outcome unconfirmed. The screen refreshes the selected shelf before a new intake. |
 | `GET /v1/shelves/A-01` | 200 with the shelf ID, name, capacity and its physical copies, newest first. An unknown shelf returns 404. |
 
 ## Follow an intake through the application
@@ -39,7 +39,7 @@ The query side reads shelf contents independently. The React client uses types g
 
 ## Verify the baseline
 
-Create a separate, disposable database owned by the application role. Its name must end in `_test`. The browser test needs two free slots on shelf A-01. With the provided Compose database, run the creation command once.
+Create a separate, disposable database owned by the application role. Its name must end in `_test`. The browser test needs two free slots on each of shelves A-01 and B-02. With the provided Compose database, run the creation command once.
 
 ```sh
 docker compose exec -T db createdb -U library library_test

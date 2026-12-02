@@ -1,6 +1,9 @@
 /// <reference lib="es2024.promise" />
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { once } from 'node:events';
+import { serve } from '@hono/node-server';
+import { chromium } from 'playwright';
 import { setTimeout as delay } from 'node:timers/promises';
 import test from 'node:test';
 import { Pool } from 'pg';
@@ -174,6 +177,51 @@ test('Storage transaction guarantees on PostgreSQL', { timeout: 60000 }, async (
       }
     );
   }
+
+  await t.test('Chromium rereads the selected destination after lost acknowledgement', async () => {
+    const inserted: number[] = [];
+    let posts = 0;
+    const http = app(
+      instrument(commands, async (client, sql, values) => {
+        const result = await client.query(sql, values);
+        if (sql.startsWith('INSERT')) inserted.push(result.rows[0].id);
+        if (sql === 'COMMIT') {
+          posts++;
+          throw new Error('test lost the commit acknowledgement');
+        }
+        return result;
+      })
+    );
+    const server = serve({ fetch: http.fetch, hostname: '127.0.0.1', port: 0 });
+    await once(server, 'listening');
+    try {
+      const address = server.address();
+      assert.ok(address && typeof address !== 'string');
+      const browser = await chromium.launch();
+      try {
+        const page = await browser.newPage();
+        await page.goto('http://127.0.0.1:' + address.port);
+        for (let i = 0; i < 2; i++) {
+          await page.getByRole('button', { name: 'Принять экземпляр' }).click();
+          const dialog = page.getByRole('dialog');
+          await dialog.getByLabel('Полка').selectOption('B-02');
+          const refresh = page.waitForResponse(
+            (r) => r.request().method() === 'GET' && new URL(r.url()).pathname === '/v1/shelves/B-02'
+          );
+          await dialog.getByRole('button', { name: 'Принять', exact: true }).click();
+          assert.equal((await refresh).status(), 200);
+          await page.getByText(/Приём не подтверждён/).waitFor();
+          await page.getByText('CP-' + String(inserted[i]).padStart(5, '0'), { exact: true }).waitFor();
+          assert.equal(posts, i + 1);
+        }
+      } finally {
+        await browser.close();
+      }
+    } finally {
+      await new Promise<void>((resolve, reject) => server.close((err) => (err ? reject(err) : resolve())));
+      await observer.query('DELETE FROM storage.copies WHERE id = ANY($1::integer[])', [inserted]);
+    }
+  });
 
   await t.test('two public intakes contend on the final shelf place', async () => {
     const id = await shelf();

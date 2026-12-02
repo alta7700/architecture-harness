@@ -2,7 +2,11 @@ import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import type { StorageOperations } from './storage/public.ts';
 
 // PostgreSQL text identifiers cannot contain a zero byte.
-const id = z.string().min(1).max(64).regex(/^[^\u0000]+$/);
+const id = z
+  .string()
+  .min(1)
+  .max(64)
+  .regex(/^[^\u0000]+$/);
 const copy = z.object({ copyId: id, bookId: id });
 const shelf = z.object({
   shelfId: id,
@@ -40,7 +44,11 @@ const intake = createRoute({
     201: json(copy.extend({ shelfId: id }), 'Physical copy accepted onto the shelf'),
     400: json(message(z.literal('INVALID_REQUEST')), 'Invalid intake request'),
     404: json(message(z.enum(['BOOK_UNKNOWN', 'SHELF_UNKNOWN'])), 'Unknown book or shelf'),
-    409: json(message(z.literal('SHELF_FULL')), 'Shelf has no remaining space')
+    409: json(message(z.literal('SHELF_FULL')), 'Shelf has no remaining space'),
+    500: json(
+      message(z.literal('SERVICE_UNAVAILABLE')),
+      'Intake could not be confirmed. Read the destination shelf before a new intake.'
+    )
   }
 });
 export function createLibrary(storage: StorageOperations) {

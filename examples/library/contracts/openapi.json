@@ -257,6 +257,27 @@
                 }
               }
             }
+          },
+          "500": {
+            "description": "Intake could not be confirmed. Read the destination shelf before a new intake.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "SERVICE_UNAVAILABLE"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
           }
         }
       }

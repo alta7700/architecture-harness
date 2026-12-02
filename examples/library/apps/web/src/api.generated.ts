@@ -163,6 +163,18 @@ export interface operations {
                     };
                 };
             };
+            /** @description Intake could not be confirmed. Read the destination shelf before a new intake. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "SERVICE_UNAVAILABLE";
+                    };
+                };
+            };
         };
     };
 }
