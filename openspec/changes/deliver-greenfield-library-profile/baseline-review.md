@@ -1,6 +1,6 @@
 # Library application checkpoint
 
-The [migration and code-quality checkpoint](#versioned-migrations-and-code-quality-checkpoint) presents standalone library `a617fd9b` for maintainer acceptance. The [module layout checkpoint](#module-layout-and-testing-checkpoint) preserves its comparison application and the 30-case suite. The [approved amendment](design-review.md#versioned-migrations-and-code-quality-tools) identifies the design revision.
+On 2026-12-03 the maintainer accepted standalone revision `a617fd9b920a1b71bd33f2aeed3773142e9bf390` as the starting application. The [acceptance decision](../../../examples/library/architecture/decisions/accept-library-baseline.md) and [baseline model](../../../examples/library/architecture/model.json) are retained at library commit `175dc1d585470acc6736734584fd3f2db0eb201a` on `application-acceptance`. Its parent is the reviewed application on `baseline`. The [migration and code-quality checkpoint](#versioned-migrations-and-code-quality-checkpoint) records the evidence. The maintainer requested a separately reviewed transfer design before implementation. Profile runner and policy adoption remain open under task 2.4.
 
 The maintainer approved the outer design at `137860d`. This checkpoint presents the running intake and shelf application for a separate decision. Task 1.3 covers this behavior. Runner onboarding and adoption (2.4), the versioned transfer design (3.1) and feature acceptance each have their own later decision.
 

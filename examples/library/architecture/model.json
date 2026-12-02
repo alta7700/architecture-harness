@@ -1,0 +1,24 @@
+{
+  "applicationRevision": "a617fd9b920a1b71bd33f2aeed3773142e9bf390",
+  "decision": "architecture/decisions/accept-library-baseline.md",
+  "contexts": {
+    "Catalog": {
+      "owns": ["catalog.books"],
+      "http": ["GET /v1/books"],
+      "operations": ["listBooks", "containsBook"]
+    },
+    "Storage": {
+      "owns": ["storage.shelves", "storage.copies"],
+      "http": ["GET /v1/shelves", "GET /v1/shelves/{shelfId}", "POST /v1/copies"],
+      "operations": ["listShelves", "readShelf", "acceptCopy"],
+      "placement": "Each physical copy has one shelf and one catalog book. Several copies can share a book ID.",
+      "intake": "Check the injected Catalog lookup. Inside a Storage Unit of Work, lock the destination shelf, count its copies and decide capacity before inserting. A full shelf refuses intake."
+    }
+  },
+  "database": {
+    "engine": "PostgreSQL",
+    "schema": "db/001-baseline.sql",
+    "migrationCommand": "npm run db:migrate",
+    "crossOwnerReference": "storage.copies.book_id references catalog.books.book_id"
+  }
+}
