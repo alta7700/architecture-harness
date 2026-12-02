@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import { connectDatabase } from '../apps/api/src/database.ts';
+import { connectDatabase } from '../apps/api/src/infrastructure/postgres/pool.ts';
 import collection from '../db/collection.json' with { type: 'json' };
 
 const sql = await readFile(new URL('../db/001-baseline.sql', import.meta.url), 'utf8');

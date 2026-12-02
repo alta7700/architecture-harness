@@ -1,6 +1,6 @@
 import { writeFile, readFile } from 'node:fs/promises';
 import openapiTS, { astToString } from 'openapi-typescript';
-import { createLibrary } from '../apps/api/src/app.ts';
+import { createLibrary } from '../apps/api/src/app/routes.ts';
 const uncalled = async (): Promise<never> => {
   throw new Error('Schema generation executed a handler');
 };

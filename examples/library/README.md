@@ -33,18 +33,19 @@ An empty directory returns 200 with an empty array. All four operations declare 
 
 | Step | Where to read | What happens |
 | --- | --- | --- |
-| HTTP | [Registered routes](apps/api/src/app.ts) | Parse the request, invoke intake and map its outcome to an HTTP response. |
-| Application | [Accept a copy](apps/api/src/storage/application/accept-copy.ts) | Check the title through Catalog's public lookup. Enter Storage's Unit of Work, load the destination under lock, apply its shelf rule and persist the permitted placement. |
-| Domain | [Shelf placement](apps/api/src/storage/domain/shelf.ts) | A known title can have several physical copies. Each new copy consumes one place. A full shelf refuses it. This rule uses plain TypeScript. |
-| Owner adapter | [Storage Unit of Work](apps/api/src/storage/infrastructure/postgres-unit-of-work.ts) and [repository](apps/api/src/storage/infrastructure/postgres-shelf.ts) | Build the intake repository over one scoped SQL session. Map the domain outcome to commit or rollback. The use case sees only its two repository operations. |
+| HTTP | [Storage HTTP routes](apps/api/src/modules/storage/presentation/http/routes.ts) | Parse the request, invoke intake and map its outcome to an HTTP response. |
+| Application | [Accept a copy](apps/api/src/modules/storage/application/accept-copy.ts) | Check the title through Catalog's public lookup. Enter Storage's Unit of Work, load the destination under lock, apply its shelf rule and persist the permitted placement. |
+| Domain | [Shelf placement](apps/api/src/modules/storage/domain/shelf.ts) | A known title can have several physical copies. Each new copy consumes one place. A full shelf refuses it. This rule uses plain TypeScript. |
+| Owner adapter | [Storage Unit of Work](apps/api/src/modules/storage/infrastructure/postgres-unit-of-work.ts) and [repository](apps/api/src/modules/storage/infrastructure/postgres-shelf.ts) | Build the intake repository over one scoped SQL session. Map the domain outcome to commit or rollback. The use case sees only its two repository operations. |
+| Shared Unit of Work | [Unit of Work factory](apps/api/src/infrastructure/postgres/unit-of-work.ts) | Build only the owner's repository. Revoke its SQL access when the application callback settles, before asking the owner how the transaction should finish. |
 | Shared infrastructure | [PostgreSQL transactions](apps/api/src/infrastructure/postgres/transactions.ts) | Check out one connection, expire the SQL capability at callback exit, finish the transaction and dispose of an uncertain connection after a lost acknowledgement. |
-| Assembly | [Storage bootstrap](apps/api/src/bootstrap/storage.ts) | [The composition root](apps/api/src/bootstrap/library.ts) constructs Catalog and the transaction runner once. Storage assembly injects that Catalog's public lookup into Storage. The HTTP registry receives the resulting operations. |
+| Assembly | [Storage bootstrap](apps/api/src/app/bootstrap/storage.ts) | [The composition root](apps/api/src/app/bootstrap/library.ts) constructs Catalog and the transaction runner once. Storage assembly injects that Catalog's public lookup into Storage. The HTTP registry receives the resulting operations. |
 
-The query side reads shelf contents independently. The React client uses types generated from the registered Hono/Zod API. Regenerate the OpenAPI document and client types with `npm run contracts`. The generator registers the same routes with inert application operations. It can run with the database offline.
+Catalog registers its own [book directory](apps/api/src/modules/catalog/presentation/http/routes.ts). The [app registry](apps/api/src/app/routes.ts) mounts both public registrations. The [pool factory](apps/api/src/infrastructure/postgres/pool.ts) and the [process entry](apps/api/src/app/server.ts) handle connection setup and shutdown. Shelf reads use an independent query. The React client uses types generated from the registered Hono/Zod API. Regenerate the OpenAPI document and client types with `npm run contracts`. The generator registers the same routes with inert application operations. It can run with the database offline.
 
 ## Verify the baseline
 
-Create a separate, disposable database owned by the application role. Its name must end in `_test`. The browser test needs two free slots on each of shelves A-01 and B-02. With the provided Compose database, run the creation command once.
+Create a separate, disposable database owned by the application role. Its name must end in `_test`. Each writing test allocates its own uniquely identified shelves and books. Use the existing seed for lookups and navigation. Start Compose and install the pinned dependencies as above, then run the database creation command once.
 
 ```sh
 docker compose exec -T db createdb -U library library_test
@@ -52,23 +53,36 @@ export DATABASE_URL=postgresql://library:library@127.0.0.1:55435/library_test
 npm run db:setup
 npm run contracts -- --check
 npm run build
-npx playwright install chromium
+npx --no-install playwright install chromium
 npm test
 ```
 
-The tests call the public HTTP operations over a real PostgreSQL database and use Chromium to accept two copies, refresh and switch shelves. They also repeat the migration, reopen an independent database connection and check the published route inventory. The baseline's only placement-changing operation is intake.
+Run these commands from this library directory. With Node 24 and `npm ci` complete, the domain, application, HTTP and architecture suites run offline.
 
-The [transaction tests](test/unit-of-work.test.ts) exercise a last-slot lock wait between two public requests, a failure after insert, a refusal after staged work, an expired repository, delayed commit acknowledgement and acknowledgement lost after a real commit. Two broken adapters insert outside the transaction or commit early on the same connection. The same fresh-read rollback assertion detects both leaked rows. A technical failure during commit can leave a copy on the shelf; check its contents before a new intake.
+| Command | Where to add a test | Additional prerequisites and what it observes |
+| --- | --- | --- |
+| `npm run test:domain` | [unit/domain](test/unit/domain) | None. The pure shelf rule accepts its last space and refuses a full shelf. |
+| `npm run test:application` | [unit/application](test/unit/application) | None. Explicit fake lookup, Unit of Work and repository ports record the real command's call sequence and result. |
+| `npm run test:postgres` | [integration/postgres](test/integration/postgres) | Initialized disposable PostgreSQL and loopback HTTP. Real repositories, lock contention, callback lifetime, commit acknowledgement, query-side state and migration replay. |
+| `npm run test:http` | [contract/http](test/contract/http) | None. Call the mounted Hono routes with controlled operations and check status, payload, inventory and schema generation with driver loading blocked. |
+| `npm run test:e2e` | [e2e/react](test/e2e/react) | Initialized disposable database, production web build, loopback and Playwright Chromium. Drives the library desk and reads back persisted copies. |
+| `npm run test:architecture` | [architecture](test/architecture) | None. Resolve imports against both compiler configurations, compare source and emitted edges, and exercise the adverse controls. |
+
+`npm test` runs all six scripts and propagates a failing exit. The **Library intake and shelf view** CI job installs locked dependencies, checks generated files, typechecks both projects, builds the browser bundle, initializes PostgreSQL 18.3, installs Chromium with its system dependencies and runs `npm test`. The [test support files](test/support) guard the connected database name before fixture writes, track the IDs allocated to each case, clean them up and close pools, servers and browsers. Tests that hold transaction acknowledgements release their own barriers. SQL and browser assertions live alongside each scenario.
+
+The [regression map](test/README.md) traces the 23 cases from the previous library revision to their current suites. The tests call the public HTTP operations over a real PostgreSQL database and use Chromium to accept two copies, refresh and switch shelves. They also repeat the migration, reopen an independent database connection and check the published route inventory. The baseline's only placement-changing operation is intake.
+
+The [transaction tests](test/integration/postgres/intake-transaction.test.ts) exercise a last-slot lock wait between two public requests, a failure after insert, a refusal after staged work, an expired repository, delayed commit acknowledgement and acknowledgement lost after a real commit. Two broken adapters insert outside the transaction or commit early on the same connection. The same fresh-read rollback assertion detects both leaked rows. A technical failure during commit can leave a copy on the shelf; check its contents before a new intake.
 
 ## Dependency map and checkpoint controls
 
-The [executable import inventory](test/dependencies.test.ts) records direct TypeScript imports by file, including targets erased from JavaScript. It covers both application source roots and both administrative scripts. Added or removed source files and changed import edges require updating this reference inventory. It is a test of this example. The installed greenfield profile and its independent write-site verification have separate adoption and evidence checkpoints.
+The [executable import inventory](test/architecture/dependencies.test.ts) records direct TypeScript imports by file, including targets erased from JavaScript. It covers both application source roots and both administrative scripts. Added or removed source files and changed import edges require updating this reference inventory. It is a test of this example. The installed greenfield profile and its independent write-site verification have separate adoption and evidence checkpoints.
 
 | Production or administrative root | Imported capabilities and physical dependencies | Executable evidence |
 | --- | --- | --- |
 | Process and bootstrap | Node HTTP, pool creation, the server-local runner and public module factories. The Storage assembly wires the existing Catalog lookup. | Composition control exercises HTTP list and command lookup on one Catalog instance. A private adapter import from bootstrap fails the inventory. |
-| HTTP registration and serving | Hono/Zod, erased public operation types, static files from the built client. Handlers call injected operations. | Served route inventory and live requests cover all four operations. Removing a route or its failure guarantee fails the corresponding assertion. |
-| Catalog | The public factory builds its query adapter. The adapter uses the SQL capability and reads `catalog.books`. | Directory and intake share a Catalog instance. A disposable second owner writer uses its own repository over the same runner, committing and rolling back on PostgreSQL. TypeScript rejects Storage writes through that callback. |
+| HTTP registration and serving | Owner-local Hono/Zod routers, public registration factories and static files from the built client. Handlers call injected operations. | Served route inventory and live requests cover all four operations. Removing a route or its failure guarantee fails the corresponding assertion. |
+| Catalog | The public factory builds its query adapter. The adapter uses the SQL capability and reads `catalog.books`. | Directory and intake share a Catalog instance. A disposable second owner writer binds its own repository through the same Unit of Work factory and runner, committing and rolling back on PostgreSQL. TypeScript rejects Storage writes through that callback. |
 | Storage | The command imports its own shelf rule and declares the repository and Unit of Work ports. Private adapters implement the ports over scoped SQL. Storage owns `storage.copies` and `storage.shelves`. | Driver types in either inner layer fail the inventory. A capacity mutation preserves all imports but fails the full-shelf assertion. The transaction suite checks actual effects after commit and rollback. |
 | Server-local PostgreSQL | The runner depends on erased driver contracts. Only pool creation loads the driver at runtime. The runner receives a completion decision and value from each owner adapter. | A dependency on Storage from the runner fails the inventory. A retained repository rejects queries after callback exit. |
 | Database constraint | Storage's copy references the Catalog book by a non-cascading FK. This also protects the interval between a successful book lookup and copy insertion. Deleting a referenced book is refused. | The PostgreSQL fixture observes SQLSTATE `23503`, then reads the same book and copy. A future delete or ownership change must revisit this physical dependency. |

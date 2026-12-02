@@ -4,6 +4,22 @@ export interface SqlSession {
   query<Row extends QueryResultRow>(sql: string, values?: unknown[]): Promise<QueryResult<Row>>;
 }
 
+export function scopeSql(sql: SqlSession) {
+  let active = true;
+  const session: SqlSession = {
+    async query(statement, values) {
+      if (!active) throw new Error('SQL session used outside its Unit of Work');
+      return sql.query(statement, values);
+    }
+  };
+  return {
+    session,
+    revoke() {
+      active = false;
+    }
+  };
+}
+
 type Completion<T> = { finish: 'commit' | 'rollback'; value: T };
 
 export interface Transactions {
@@ -14,27 +30,20 @@ export function createTransactions(pool: { connect(): Promise<PoolClient> }): Tr
   return {
     async run(work) {
       const connection = await pool.connect();
-      let active = false;
+      const scope = scopeSql(connection);
       let reusable = false;
-      const session: SqlSession = {
-        async query(sql, values) {
-          if (!active) throw new Error('SQL session used outside its Unit of Work');
-          return connection.query(sql, values);
-        }
-      };
       try {
         await connection.query('BEGIN ISOLATION LEVEL READ COMMITTED');
-        active = true;
         let outcome;
         try {
-          outcome = await work(session);
+          outcome = await work(scope.session);
         } catch (error) {
-          active = false;
+          scope.revoke();
           await connection.query('ROLLBACK');
           reusable = true;
           throw error;
         }
-        active = false;
+        scope.revoke();
         const statement = outcome.finish === 'commit' ? 'COMMIT' : 'ROLLBACK';
         const response = await connection.query(statement);
         if (response.command !== statement) throw new Error('Unexpected transaction completion');

@@ -14,8 +14,14 @@
     "contracts": "node --import tsx scripts/contracts.ts",
     "typecheck": "tsc -p apps/api && tsc -p apps/web",
     "build": "npm run typecheck && npm run build -w @library/web",
-    "start": "node --import tsx apps/api/src/server.ts",
-    "test": "node --import tsx --test test/*.test.ts"
+    "start": "node --import tsx apps/api/src/app/server.ts",
+    "test": "npm run test:domain && npm run test:application && npm run test:postgres && npm run test:http && npm run test:e2e && npm run test:architecture",
+    "test:domain": "node --import tsx --test test/unit/domain/*.test.ts",
+    "test:application": "node --import tsx --test test/unit/application/*.test.ts",
+    "test:postgres": "node --import tsx --test test/integration/postgres/*.test.ts",
+    "test:http": "node --import tsx --test test/contract/http/*.test.ts",
+    "test:e2e": "node --import tsx --test test/e2e/react/*.test.ts",
+    "test:architecture": "node --import tsx --test test/architecture/*.test.ts"
   },
   "devDependencies": {
     "@types/node": "24.19.4",
