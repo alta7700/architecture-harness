@@ -1,0 +1,60 @@
+{
+  "change": "move-copy-between-shelves",
+  "acceptedApplication": "a617fd9b920a1b71bd33f2aeed3773142e9bf390",
+  "applicationAcceptance": "175dc1d585470acc6736734584fd3f2db0eb201a",
+  "resolution": "Resolve a Markdown selector to its exact named heading and entire section. Resolve a JSON Pointer and recursively include every local $ref. Resolve all selectors at the standalone design commit named by the maintainer.",
+  "obligations": [
+    {
+      "id": "ownership-and-placement",
+      "version": 1,
+      "selectors": [
+        "specs/copy-placement/spec.md#Requirement: Move a registered physical copy",
+        "design.md#Ownership and transaction",
+        "design.md#Evidence for approval"
+      ]
+    },
+    {
+      "id": "public-move",
+      "version": 1,
+      "selectors": [
+        "specs/copy-placement/spec.md#Requirement: Move a registered physical copy",
+        "specs/copy-placement/spec.md#Requirement: Refuse invalid or conflicting moves",
+        "design.md#Public operation",
+        "contract.json#/operations/moveCopy"
+      ]
+    },
+    {
+      "id": "concurrent-writers",
+      "version": 1,
+      "selectors": [
+        "specs/copy-placement/spec.md#Requirement: Serialize competing placement changes",
+        "design.md#Locking and capacity",
+        "design.md#Evidence for approval",
+        "contract.json#/operations/moveCopy/responses/409"
+      ]
+    },
+    {
+      "id": "desk-and-uncertain-outcome",
+      "version": 1,
+      "selectors": [
+        "specs/copy-placement/spec.md#Requirement: Show the observed placement and reconcile uncertain moves",
+        "design.md#Desk and recovery",
+        "design.md#Evidence for approval",
+        "contract.json#/operations/moveCopy"
+      ]
+    },
+    {
+      "id": "verification-and-lifecycle",
+      "version": 1,
+      "selectors": [
+        "specs/copy-placement/spec.md#Requirement: Move a registered physical copy",
+        "specs/copy-placement/spec.md#Requirement: Refuse invalid or conflicting moves",
+        "specs/copy-placement/spec.md#Requirement: Serialize competing placement changes",
+        "specs/copy-placement/spec.md#Requirement: Show the observed placement and reconcile uncertain moves",
+        "design.md#Evidence for approval",
+        "design.md#Lifecycle and selectors",
+        "design.md#Migration plan"
+      ]
+    }
+  ]
+}
