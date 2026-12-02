@@ -1,4 +1,5 @@
 /// <reference lib="es2024.promise" />
+import { witness } from '../../support/witness.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { databaseFixture } from '../../support/database.ts';
@@ -95,12 +96,15 @@ test('Storage transaction guarantees on PostgreSQL', { timeout: 60000 }, async (
           return response;
         });
         try {
-          await Promise.race([
-            committed.promise,
-            pending.then(() => {
-              throw Error('response preceded commit');
-            })
-          ]);
+          await witness(
+            Promise.race([
+              committed.promise,
+              pending.then(() => {
+                throw Error('response preceded commit');
+              })
+            ]),
+            'PostgreSQL commit'
+          );
           assert.equal(await copies(id), 1);
           assert.equal(responded, false);
           assert.deepEqual(releases, []);
@@ -138,20 +142,27 @@ test('Storage transaction guarantees on PostgreSQL', { timeout: 60000 }, async (
       );
     }
     const first = intake(contender(true), id);
-    const holder = await Promise.race([
-      holding.promise,
-      first.then(() => {
-        throw Error('first request did not hold lock');
-      })
-    ]);
-    const second = intake(contender(false), id);
+    let second: ReturnType<typeof intake> | undefined;
     try {
-      const waiter = await Promise.race([
-        competing.promise,
-        second.then(() => {
-          throw Error('second request did not attempt lock');
-        })
-      ]);
+      const holder = await witness(
+        Promise.race([
+          holding.promise,
+          first.then(() => {
+            throw Error('first request did not hold lock');
+          })
+        ]),
+        'first intake to hold the shelf lock'
+      );
+      second = intake(contender(false), id);
+      const waiter = await witness(
+        Promise.race([
+          competing.promise,
+          second.then(() => {
+            throw Error('second request did not attempt lock');
+          })
+        ]),
+        'second intake to request the shelf lock'
+      );
       assert.notEqual(holder, waiter);
       const deadline = Date.now() + 5000;
       while (true) {

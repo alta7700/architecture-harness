@@ -1,4 +1,5 @@
 /// <reference lib="es2024.promise" />
+import { witness } from '../../support/witness.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { databaseFixture } from '../../support/database.ts';
@@ -27,10 +28,11 @@ test('Chromium rereads the selected destination after lost acknowledgement', asy
   const origin = await serveTestApp(t, http);
   const browser = await launchBrowser(t);
   const page = await browser.newPage();
-  await page.goto(origin);
+  await page.goto(origin + '/?shelf=A-01');
   for (let i = 0; i < 2; i++) {
     await page.getByRole('button', { name: 'Принять экземпляр' }).click();
     const dialog = page.getByRole('dialog');
+    await dialog.getByLabel('Книга').selectOption('BK-101');
     await dialog.getByLabel('Полка').selectOption(id);
     const refresh = page.waitForResponse(
       (r) => r.request().method() === 'GET' && new URL(r.url()).pathname === '/v1/shelves/' + id
@@ -77,8 +79,9 @@ test('reload after a committed intake preserves the destination until a fresh re
     const open = () => page.getByRole('button', { name: 'Принять экземпляр' }).click();
     const submit = dialog.getByRole('button', { name: 'Принять', exact: true });
     await open();
+    await dialog.getByLabel('Книга').selectOption('BK-101');
     await submit.click();
-    await committed.promise;
+    await witness(committed.promise, 'PostgreSQL to commit intake');
     assert.equal(await copies(id), 1);
     await page.route(
       '**/v1/shelves/' + id,
@@ -90,7 +93,7 @@ test('reload after a committed intake preserves the destination until a fresh re
       { times: 1 }
     );
     await page.reload();
-    await reading.promise;
+    await witness(reading.promise, 'the reloaded page to read the destination');
     await open();
     assert.ok(await submit.isDisabled());
     await dialog.locator('form').evaluate((form) => (form as HTMLFormElement).requestSubmit());

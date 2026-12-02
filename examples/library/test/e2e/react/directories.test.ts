@@ -1,4 +1,5 @@
 /// <reference lib="es2024.promise" />
+import { witness } from '../../support/witness.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { assembleLibrary } from '../../../apps/api/src/app/bootstrap/library.ts';
@@ -106,7 +107,7 @@ test('owner directories and reconciliation in the built client', { timeout: 9000
         const submit = page.getByRole('dialog').getByRole('button', { name: 'Принять', exact: true });
         await open();
         await submit.click();
-        await pending.promise;
+        await witness(pending.promise, 'the destination reconciliation GET');
         await open();
         assert.ok(await submit.isDisabled());
         await page.getByRole('button', { name: 'Закрыть' }).click();
@@ -129,7 +130,6 @@ test('owner directories and reconciliation in the built client', { timeout: 9000
         assert.ok(await submit.isEnabled());
         assert.equal(posts, 1);
         await submit.click();
-        await pending.promise;
         await page.getByText(/Приём не подтверждён/).waitFor();
         assert.equal(posts, 2);
       } finally {
