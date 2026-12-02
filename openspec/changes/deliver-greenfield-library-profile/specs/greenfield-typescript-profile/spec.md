@@ -132,17 +132,22 @@ A project adopting the profile SHALL bind every PostgreSQL or SQLite store it us
 #### Scenario: Bind tooling to the database selected by the project
 
 - **WHEN** onboarding evaluates a PostgreSQL project, a SQLite project, or a project using both
-- **THEN** each applicable store has its own verified engine-compatible binding, migration source, history and reproducible command. A missing tool or a PostgreSQL-only command offered for a SQLite store leaves migration verification incomplete.
+- **THEN** each applicable store has its own verified engine-compatible binding, migration source, history and reproducible command. The SQLite fixture reopens the target file after the bound command and observes the expected schema change and applied version. A missing tool, an incompatible tool or a command with no observed effect leaves migration verification incomplete.
 
 #### Scenario: Apply a new file to a populated version 1 database
 
-- **WHEN** the comparison library has accepted a physical copy, and a disposable copy of the new release gains a version 002 migration file and runs the documented production command on that database
-- **THEN** the tool recognizes the verified legacy baseline and applies 002 without a dispatch-code edit. The schema effect and a single 002 history entry are observable. The public shelf read returns the same copy ID and book ID exactly once on the same shelf, including after a repeat run.
+- **WHEN** the comparison library has accepted a physical copy, the fixture has edited its book title and shelf name, and a disposable copy of the new release gains a version 002 migration file and runs the documented production command on that database
+- **THEN** the tool recognizes the verified legacy baseline and applies 002 without a dispatch-code edit. The schema effect and a single 002 history entry are observable. Public reads return the edited title and shelf name and the same copy ID and book ID exactly once on the same shelf. These observations hold after a repeat run.
 
 #### Scenario: Bootstrap, reject invalid history and recover from a failed step
 
 - **WHEN** the operator migrates a fresh database and repeats the command
-- **THEN** the schema and initial collection are established once. A separately exercised incompatible legacy history blocks adoption and subsequent steps. A deliberately failing transactional 002 leaves no partial effect or applied entry and can be retried after correction.
+- **THEN** the schema and initial collection are established once. Separate legacy fixtures with an incorrect digest or a missing copy-to-book foreign key and correct digest fail before registering 001 or applying 002. A deliberately failing transactional 002 leaves no partial effect or applied entry and can be retried after correction.
+
+#### Scenario: Check historical integrity before a pending migration after adoption
+
+- **WHEN** the tool has already registered 001 and a pending 002 is present, and separate fixtures alter either the stored legacy digest or the packaged 001 SQL
+- **THEN** each migration command fails with the mismatch diagnostic before the 002 effect or its history entry exists.
 
 ### Requirement: Check reference source with a configured linter and formatter
 
