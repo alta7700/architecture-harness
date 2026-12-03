@@ -194,7 +194,7 @@ try {
   });
   const accepted = commit(app, 'Record the synthetic acceptance');
   const archived = 'openspec/changes/archive/2026-01-15-' + change;
-  let archives = 0;
+  let archiveRun = 0;
   assert.equal(execFileSync('openspec', ['--version'], { encoding: 'utf8' }).trim(), '2.2.0');
   function relocate() {
     const { archive } = JSON.parse(
@@ -202,7 +202,7 @@ try {
     );
     assert.equal(archive.specsUpdated, true);
     assert.deepEqual(archive.totals, { added: 1, modified: 0, removed: 0, renamed: 0 });
-    json(out, 'native-archive-' + ++archives + '.json', {
+    json(out, 'native-archive-' + ++archiveRun + '.json', {
       change,
       archivedAs: archive.archivedAs,
       totals: archive.totals,
