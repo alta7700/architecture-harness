@@ -1,6 +1,6 @@
 # Library application checkpoint
 
-On 2026-12-03 the maintainer accepted standalone revision `a617fd9b920a1b71bd33f2aeed3773142e9bf390` as the starting application. The [acceptance decision](../../../examples/library/architecture/decisions/accept-library-baseline.md) and [baseline model](../../../examples/library/architecture/model.json) are retained at library commit `175dc1d585470acc6736734584fd3f2db0eb201a` on `application-acceptance`. Its parent is the reviewed application on `baseline`. The [migration and code-quality checkpoint](#versioned-migrations-and-code-quality-checkpoint) records the evidence. The maintainer requested a separately reviewed transfer design before implementation. Profile runner and policy adoption remain open under task 2.4.
+On 2026-12-03 the maintainer accepted standalone revision `a617fd9b920a1b71bd33f2aeed3773142e9bf390` as the starting application. The [acceptance decision](../../../../examples/library/architecture/decisions/accept-library-baseline.md) and [baseline model](../../../../examples/library/architecture/model.json) are retained at library commit `175dc1d585470acc6736734584fd3f2db0eb201a` on `application-acceptance`. Its parent is the reviewed application on `baseline`. The [migration and code-quality checkpoint](#versioned-migrations-and-code-quality-checkpoint) records the evidence. The maintainer requested a separately reviewed transfer design before implementation. Profile runner and policy adoption remain open under task 2.4.
 
 The maintainer approved the outer design at `137860d`. This checkpoint presents the running intake and shelf application for a separate decision. Task 1.3 covers this behavior. Runner onboarding and adoption (2.4), the versioned transfer design (3.1) and feature acceptance each have their own later decision.
 
@@ -12,7 +12,7 @@ The maintainer approved the outer design at `137860d`. This checkpoint presents 
 
 ## Reproduce the original functional checkpoint
 
-From the Harness checkout run the following commands. The first checks the bundle bytes. The next two restore the independent library and identify its revision and tree. The library [README](../../../examples/library/README.md) contains the database, build, start and test commands.
+From the Harness checkout run the following commands. The first checks the bundle bytes. The next two restore the independent library and identify its revision and tree. The library [README](../../../../examples/library/README.md) contains the database, build, start and test commands.
 
 ```sh
 (cd examples/library-history && shasum -a 256 -c library.bundle.sha256)
@@ -61,7 +61,7 @@ git clone --branch uow-baseline examples/library-history/library.bundle /tmp/lib
 git -C /tmp/library-uow rev-parse HEAD 'HEAD^{tree}' 'HEAD^'
 ```
 
-Follow the [library instructions](../../../examples/library/README.md) to start and test the checkout. The verified clone passed `npm ci`, `npm run contracts -- --check`, `npm run build` and `npm test` with Node 24.18.0, PostgreSQL 18.3 and Playwright 1.63.0. All 14 tests passed.
+Follow the [library instructions](../../../../examples/library/README.md) to start and test the checkout. The verified clone passed `npm ci`, `npm run contracts -- --check`, `npm run build` and `npm test` with Node 24.18.0, PostgreSQL 18.3 and Playwright 1.63.0. All 14 tests passed.
 
 | Check | Observation |
 | --- | --- |
@@ -93,7 +93,7 @@ git clone --branch directories-baseline examples/library-history/library.bundle 
 git -C /tmp/library-reference rev-parse HEAD 'HEAD^{tree}' 'HEAD^'
 ```
 
-From that clone, follow the [library instructions](../../../examples/library/README.md#verify-the-baseline). Using Node 24.18.0, PostgreSQL 18.3 and Playwright 1.63.0, `npm ci`, repeated setup, contract freshness, the production build and all 23 tests passed. The working desk exposes intake, shelf contents, book descriptions and shelf summaries. The proposed move endpoint still returns 404.
+From that clone, follow the [library instructions](../../../../examples/library/README.md#verify-the-baseline). Using Node 24.18.0, PostgreSQL 18.3 and Playwright 1.63.0, `npm ci`, repeated setup, contract freshness, the production build and all 23 tests passed. The working desk exposes intake, shelf contents, book descriptions and shelf summaries. The proposed move endpoint still returns 404.
 
 | Claim | Observation |
 | --- | --- |
@@ -102,7 +102,7 @@ From that clone, follow the [library instructions](../../../examples/library/REA
 | Presentation reads from the owners | Updating a title, author and shelf name in PostgreSQL immediately before reload changed the options, card, menu and heading in the same built Chromium client. Directory failures allowed retry, and empty books and shelves had distinct UI behavior. |
 | Repeat intake after an uncertain result | While a reread was paused or failed, selecting the destination again kept submit disabled, including after switching away and back. The request count stayed at one until a fresh successful read and another deliberate submit. |
 | Public contract | The independent served-route inventory and four failure responses matched the published schema. Removing a route or 500 guarantee tripped its control. A Node module-resolution hook rejected a direct import of `pg`; with that hook active and the database URL unreachable, contract freshness still passed. |
-| Scope of local enforcement | The [source inventory and negative controls](https://github.com/alta7700/architecture-harness/blob/3016ddd64d4915b80e791091a0fa838e5aa5fc8a/examples/library/test/dependencies.test.ts) exercised runtime and type-only imports across both applications and the administrative tools. A broken capacity check kept identical imports and failed the domain assertion. The [dependency map](../../../examples/library/README.md#dependency-map-and-checkpoint-controls) records the SQL FK and checkpoint coverage. Installation of the greenfield checker is a later Phase 5 task. |
+| Scope of local enforcement | The [source inventory and negative controls](https://github.com/alta7700/architecture-harness/blob/3016ddd64d4915b80e791091a0fa838e5aa5fc8a/examples/library/test/dependencies.test.ts) exercised runtime and type-only imports across both applications and the administrative tools. A broken capacity check kept identical imports and failed the domain assertion. The [dependency map](../../../../examples/library/README.md#dependency-map-and-checkpoint-controls) records the SQL FK and checkpoint coverage. Installation of the greenfield checker is a later Phase 5 task. |
 
 The adopted Harness checker at `ae3e46f` evaluated `7073264 → 3016ddd` with exit 0 and three previously reviewed complexity warnings in Harness core, driver and profile. Hosted CI passed the [library suite](https://github.com/alta7700/architecture-harness/actions/runs/46902058198/job/143534053598) and [accepted-base project conformance](https://github.com/alta7700/architecture-harness/actions/runs/46902058093/job/143534052906). The architecture workflow also surfaced the ordinary failing exits for the deliberate violation and missing-evidence fixtures.
 
@@ -133,7 +133,7 @@ git -C /tmp/library-layout diff --stat HEAD^ HEAD
 git -C /tmp/library-layout diff --exit-code HEAD^ HEAD -- contracts/openapi.json apps/web/src/api.generated.ts
 ```
 
-The [library guide](../../../examples/library/README.md#verify-the-baseline) identifies test prerequisites, commands and fixture cleanup. The [regression map](../../../examples/library/test/README.md) traces all 23 comparison cases. Each focused command ran independently and the full `npm test` entry passed from a clean clone of the retained Git bundle with Node 24.18.0, PostgreSQL 18.3 and Playwright 1.63.0. Installation from the lock file, migration replay, contract freshness, TypeScript and the Vite build also passed.
+The [library guide](../../../../examples/library/README.md#verify-the-baseline) identifies test prerequisites, commands and fixture cleanup. The [regression map](../../../../examples/library/test/README.md) traces all 23 comparison cases. Each focused command ran independently and the full `npm test` entry passed from a clean clone of the retained Git bundle with Node 24.18.0, PostgreSQL 18.3 and Playwright 1.63.0. Installation from the lock file, migration replay, contract freshness, TypeScript and the Vite build also passed.
 
 | Focused npm command | Passing cases | Observation |
 | --- | ---: | --- |
@@ -166,7 +166,7 @@ The maintainer approved [design 75b307c](https://github.com/alta7700/architectur
 | Library tree in both repositories | `e42da36dd1a5ea2cdebf544a13d4085ecbcd3ec4` |
 | Bundle SHA-256 | `a97f58f2f7ebe8a1461b0889f95f166992ef3d5abe246234025c5a86b62e1783` |
 
-From the Harness root, verify and clone the checkpoint, then follow the [library commands](../../../examples/library/README.md#verify-the-baseline). The production bundle includes only migration 001. The upgrade controls add 002 in temporary release copies.
+From the Harness root, verify and clone the checkpoint, then follow the [library commands](../../../../examples/library/README.md#verify-the-baseline). The production bundle includes only migration 001. The upgrade controls add 002 in temporary release copies.
 
 ```sh
 (cd examples/library-history && shasum -a 256 -c library.bundle.sha256)

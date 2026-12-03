@@ -26,7 +26,7 @@ export async function isolatedDatabase(t) {
   t.after(async () => {
     try {
       await pool.end();
-      await admin.query(`DROP DATABASE ${name} WITH (FORCE)`);
+      await admin.query(`DROP DATABASE ${name}`);
     } finally {
       await admin.end();
     }

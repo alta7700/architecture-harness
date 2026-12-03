@@ -44,13 +44,16 @@ const bindings: Record<string, string[]> = {
   ],
   'modules/storage/public': [
     'type infrastructure/postgres/transactions',
+    'modules/storage/application/move-copy',
     'modules/storage/application/accept-copy',
     'type modules/storage/application/operations',
     'modules/storage/infrastructure/postgres-shelf',
     'modules/storage/infrastructure/postgres-unit-of-work',
     'modules/storage/presentation/http/routes'
   ],
+  'modules/storage/application/move-copy': ['modules/storage/domain/shelf'],
   'modules/storage/application/operations': [
+    'type modules/storage/application/move-copy',
     'type modules/storage/application/accept-copy',
     'type modules/storage/application/read-shelf'
   ],
@@ -58,11 +61,13 @@ const bindings: Record<string, string[]> = {
   'modules/storage/application/read-shelf': [],
   'modules/storage/domain/shelf': [],
   'modules/storage/infrastructure/postgres-shelf': [
+    'type modules/storage/application/move-copy',
     'type infrastructure/postgres/transactions',
     'type modules/storage/application/accept-copy',
     'type modules/storage/application/read-shelf'
   ],
   'modules/storage/infrastructure/postgres-unit-of-work': [
+    'type modules/storage/application/move-copy',
     'infrastructure/postgres/unit-of-work',
     'type infrastructure/postgres/transactions',
     'type modules/storage/application/accept-copy',
@@ -76,7 +81,16 @@ const bindings: Record<string, string[]> = {
   'web/api': ['openapi-fetch', 'type web/api.generated'],
   'web/api.generated': [],
   'web/Intake': ['react', 'web/api'],
-  'web/ShelfDesk': ['react', 'web/api', 'web/Intake', 'web/useIntakeRecovery'],
+  'web/ShelfDesk': [
+    'react',
+    'web/api',
+    'web/Intake',
+    'web/useIntakeRecovery',
+    'web/MoveCopy',
+    'web/MoveRecovery'
+  ],
+  'web/MoveCopy': ['react', 'web/api'],
+  'web/MoveRecovery': ['react', 'web/api', 'type web/MoveCopy'],
   'web/useIntakeRecovery': ['react', 'type web/api'],
   'web/main': [
     'react',

@@ -3,6 +3,7 @@ import {
   adoptionFile,
   canonical,
   digest,
+  greenfieldProfile,
   inside,
   policyFile,
   profile,
@@ -57,7 +58,12 @@ function changes(a: unknown, b: unknown, path = ''): string[] {
     .flatMap((k) => changes(old[k], next[k], path + '/' + k.replaceAll('~', '~0').replaceAll('/', '~1')));
 }
 function validate(p: Policy, adoption: Adoption) {
-  if (p.schemaVersion !== 1 || p.profile !== profile || !p.roots.length || !p.roots.every(safePath))
+  if (
+    p.schemaVersion !== 1 ||
+    ![profile, greenfieldProfile].includes(p.profile) ||
+    !p.roots.length ||
+    !p.roots.every(safePath)
+  )
     throw Error('Unsupported profile or production roots');
   const contexts = Object.entries(p.contexts);
   if (
@@ -67,6 +73,11 @@ function validate(p: Policy, adoption: Adoption) {
         !safePath(c.root) ||
         !safePath(c.publicEntry) ||
         !inside(c.publicEntry, c.root) ||
+        (p.profile === greenfieldProfile &&
+          c.publicEntries !== undefined &&
+          (c.role !== 'component' ||
+            !Array.isArray(c.publicEntries) ||
+            !c.publicEntries.every((f) => safePath(f) && inside(f, c.root)))) ||
         !['component', 'entry', 'assembly', 'business'].includes(c.role)
     )
   )
@@ -123,10 +134,13 @@ export function resolvePolicy(
     });
   if (base.entries.get(adoptionFile)?.oid !== head.entries.get(adoptionFile)?.oid) amendments(adoptionFile);
   const overrides = new Map<string, Buffer>();
-  const lockFile = origin.json(policyFile).runnerLock;
+  const originPolicy: Policy = origin.json(policyFile);
+  const lockFile = originPolicy.runnerLock;
   if (!['npm-shrinkwrap.json', '.architecture/runner-shrinkwrap.json'].includes(lockFile))
     throw Error('Unsupported adopted runner lock');
-  for (const file of [...protectedFiles, lockFile]) {
+  const protectedInputs =
+    originPolicy.profile === greenfieldProfile ? greenfieldInputs(originPolicy) : protectedFiles;
+  for (const file of new Set([...protectedInputs, lockFile])) {
     const old = base.read(file);
     if (base.entries.get(file)?.oid !== origin.entries.get(file)?.oid)
       throw Error('Base does not match adopted origin for ' + file);
@@ -165,6 +179,10 @@ export function resolvePolicy(
   if (policy.runnerLock !== lockFile)
     throw Error('A different runner lock requires adoption of a new origin');
   validate(policy, adoption);
+  if (policy.profile === greenfieldProfile) {
+    for (const p of greenfieldInputs(policy))
+      if (!overrides.has(p)) throw Error('New greenfield input needs scoped adoption: ' + p);
+  }
   return {
     policy,
     overrides,
@@ -194,4 +212,43 @@ export function resolvePolicy(
       maintainer: adoption.maintainer
     }
   };
+}
+
+function greenfieldInputs(policy: Policy): string[] {
+  const config = policy.greenfield;
+  if (
+    !config ||
+    !Array.isArray(config.workspaces) ||
+    config.workspaces.length !== 2 ||
+    new Set(config.workspaces.map((w) => w.role)).size !== 2 ||
+    !config.workspaces.every((w) => ['backend', 'react'].includes(w.role) && policy.roots.includes(w.root)) ||
+    !Array.isArray(config.protectedInputs) ||
+    !config.protectedInputs.length ||
+    ![config.toolchain?.contentSha256, config.toolchain?.lockSha256].every((v) => /^[a-f0-9]{64}$/.test(v))
+  )
+    throw Error('Incomplete greenfield workspace, input or toolchain binding');
+  const mandatory = {
+    'OWN-01': 'postgres-write-ownership',
+    'EVD-01': 'public-contracts',
+    'UOW-01': 'transaction-participation',
+    'APR-01': 'lifecycle'
+  };
+  if (!Object.entries(mandatory).every(([rule, name]) => policy.required[rule]?.includes(name)))
+    throw Error('Missing mandatory greenfield verification scope');
+  if (!Array.isArray(config.assets) || !config.assets.every((p) => safePath(p) && p.endsWith('.css')))
+    throw Error('Invalid static workspace assets');
+  const paths = [
+    policyFile,
+    '.architecture/runner.json',
+    'package.json',
+    'package-lock.json',
+    config.ownership,
+    config.contracts,
+    config.transactions,
+    config.transactionProbes,
+    ...config.protectedInputs,
+    ...config.workspaces.flatMap((w) => [w.manifest, w.config])
+  ];
+  if (!paths.every(safePath)) throw Error('Invalid greenfield input path');
+  return paths;
 }

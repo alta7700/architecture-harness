@@ -14,15 +14,21 @@ test('published identifier patterns accept library IDs and reject zero bytes', (
   }
 });
 
-test('served method/path inventory and failure guarantees match the four public operations', async () => {
+test('served method/path inventory and failure guarantees match the five public operations', async () => {
   const fail = async (): Promise<never> => {
     throw Error('test operation unavailable');
   };
   const http = createHttpApp({
     catalog: { listBooks: fail },
-    storage: { readShelf: fail, listShelves: fail, acceptCopy: fail }
+    storage: { readShelf: fail, listShelves: fail, acceptCopy: fail, moveCopy: fail }
   });
-  const expected = ['GET /v1/books', 'GET /v1/shelves', 'GET /v1/shelves/:shelfId', 'POST /v1/copies'];
+  const expected = [
+    'GET /v1/books',
+    'GET /v1/shelves',
+    'GET /v1/shelves/:shelfId',
+    'POST /v1/copies',
+    'POST /v1/copies/:copyId/move'
+  ];
   const checkInventory = (routes: typeof http.routes) =>
     assert.deepEqual(
       [
@@ -83,6 +89,9 @@ test('Storage HTTP maps command outcomes and rejects invalid input before dispat
       },
       async readShelf() {
         return undefined;
+      },
+      async moveCopy() {
+        throw Error('Unexpected move');
       },
       async acceptCopy(bookId, shelfId) {
         assert.deepEqual([bookId, shelfId], ['B', 'S']);

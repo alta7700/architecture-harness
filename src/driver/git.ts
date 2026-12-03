@@ -36,9 +36,16 @@ export class Snapshot {
   json(path: string) {
     return JSON.parse(this.read(path).toString());
   }
-  materialize(dir: string, overrides: Map<string, Buffer>, problems: string[], roots: string[]) {
+  materialize(
+    dir: string,
+    overrides: Map<string, Buffer>,
+    problems: string[],
+    roots: string[],
+    assets: string[] = []
+  ) {
     for (const [file, entry] of this.entries) {
-      if (!/\.(?:[cm]?[jt]sx?|json)$/.test(file) && entry.mode.startsWith('100')) continue;
+      if (!/\.(?:[cm]?[jt]sx?|json)$/.test(file) && !assets.includes(file) && entry.mode.startsWith('100'))
+        continue;
       if (
         !safePath(file) ||
         file.split('/').some((s) => ['.git', 'node_modules'].includes(s)) ||

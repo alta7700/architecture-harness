@@ -1,0 +1,15 @@
+schema: spec-driven
+context: |
+  Write project artifacts in English. The accepted library model and decisions are in architecture/.
+  Catalog owns books. Storage owns shelves, physical copies and their placement.
+rules:
+  design:
+    - Identify affected owners, operations, data and public guarantees. Bind them to versioned sections and referenced contract definitions.
+    - Record alternatives, failure outcomes and executable acceptance cases in the same change.
+operations:
+  apply:
+    guidance:
+      - Check that the library has an independently reviewed, maintainer-adopted runner and binding. Evaluate its Apply gate against the approved obligations and real pre-implementation commits. Hold for a missing decision, pin or evidence.
+  archive:
+    guidance:
+      - Verify the maintainer's feature acceptance and the synchronized application model and decision history. Evaluate the archive gate and preserve resolvable evidence after relocation.

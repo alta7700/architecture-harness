@@ -6,7 +6,7 @@ const uncalled = async (): Promise<never> => {
 };
 const registry = createLibrary({
   catalog: { listBooks: uncalled },
-  storage: { listShelves: uncalled, readShelf: uncalled, acceptCopy: uncalled }
+  storage: { listShelves: uncalled, readShelf: uncalled, acceptCopy: uncalled, moveCopy: uncalled }
 });
 const schema = registry.getOpenAPI31Document({
   openapi: '3.1.0',

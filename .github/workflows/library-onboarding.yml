@@ -1,0 +1,82 @@
+name: Library profile onboarding
+on:
+  pull_request:
+    paths:
+      - 'examples/library-history/**'
+      - 'examples/library/.architecture/**'
+      - 'scripts/verify-library-onboarding.mjs'
+      - 'scripts/verify-library-transfer.mjs'
+      - 'scripts/history.mjs'
+      - '.github/workflows/library-onboarding.yml'
+permissions:
+  contents: read
+jobs:
+  preview:
+    name: Rehearse the proposed library settings
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      db:
+        image: postgres@sha256:194e55feb2597b1465dbee81cc9fd8d204566cd2eb42c8d22fd6c931a38781b1
+        env:
+          POSTGRES_PASSWORD: profile_fixture
+          POSTGRES_DB: profile_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      DATABASE_URL: postgresql://postgres:profile_fixture@127.0.0.1:5432/profile_test
+      HARNESS_POSTGRES_URL: postgresql://postgres:profile_fixture@127.0.0.1:5432/profile_test
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 7cf05a25588643a894a562ae9a52cb348cf24f7f
+          path: accepted-producer
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24.18.0
+      - name: Rebuild both archives from the accepted producer
+        run: |
+          mkdir "$RUNNER_TEMP/packages"
+          cd accepted-producer
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm pack --pack-destination "$RUNNER_TEMP/packages"
+          cd profiles/greenfield/toolchain
+          npm pack --pack-destination "$RUNNER_TEMP/packages"
+      - name: Migrate a fresh database with the candidate library
+        run: |
+          cd examples/library-history
+          sha256sum --check library.bundle.sha256
+          git clone -b profile-onboarding library.bundle "$RUNNER_TEMP/library"
+          cd "$RUNNER_TEMP/library"
+          test "$(git rev-parse HEAD)" = c34633e64297e15098756adfcca6b8c1a48ff4e2
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run db:migrate
+      - name: Run the installed checker on the proposal and its disposable controls
+        run: node scripts/verify-library-onboarding.mjs "$RUNNER_TEMP/packages" "$RUNNER_TEMP/onboarding-evidence"
+      - name: Verify the transfer on its real project decisions and exercise adverse outcomes
+        run: |
+          cd "$RUNNER_TEMP/packages"
+          echo '74920ab013efd746f7c22e5cd2b248d0da5e127f87a3c616fa1b8bad44d3d7d9  architecture-harness-0.1.0.tgz' | sha256sum --check
+          echo '1cbecb5bf9583f2294f47555968b5994efa63db0afaae914979d6bdaffba8fdc  architecture-harness-greenfield-tools-0.1.0.tgz' | sha256sum --check
+          npm install --prefix "$RUNNER_TEMP/accepted-checker" --ignore-scripts --install-strategy=nested --no-audit --no-fund ./*.tgz
+          cd "$GITHUB_WORKSPACE"
+          node scripts/verify-library-transfer.mjs "$RUNNER_TEMP/accepted-checker" "$RUNNER_TEMP/library/node_modules" "$RUNNER_TEMP/transfer-evidence"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: library-transfer-evidence
+          path: ${{ runner.temp }}/transfer-evidence
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: library-onboarding-evidence
+          path: ${{ runner.temp }}/onboarding-evidence
+          if-no-files-found: warn

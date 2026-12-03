@@ -1,0 +1,146 @@
+{
+  "operations": {
+    "moveCopy": {
+      "method": "POST",
+      "path": "/v1/copies/{copyId}/move",
+      "mediaType": "application/json",
+      "params": {
+        "$ref": "#/$defs/Path"
+      },
+      "body": {
+        "$ref": "#/$defs/Move"
+      },
+      "responses": {
+        "200": {
+          "$ref": "#/$defs/Moved"
+        },
+        "400": {
+          "$ref": "#/$defs/Invalid"
+        },
+        "404": {
+          "$ref": "#/$defs/Unknown"
+        },
+        "409": {
+          "$ref": "#/$defs/Conflict"
+        },
+        "500": {
+          "$ref": "#/$defs/Technical"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "Identifier": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[^\\u0000]+$"
+    },
+    "Path": {
+      "type": "object",
+      "required": [
+        "copyId"
+      ],
+      "properties": {
+        "copyId": {
+          "$ref": "#/$defs/Identifier"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Move": {
+      "type": "object",
+      "required": [
+        "expectedSourceShelfId",
+        "destinationShelfId"
+      ],
+      "properties": {
+        "expectedSourceShelfId": {
+          "$ref": "#/$defs/Identifier"
+        },
+        "destinationShelfId": {
+          "$ref": "#/$defs/Identifier"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Moved": {
+      "type": "object",
+      "required": [
+        "copyId",
+        "shelfId"
+      ],
+      "properties": {
+        "copyId": {
+          "$ref": "#/$defs/Identifier"
+        },
+        "shelfId": {
+          "$ref": "#/$defs/Identifier"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Invalid": {
+      "type": "object",
+      "required": [
+        "code"
+      ],
+      "properties": {
+        "code": {
+          "type": "string",
+          "enum": [
+            "INVALID_REQUEST"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "Unknown": {
+      "type": "object",
+      "required": [
+        "code"
+      ],
+      "properties": {
+        "code": {
+          "type": "string",
+          "enum": [
+            "COPY_UNKNOWN",
+            "SHELF_UNKNOWN"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "Conflict": {
+      "type": "object",
+      "required": [
+        "code"
+      ],
+      "properties": {
+        "code": {
+          "type": "string",
+          "enum": [
+            "SHELF_FULL",
+            "COPY_MOVED"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "Technical": {
+      "type": "object",
+      "required": [
+        "code"
+      ],
+      "properties": {
+        "code": {
+          "type": "string",
+          "enum": [
+            "SERVICE_UNAVAILABLE"
+          ]
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

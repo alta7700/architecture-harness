@@ -6,30 +6,34 @@ A maintainer approves the owner, operation and public guarantees for a feature. 
 
 | Component | Owns | Dependency boundary |
 | --- | --- | --- |
-| CLI driver | Resolve Git objects, verify pins, stage read-only inputs, invoke adapters and render JSON or a human summary. | Calls core and profile adapters. Supplies Git, filesystem and process access. |
+| CLI driver | Resolve Git objects, verify pins, stage read-only inputs, invoke adapters and emit the JSON report. | Calls core and profile adapters. Supplies Git, filesystem and process access. |
 | Core | Resolve approved rule bindings, inventory expected checks independently of adapter output, compare evidence and decide a check or gate. | Consumes versioned values. Its interfaces have no knowledge of a particular analyzer, OpenSpec directory, coding agent or CI provider. |
 | Reference profile | Recognize workspace evidence, map TS modules and public entries, enumerate write-capable paths, derive contracts and invoke pinned tools. | Implements the core's input/result contracts. Project-specific owners and allowed operations come from reviewed project bindings. |
 | OpenSpec integration | Map one functional change, its design, decisions and architecture delta to a change ID and transition request. | Calls the same driver and core. Native OpenSpec owns artifact preparation, spec sync and archival. |
 | Project and reviewers | Own domain bindings, policy amendments, approval, warning dispositions and conformance. | Supply Git records. The implementing agent may propose or run a check. Only the maintainer adopts policy or accepts a feature. |
 
-The adopted TypeScript package contains the CLI driver, core and graph/budget adapter. Phase 5 adds greenfield onboarding, ownership and contract adapters and a full OpenSpec cycle. Missing applicable adapters yield incomplete verification.
+The accepted greenfield profile (`greenfield-typescript@0.1.0`) ships as two npm archives from Harness producer `7cf05a2`. The driver supplies the CLI, core and graph/budget analysis. The separate toolchain supplies PostgreSQL ownership and transaction probes and HTTP contract checks. A project pins both archives and their inputs because the candidate under review can edit its own package and scripts. [Phase 5 acceptance](../adr/0005-greenfield-profile-acceptance.md) · [Library distribution pins](../../examples/library/.architecture/runner.json)
+
+During onboarding the driver discovers candidate backend and React workspaces from a committed revision. The project records its module boundaries, data owners, public operations, transactional commands and migration tools. Each PostgreSQL or SQLite store has a versioned migration binding. Independent review and maintainer adoption establish the baseline for feature verification. [Profile guide](../../profiles/greenfield/README.md)
 
 ## One check on a laptop and in CI
 
-Suppose a reviewer receives a CI report for the target branch at B and feature head at I. The driver accepts two **full Git commit IDs**. The `check` command is implemented. The `policy` and `gate` commands below describe the planned interface. In a project checkout, CI takes the base from the accepted target branch and the head from the submitted revision. A local reproduction uses those exact IDs from the report. Resolving a moving branch name again could change the result.
+CI takes the base from the accepted target branch and the head from the submitted revision. Local reproduction uses the same full Git IDs. For the library, the change ID identifies the reviewed shelf transfer.
 
 ```sh
-architecture-harness check --base "$accepted_sha" --head "$candidate_sha" --change receipt-title --format json
-architecture-harness policy --base "$accepted_sha" --head "$candidate_sha"
-architecture-harness gate apply --change receipt-title --base "$accepted_sha" --head "$checkpoint_sha"
+architecture-harness onboard --revision "$project_sha" --format json
+architecture-harness gate apply --base "$accepted_sha" --head "$checkpoint_sha" --change move-copy-between-shelves --format json
+architecture-harness check --base "$accepted_sha" --head "$implementation_sha" --change move-copy-between-shelves --format json
+architecture-harness gate accept-readiness --base "$accepted_sha" --head "$review_sha" --change move-copy-between-shelves --format json
+architecture-harness gate archive --base "$accepted_sha" --head "$archive_sha" --change move-copy-between-shelves --format json
 ```
 
-1. On either machine, the driver reads B's approved policy and compares the candidate inputs at I. It verifies the tool and profile pins against the approved lock, then sends approved policy deltas and I's source inventory to the core. Local uncommitted edits are outside those two commits.
+1. On either machine, the driver reads the approved policy at the base and compares it with the candidate inputs at the head. It verifies the tool and profile pins against the approved lock, then sends approved policy deltas and the candidate's source inventory to the core. Local uncommitted edits are outside those two commits.
 2. The core asks for all applicable capabilities. Each adapter receives its required scope and returns coverage, findings and raw tool evidence. The core matches reports to the inventory. For instance, a forbidden dependency in a JSON report still blocks when its tool exits zero.
 3. The driver writes a single versioned report to stdout, diagnostics to stderr, and exits 0 (complete, no blocking findings), 1 (complete, confirmed violation), or 2 (incomplete). Exit 2 retains any confirmed findings. Ordering by rule, scope and location makes local and CI results comparable. Run again if the accepted base moves.
 4. The optional change ID selects scoped decisions and exceptions. An omitted ID grants no change-specific approval. When a required decision cannot be resolved the result is incomplete. A successful mechanical check leaves semantic conformance and warning disposition to the reviewer.
 
-`policy` shows sources, effective values and proposed differences. The three `gate` transitions are `apply`, `accept` (ready to seek the owner's decision) and `archive`. They report a satisfied condition (0), an adverse decision (1), or missing/stale evidence (2). The caller performs the transition. Shared credentials make these records auditable but do not authenticate the people behind them.
+For an adopted greenfield project, `gate apply` checks the approved obligations before implementation. `gate accept-readiness` resolves the implementation, mechanical evidence, independent verdict and warning dispositions. `gate archive` additionally checks the maintainer's acceptance, the linked model commit and its reviewed values. After native OpenSpec archive it compares the relocated obligations with the canonical requirements. Each gate reports the result. The caller performs the transition. [Library replay with exact revisions](../../profiles/greenfield/library-replay.md)
 
 For a feature involving several owners, the designing agent recommends an interaction and local commit boundaries. The brief explains when a response is due, when an intermediate state is tolerable and how the owners recover a partially completed operation. These questions bind the business promise to an observable outcome before implementation. [Accepted interaction guidance](module-interactions.md)
 
@@ -41,4 +45,4 @@ For a feature involving several owners, the designing agent recommends an intera
 - [Verification](verification.md) derives the build verdicts for graph, write and contract cases.
 - [Feature lifecycle](lifecycle.md) follows a decision through an implementation correction, acceptance and model sync. Its disposable Git exercise produces explicit commit IDs for local and CI examples.
 
-The Harness now uses its adopted runner for graph and budget checks. The first business profile permits fully erased public-type imports and wires runtime calls through consumer-specific bootstrap files. The [adoption decision](../adr/0003-core-check-adoption.md) records the source revision, boundaries and rationale. Phase 5 adds the first complete project profile. The maintainer chooses when the later comparative benchmark begins.
+Harness uses its own graph and budget binding at `ae3e46f` for repository conformance. The reference library adopts the greenfield bindings for Catalog and Storage. Its runnable baseline is `a617fd9b` and its accepted transfer is `72a246a` in the standalone library history. [Harness adoption](../adr/0003-core-check-adoption.md) · [Library model](../../examples/library/architecture/model.json)

@@ -1,0 +1,7 @@
+{
+  "change": "move-copy-between-shelves",
+  "model": {
+    "commit": "0daa843d5cb3a98e0c30590a13f751367545a3b0",
+    "path": "architecture/model.json"
+  }
+}

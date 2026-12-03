@@ -52,6 +52,36 @@ const intake = createRoute({
   }
 });
 
+const move = createRoute({
+  method: 'post',
+  path: '/v1/copies/{copyId}/move',
+  operationId: 'moveCopy',
+  request: {
+    params: z.object({ copyId: id }).strict(),
+    body: {
+      required: true,
+      content: {
+        'application/json': {
+          schema: z.object({ expectedSourceShelfId: id, destinationShelfId: id }).strict()
+        }
+      }
+    }
+  },
+  responses: {
+    200: json(z.object({ copyId: id, shelfId: id }).strict(), 'Physical copy moved'),
+    400: json(z.object({ code: z.literal('INVALID_REQUEST') }).strict(), 'Invalid move request'),
+    404: json(
+      z.object({ code: z.enum(['COPY_UNKNOWN', 'SHELF_UNKNOWN']) }).strict(),
+      'Unknown copy or destination'
+    ),
+    409: json(
+      z.object({ code: z.enum(['SHELF_FULL', 'COPY_MOVED']) }).strict(),
+      'Destination full or source changed'
+    ),
+    500: json(z.object({ code: z.literal('SERVICE_UNAVAILABLE') }).strict(), 'Move could not be confirmed')
+  }
+});
+
 export function createStorageRoutes(storage: StorageOperations) {
   const api = createRouter();
   api.openapi(listShelves, async (c) => c.json(await storage.listShelves(), 200));
@@ -65,6 +95,19 @@ export function createStorageRoutes(storage: StorageOperations) {
     const result = await storage.acceptCopy(bookId, shelfId);
     if (result.accepted) return c.json(result.copy, 201);
     if (result.code === 'SHELF_FULL') return c.json({ code: result.code }, 409);
+    return c.json({ code: result.code }, 404);
+  });
+  api.openapi(move, async (c) => {
+    const { expectedSourceShelfId, destinationShelfId } = c.req.valid('json');
+    const result = await storage.moveCopy(
+      c.req.valid('param').copyId,
+      expectedSourceShelfId,
+      destinationShelfId
+    );
+    if (result.accepted) return c.json(result.copy, 200);
+    if (result.code === 'INVALID_REQUEST') return c.json({ code: result.code }, 400);
+    if (result.code === 'COPY_MOVED' || result.code === 'SHELF_FULL')
+      return c.json({ code: result.code }, 409);
     return c.json({ code: result.code }, 404);
   });
   return api;

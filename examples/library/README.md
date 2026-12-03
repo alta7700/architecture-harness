@@ -1,6 +1,6 @@
-# Library baseline
+# Library desk
 
-Run a small Russian-language library desk locally. Accept a physical copy of a title and inspect the contents of a shelf. Two copies of the same book receive different inventory numbers. Catalog supplies book descriptions, and Storage supplies the list of shelves and their contents. The setup command seeds three shelves and four fictional titles into PostgreSQL. Reload the desk to see the current records.
+Run a small Russian-language library desk locally. Accept a physical copy, inspect a shelf and move the selected copy while keeping its inventory number. Two copies of the same book receive different inventory numbers. Catalog supplies book descriptions, and Storage supplies the list of shelves and their contents. The setup command seeds three shelves and four fictional titles into PostgreSQL. Reload the desk to see the current records.
 
 ## Start the application
 
@@ -14,7 +14,7 @@ npm run build
 npm start
 ```
 
-Open [the library desk](http://127.0.0.1:4317/). Click **Принять экземпляр**, choose a title and shelf, then click **Принять**. Repeat for the same title. Reload the shelf to see both `CP-` numbers. Each shelf begins empty. Re-running setup or restarting the application preserves the copies. Compose keeps the database in a named volume.
+Open [the library desk](http://127.0.0.1:4317/). Click **Принять экземпляр**, choose a title and shelf, then click **Принять**. Repeat for the same title. Reload the shelf to see both `CP-` numbers. Choose **Перенести** on a copy card, select a different shelf and confirm. A full destination or stale source leaves the placement intact. If the response is lost, the desk reads the shelves before offering another move. Each shelf begins empty. Re-running setup or restarting the application preserves the copies. Compose keeps the database in a named volume.
 
 To use an existing local PostgreSQL instance, create a database owned by the application role and export its connection string as `DATABASE_URL` before running setup and start. `PORT` overrides the HTTP port. The server binds to loopback.
 
@@ -42,11 +42,12 @@ Run these commands from the library directory after `npm ci`. The local Biome ve
 | Operation | Observable result |
 | --- | --- |
 | `POST /v1/copies` with `{"bookId":"BK-101","shelfId":"A-01"}` | 201 with the new copy ID, book ID and shelf ID. A full shelf returns 409 with `SHELF_FULL`. An unknown book or shelf returns 404. A 500 response leaves the outcome unconfirmed. The screen refreshes the selected shelf before a new intake. |
+| `POST /v1/copies/{copyId}/move` with `{"expectedSourceShelfId":"A-01","destinationShelfId":"B-02"}` | 200 with the existing copy ID and destination shelf ID after commit. A stale source returns 409 `COPY_MOVED`. A full destination returns 409 `SHELF_FULL` and the copy stays on its source. Equal shelves or malformed input return 400, an unknown copy or destination returns 404. After a technical failure, read both shelves before attempting another move. |
 | `GET /v1/books` | 200 with book ID, title and author for every catalog entry, ordered by book ID. |
 | `GET /v1/shelves` | 200 with shelf ID, display name and capacity, ordered by shelf ID. |
 | `GET /v1/shelves/A-01` | 200 with the shelf ID, name, capacity and its physical copies, newest first. An unknown shelf returns 404. |
 
-An empty directory returns 200 with an empty array. All four operations declare `500 SERVICE_UNAVAILABLE`. Before sending intake, the desk records the destination in tab storage. This protects a reload while the response is pending. A confirmed response clears the record. After an uncertain response a fresh successful contents read clears it. Switching shelves or a failed reconciliation keeps that destination pending. After inspecting the shelf the operator can deliberately submit another intake.
+An empty directory returns 200 with an empty array. All five operations declare `500 SERVICE_UNAVAILABLE`. Before sending intake, the desk records the destination in tab storage. This protects a reload while the response is pending. A confirmed response clears the record. After an uncertain response a fresh successful contents read clears it. Switching shelves or a failed reconciliation keeps that destination pending. After inspecting the shelf the operator can deliberately submit another intake.
 
 ## Follow an intake through the application
 
@@ -87,14 +88,14 @@ Run these commands from this library directory. With Node 24 and `npm ci` comple
 | `npm run test:domain` | [unit/domain](test/unit/domain) | None. The pure shelf rule accepts its last space and refuses a full shelf. |
 | `npm run test:application` | [unit/application](test/unit/application) | None. Explicit fake lookup, Unit of Work and repository ports record the real command's call sequence and result. |
 | `npm run test:postgres` | [integration/postgres](test/integration/postgres) | Initialized disposable PostgreSQL and loopback HTTP. Real repositories, lock contention, callback lifetime, commit acknowledgement, query-side state and migration replay. |
-| `npm run test:http` | [contract/http](test/contract/http) | None. Call the mounted Hono routes with controlled operations and check status, payload, inventory and schema generation with driver loading blocked. |
+| `npm run test:http` | [contract/http](test/contract/http) | Migrated test PostgreSQL for public placement checks. Also exercises controlled operations, status, payload, inventory and offline schema generation. |
 | `npm run test:e2e` | [e2e/react](test/e2e/react) | Initialized disposable database, production web build, loopback and Playwright Chromium. Drives the library desk and reads back persisted copies. |
 | `npm run test:architecture` | [architecture](test/architecture) | None. Resolve imports against both compiler configurations, compare source and emitted edges, and exercise the adverse controls. |
 | `npm run test:tooling` | [tooling](test/tooling) | Disposable databases, the historical Git tree, upgrade and rollback controls, independent lint and format failures. |
 
 `npm test` runs all seven scripts and propagates a failing exit. The **Library intake and shelf view** CI job installs locked dependencies, runs both code-quality checks, checks generated files, typechecks both projects, builds the browser bundle, initializes PostgreSQL 18.3, installs Chromium with its system dependencies and runs `npm test`. A separate step verifies the profile migration bindings on both engines. The [test support files](test/support) guard the connected database name before fixture writes, track the IDs allocated to each case, clean them up and close pools, servers and browsers. Tests that hold transaction acknowledgements release their own barriers. SQL and browser assertions live alongside each scenario.
 
-The [regression map](test/README.md) traces the 23 cases from the previous library revision to their current suites. The tests call the public HTTP operations over a real PostgreSQL database and use Chromium to accept two copies, refresh and switch shelves. They also repeat the migration, reopen an independent database connection and check the published route inventory. The baseline's only placement-changing operation is intake.
+The [regression map](test/README.md) traces the 23 cases from the previous library revision to their current suites. The tests call the public HTTP operations over a real PostgreSQL database and use Chromium to accept two copies, refresh and switch shelves. They also repeat the migration, reopen an independent database connection and check the published route inventory. Intake inserts a copy and move updates its shelf. The move tests cover both writers competing for the last place.
 
 The [transaction tests](test/integration/postgres/intake-transaction.test.ts) exercise a last-slot lock wait between two public requests, a failure after insert, a refusal after staged work, an expired repository, delayed commit acknowledgement and acknowledgement lost after a real commit. Two broken adapters insert outside the transaction or commit early on the same connection. The same fresh-read rollback assertion detects both leaked rows. A technical failure during commit can leave a copy on the shelf; check its contents before a new intake.
 
@@ -105,7 +106,7 @@ The [executable import inventory](test/architecture/dependencies.test.ts) record
 | Production or administrative root | Imported capabilities and physical dependencies | Executable evidence |
 | --- | --- | --- |
 | Process and bootstrap | Node HTTP, pool creation, the server-local runner and public module factories. The Storage assembly wires the existing Catalog lookup. | Composition control exercises HTTP list and command lookup on one Catalog instance. A private adapter import from bootstrap fails the inventory. |
-| HTTP registration and serving | Owner-local Hono/Zod routers, public registration factories and static files from the built client. Handlers call injected operations. | Served route inventory and live requests cover all four operations. Removing a route or its failure guarantee fails the corresponding assertion. |
+| HTTP registration and serving | Owner-local Hono/Zod routers, public registration factories and static files from the built client. Handlers call injected operations. | Served route inventory and live requests cover all five operations. Removing a route or its failure guarantee fails the corresponding assertion. |
 | Catalog | The public factory builds its query adapter. The adapter uses the SQL capability and reads `catalog.books`. | Directory and intake share a Catalog instance. A disposable second owner writer binds its own repository through the same Unit of Work factory and runner, committing and rolling back on PostgreSQL. TypeScript rejects Storage writes through that callback. |
 | Storage | The command imports its own shelf rule and declares the repository and Unit of Work ports. Private adapters implement the ports over scoped SQL. Storage owns `storage.copies` and `storage.shelves`. | Driver types in either inner layer fail the inventory. A capacity mutation preserves all imports but fails the full-shelf assertion. The transaction suite checks actual effects after commit and rollback. |
 | Server-local PostgreSQL | The runner depends on erased driver contracts. Only pool creation loads the driver at runtime. The runner receives a completion decision and value from each owner adapter. | A dependency on Storage from the runner fails the inventory. A retained repository rejects queries after callback exit. |

@@ -1,0 +1,137 @@
+{
+  "contexts": {
+    "Storage": "apps/api/src/modules/storage",
+    "Catalog": "apps/api/src/modules/catalog"
+  },
+  "owners": {
+    "storage.copies": [
+      "Storage"
+    ],
+    "storage.shelves": [
+      "Storage"
+    ],
+    "catalog.books": [
+      "Catalog"
+    ]
+  },
+  "externals": [
+    "pg",
+    "@hono/node-server",
+    "node:path",
+    "node:url",
+    "@hono/node-server/serve-static",
+    "@hono/zod-openapi",
+    "hono/http-exception",
+    "react",
+    "react-dom/client",
+    "openapi-fetch",
+    "@fontsource/pt-serif/latin-400.css",
+    "@fontsource/pt-serif/cyrillic-400.css",
+    "@fontsource-variable/inter/wght.css"
+  ],
+  "transports": {
+    "apps/api/src/infrastructure/postgres/transactions.ts": "0b0bb9b92c8d26fb14f8cc9305be01089f479a71a70731e2117d5fc2398e455c",
+    "apps/api/src/infrastructure/postgres/unit-of-work.ts": "a0423429487b370b9d8b4ea7d0947557dc7471a1a3c4fd0aad5967c28eb44a74"
+  },
+  "schema": {
+    "tables": [
+      {
+        "name": "catalog.books",
+        "kind": "r",
+        "rls": false
+      },
+      {
+        "name": "public.library_migrations",
+        "kind": "r",
+        "rls": false
+      },
+      {
+        "name": "public.library_versions",
+        "kind": "r",
+        "rls": false
+      },
+      {
+        "name": "storage.copies",
+        "kind": "r",
+        "rls": false
+      },
+      {
+        "name": "storage.shelves",
+        "kind": "r",
+        "rls": false
+      }
+    ],
+    "triggers": [],
+    "rules": [],
+    "foreignKeys": [
+      {
+        "parent": "catalog.books",
+        "child": "storage.copies",
+        "name": "copies_book_id_fkey",
+        "update": "a",
+        "delete": "a",
+        "parentColumns": [
+          "book_id"
+        ],
+        "childColumns": [
+          "book_id"
+        ]
+      },
+      {
+        "parent": "storage.shelves",
+        "child": "storage.copies",
+        "name": "copies_shelf_id_fkey",
+        "update": "a",
+        "delete": "a",
+        "parentColumns": [
+          "shelf_id"
+        ],
+        "childColumns": [
+          "shelf_id"
+        ]
+      }
+    ],
+    "inheritance": []
+  },
+  "requiredPaths": [
+    "apps/api/src/infrastructure/postgres/pool.ts",
+    "apps/api/src/infrastructure/postgres/transactions.ts",
+    "apps/api/src/infrastructure/postgres/unit-of-work.ts",
+    "apps/api/src/modules/storage/infrastructure/postgres-shelf.ts",
+    "apps/api/src/modules/catalog/infrastructure/postgres-catalog.ts"
+  ],
+  "assets": [
+    "apps/web/src/style.css"
+  ],
+  "migrations": {
+    "db/001-baseline.sql": "13bf8b047ce8d08a0bf0071389b39319f98022b5d6ff47afe51a7454854f28dd",
+    "db/migrations/001-baseline.mjs": "2f87bf490a5aa435b1eb2c635ef9445bcc8dd09ab46cbd0fbe5c4fcc0146b683",
+    "db/collection.json": "c50a1b45fe2953835ab1d326f18acd9f0b99d73460c291e075dabc475abd43d9"
+  },
+  "histories": [
+    {
+      "table": "public.library_migrations",
+      "columns": [
+        "version",
+        "digest"
+      ],
+      "rows": [
+        {
+          "version": 1,
+          "digest": "13bf8b047ce8d08a0bf0071389b39319f98022b5d6ff47afe51a7454854f28dd"
+        }
+      ]
+    },
+    {
+      "table": "public.library_versions",
+      "columns": [
+        "name"
+      ],
+      "rows": [
+        {
+          "name": "001-baseline"
+        }
+      ]
+    }
+  ]
+}

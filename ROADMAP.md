@@ -34,6 +34,10 @@ The maintainer accepted [the architecture at b409d3e](https://github.com/alta770
 
 The maintainer accepted Phase 4 and adopted the checker and Harness binding at [ae3e46f](https://github.com/alta7700/architecture-harness/commit/ae3e46f4549c3932143e165cf8f6b91f08b34aa9). The [decision](docs/adr/0003-core-check-adoption.md) and [archived verification](openspec/changes/archive/2026-12-01-implement-core-check-loop/verification.md) record the scope and evidence. Phase 5 starts with a separately reviewed OpenSpec proposal for the first new TypeScript backend and React project. Its exit condition is one feature that goes from a reviewed design and maintainer approval through implementation, ownership and contract checks, independent conformance review and model sync.
 
+## Phase 5 handoff
+
+On 2026-12-04 the maintainer accepted Phase 5 at Harness revision `154256c` in PR 6. The TypeScript/React profile and runnable library completed one approved change through ownership checks, public contract verification, independent review, model sync and archive. The comparative benchmark starts on the maintainer's maturity signal. [Decision](docs/adr/0005-greenfield-profile-acceptance.md) · [Archived review](openspec/changes/archive/2026-12-04-deliver-greenfield-library-profile/phase-review.md) · [Canonical profile](openspec/specs/greenfield-typescript-profile/spec.md) · [Replay from a clean directory](profiles/greenfield/library-replay.md)
+
 ## Accepted follow-up · Choosing interactions between modules
 
 The maintainer accepted the [interaction guide and checkout recovery example](docs/architecture/module-interactions.md) at `09d5583` on 2026-12-03. Future feature briefs explain response timing, the tolerable intermediate state, transaction owners and recovery. The [acceptance record](https://github.com/alta7700/architecture-harness/blob/5d0d3f684a6e9b61186ae86be0f549bd0f04f5f1/openspec/changes/guide-module-interactions/acceptance.md) links the reviewed obligations and verification.

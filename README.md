@@ -49,3 +49,7 @@ Architecture Harness is published under the [MIT License](LICENSE).
 ## Running the core check
 
 [Check two committed revisions, reproduce package validation and inspect the CI evidence](docs/architecture/core-check.md).
+
+## Try the greenfield TypeScript profile
+
+Start the [reference library](examples/library/README.md#start-the-application) to accept a copy, inspect a shelf and move it. To see how Harness verifies a real feature from approval through archive, [replay the accepted library change from a fresh directory](profiles/greenfield/library-replay.md). The [profile guide](profiles/greenfield/README.md) covers discovery, project bindings and installed checks.
