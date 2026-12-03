@@ -2,7 +2,7 @@
 
 ## Context
 
-The accepted [TypeScript design](../archive/2026-12-01-implement-core-check-loop/design.md#constructing-and-testing-a-consumer) illustrates an injected stock operation and a payment outbox. The import graph establishes which code a module loads. It cannot tell the maintainer what checkout promises when stock has been reserved and a connection drops. The existing [approval workflow](../../specs/change-assurance/spec.md) already binds the decision to a feature revision.
+The accepted [TypeScript design](../2026-12-01-implement-core-check-loop/design.md#constructing-and-testing-a-consumer) illustrates an injected stock operation and a payment outbox. The import graph establishes which code a module loads. It cannot tell the maintainer what checkout promises when stock has been reserved and a connection drops. The existing [approval workflow](../../../specs/change-assurance/spec.md) already binds the decision to a feature revision.
 
 ## Goals / Non-Goals
 
