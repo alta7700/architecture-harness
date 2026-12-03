@@ -28,7 +28,7 @@ architecture-harness gate accept-readiness --base "$accepted_sha" --head "$revie
 architecture-harness gate archive --base "$accepted_sha" --head "$archive_sha" --change move-copy-between-shelves --format json
 ```
 
-1. On either machine, the driver reads the approved policy at the base and compares it with the candidate inputs at the head. It verifies the tool and profile pins against the approved lock, then sends approved policy deltas and I's source inventory to the core. Local uncommitted edits are outside those two commits.
+1. On either machine, the driver reads the approved policy at the base and compares it with the candidate inputs at the head. It verifies the tool and profile pins against the approved lock, then sends approved policy deltas and the candidate's source inventory to the core. Local uncommitted edits are outside those two commits.
 2. The core asks for all applicable capabilities. Each adapter receives its required scope and returns coverage, findings and raw tool evidence. The core matches reports to the inventory. For instance, a forbidden dependency in a JSON report still blocks when its tool exits zero.
 3. The driver writes a single versioned report to stdout, diagnostics to stderr, and exits 0 (complete, no blocking findings), 1 (complete, confirmed violation), or 2 (incomplete). Exit 2 retains any confirmed findings. Ordering by rule, scope and location makes local and CI results comparable. Run again if the accepted base moves.
 4. The optional change ID selects scoped decisions and exceptions. An omitted ID grants no change-specific approval. When a required decision cannot be resolved the result is incomplete. A successful mechanical check leaves semantic conformance and warning disposition to the reviewer.
