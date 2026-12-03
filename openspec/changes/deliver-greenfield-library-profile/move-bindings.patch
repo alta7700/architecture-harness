@@ -1,0 +1,95 @@
+diff --git a/.architecture/contracts.json b/.architecture/contracts.json
+index 790101f..938e228 100644
+--- a/.architecture/contracts.json
++++ b/.architecture/contracts.json
+@@ -15,7 +15,8 @@
+     "storage": [
+       "listShelves",
+       "readShelf",
+-      "acceptCopy"
++      "acceptCopy",
++      "moveCopy"
+     ]
+   },
+   "clientTypes": "apps/web/src/api.generated.ts",
+diff --git a/.architecture/transaction-probes.json b/.architecture/transaction-probes.json
+index e6808ea..f9cf5c3 100644
+--- a/.architecture/transaction-probes.json
++++ b/.architecture/transaction-probes.json
+@@ -2,7 +2,7 @@
+   "schemaFiles": [
+     "db/001-baseline.sql"
+   ],
+-  "grants": "GRANT USAGE ON SCHEMA storage TO probe; GRANT SELECT (capacity, shelf_id), UPDATE (shelf_id) ON storage.shelves TO probe; GRANT SELECT (id, shelf_id), INSERT (book_id, shelf_id) ON storage.copies TO probe;",
++  "grants": "GRANT USAGE ON SCHEMA storage TO probe; GRANT SELECT (capacity, shelf_id), UPDATE (shelf_id) ON storage.shelves TO probe; GRANT SELECT (id, shelf_id), INSERT (book_id, shelf_id) ON storage.copies TO probe; GRANT SELECT (book_id), UPDATE (shelf_id) ON storage.copies TO probe;",
+   "commands": {
+     "Storage.acceptCopy": {
+       "reset": "TRUNCATE storage.copies, storage.shelves, catalog.books RESTART IDENTITY; INSERT INTO catalog.books VALUES ('BOOK-1','The Book','An Author'); INSERT INTO storage.shelves VALUES ('SHELF-A','First',10)",
+@@ -31,6 +31,33 @@
+           }
+         ]
+       }
++    },
++    "Storage.moveCopy": {
++      "reset": "TRUNCATE storage.copies, storage.shelves, catalog.books RESTART IDENTITY; INSERT INTO catalog.books VALUES ('BOOK-1','The Book','An Author'); INSERT INTO storage.shelves VALUES ('SHELF-A','First',10), ('SHELF-B','Second',10); INSERT INTO storage.copies(book_id,shelf_id) VALUES ('BOOK-1','SHELF-A')",
++      "observe": "SELECT count(*) FROM storage.copies WHERE id = 1 AND book_id = 'BOOK-1' AND shelf_id = 'SHELF-B'",
++      "arguments": [
++        "CP-00001",
++        "SHELF-A",
++        "SHELF-B"
++      ],
++      "dependencies": [
++        "read-session",
++        "transactions",
++        {
++          "constantResult": true
++        }
++      ],
++      "refusal": {
++        "accepted": false,
++        "code": "SHELF_FULL"
++      },
++      "late": {
++        "method": "movePlacement",
++        "args": [
++          "CP-00001",
++          "SHELF-B"
++        ]
++      }
+     }
+   }
+ }
+diff --git a/.architecture/uow.json b/.architecture/uow.json
+index 2d8a2da..034648c 100644
+--- a/.architecture/uow.json
++++ b/.architecture/uow.json
+@@ -20,6 +20,29 @@
+       "unitOfWork": "apps/api/src/infrastructure/postgres/unit-of-work.ts#createUnitOfWork",
+       "transactions": "apps/api/src/infrastructure/postgres/transactions.ts#createTransactions",
+       "evidence": ["test/integration/postgres/intake-transaction.test.ts", "test/integration/postgres/owners.test.ts"]
++    },
++    {
++      "store": "library",
++      "owner": "Storage",
++      "operation": "moveCopy",
++      "entry": "apps/api/src/modules/storage/public.ts#createStorage",
++      "useCase": "apps/api/src/modules/storage/application/move-copy.ts#createMoveCopy",
++      "port": "apps/api/src/modules/storage/application/move-copy.ts#MoveUnitOfWork",
++      "adapter": "apps/api/src/modules/storage/infrastructure/postgres-unit-of-work.ts#createMoveUnitOfWork",
++      "repository": "apps/api/src/modules/storage/infrastructure/postgres-shelf.ts#createMoveRepository",
++      "writes": [
++        "storage.copies"
++      ],
++      "preconditions": [
++        "storage.shelves",
++        "storage.copies"
++      ],
++      "unitOfWork": "apps/api/src/infrastructure/postgres/unit-of-work.ts#createUnitOfWork",
++      "transactions": "apps/api/src/infrastructure/postgres/transactions.ts#createTransactions",
++      "evidence": [
++        "test/integration/postgres/move-transaction.test.ts",
++        "test/integration/postgres/move-contention.test.ts"
++      ]
+     }
+   ]
+ }

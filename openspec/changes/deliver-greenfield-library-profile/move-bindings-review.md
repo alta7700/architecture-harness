@@ -1,0 +1,7 @@
+# Proposed verification scope for the shelf move
+
+The project adopted its four-operation baseline at standalone commit `d8b576c4f89610c43f9797ca6152305c1c8fa9b7`. The independent reviewer recommends the exact scoped [binding diff](move-bindings.patch) at standalone `0bcce8c49ba41b9c272b659f0fe24c609104bd60` on bundle ref `move-binding-proposal`. The patch SHA-256 is `a63fb74d124270f9962673d18105ab4a5778a35ae60dfdaceb43824e6a4786b7`. The maintainer's scoped decision is pending.
+
+The HTTP inventory adds the fifth operation. The transaction inventory binds the Storage move factory, port, PostgreSQL repository, shared executor and its two PostgreSQL tests. The probe seeds a particular copy on the source shelf and observes that same copy, book and destination after commit or rollback. The disposable probe receives SELECT on the book ID and UPDATE on the shelf ID of Storage copies. The proposal adds no production permissions or exceptions.
+
+The independent reviewer compared the patch to the actual Git diff and ran both accepted workers on a separate snapshot. The regenerated five-operation contract, consumer compilation and both commands' success, forced rollback and expired-repository scenarios passed. The four SQL statements in the move callback used one transaction. Withdrawing either new column grant separately denied the move probe with SQLSTATE 42501 while all intake modes still passed. Scope the decision to the exact changed JSON pointers for `move-copy-between-shelves` and the complete before/after hashes of each file.
