@@ -42,10 +42,13 @@ On 2026-12-04 the maintainer accepted Phase 5 at Harness revision `154256c` in P
 
 The maintainer accepted the [interaction guide and checkout recovery example](docs/architecture/module-interactions.md) at `09d5583` on 2026-12-03. Future feature briefs explain response timing, the tolerable intermediate state, transaction owners and recovery. The [acceptance record](https://github.com/alta7700/architecture-harness/blob/5d0d3f684a6e9b61186ae86be0f549bd0f04f5f1/openspec/changes/guide-module-interactions/acceptance.md) links the reviewed obligations and verification.
 
-## Queued follow-up · Project tool selection guide
+## Project tool selection
 
-- [ ] After the current Phase 5 reference amendment, prepare a separate guide to selecting project tools. For each documented tool, explain the project conditions that call for it. For each mandatory dependency, name the triggering choice, the companion capability and the conditions under which it is required. Distinguish an approved requirement from an example implementation. A developer should be able to answer both “Does my project need this tool?” and “What else must I install if I choose it?”
-- The first approved dependency to document is a migration tool for each PostgreSQL or SQLite store the project uses. The library's PostgreSQL choice supplies an example. Bring any additional mandatory dependencies to the maintainer for decision. This guide has its own planning and review after the migration and code-quality checkpoint.
+The [startup guide](profiles/greenfield/start/README.md) links the [tool selection guide](profiles/greenfield/start/tools.md) and accepted cross-module interaction guidance. It distinguishes project preferences, profile compatibility and the approved per-store migration requirement.
+
+## First real project readiness
+
+The scoped preparation was accepted at `f21d506`. An independent consumer completed the route from an empty repository through a working baseline, approved settings, first feature, review, model sync and archive. Subsequent projects can begin with the [entry guide](profiles/greenfield/start/README.md). The [rehearsal and two negative CI controls](examples/workshop-history/README.md) remain reproducible. The comparative benchmark is a separate milestone for the maintainer to start when ready.
 
 ## After the greenfield reference works
 

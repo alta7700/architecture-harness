@@ -1,0 +1,62 @@
+name: Greenfield first run
+on:
+  pull_request:
+    paths:
+      - 'examples/workshop-history/**'
+      - 'profiles/greenfield/start/**'
+      - '.github/workflows/greenfield-first-run.yml'
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    services:
+      db:
+        image: postgres@sha256:194e55feb2597b1465dbee81cc9fd8d204566cd2eb42c8d22fd6c931a38781b1
+        env:
+          POSTGRES_PASSWORD: fixture
+          POSTGRES_DB: workshop_test
+        ports:
+          - 5432:5432
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      HARNESS_POSTGRES_URL: postgresql://postgres:fixture@127.0.0.1:5432/workshop_test
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24.18.0
+      - name: Install OpenSpec 2.2.0 for the native archive controls
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/openspec-tool"
+          cd "$RUNNER_TEMP/openspec-tool"
+          curl -fsSL --retry 3 -o openspec.tar.gz https://github.com/Fission-AI/OpenSpec/releases/download/v2.2.0/openspec-linux-x64.tar.gz
+          echo 'f91f0bc22ecd51279178bf91aaf6149ceba5b95dae9cc46f80f91fb14633e594  openspec.tar.gz' | sha256sum --check
+          tar -xzf openspec.tar.gz
+          binary=$(find . -type f -name openspec -print -quit)
+          test "$("$binary" --version)" = 2.2.0
+          dirname "$(realpath "$binary")" >> "$GITHUB_PATH"
+      - name: Prepare the independent checker and the workshop browser
+        run: |
+          node profiles/greenfield/start/setup.mjs doctor
+          node profiles/greenfield/start/setup.mjs install "$RUNNER_TEMP/checker"
+          npm install --prefix "$RUNNER_TEMP/browser" --ignore-scripts --no-audit --no-fund playwright@1.63.0
+          "$RUNNER_TEMP/browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Verify the independently committed workshop history
+        env:
+          HARNESS_CHECKER: ${{ runner.temp }}/checker
+          WORKSHOP_BROWSER_MODULE: ${{ runner.temp }}/browser/node_modules/playwright
+        run: node examples/workshop-history/replay.mjs "$RUNNER_TEMP/replay"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: workshop-replay
+          path: ${{ runner.temp }}/replay/reports
+          if-no-files-found: warn
