@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { inspectWriteSites } from '../../toolchain/write-sites.mjs';
+import { loadTool } from '../tools.mjs';
+const { inspectWriteSites } = await loadTool('write-sites');
 
 const file = 'src/modules/storage/repository.ts';
 const binding = {

@@ -32,7 +32,7 @@ npm ci --prefix examples/library --ignore-scripts
 npm --prefix examples/library run db:migrate
 export HARNESS_POSTGRES_URL="$DATABASE_URL" OWN01_REVIEW_ADMIN_URL="$DATABASE_URL"
 node profiles/greenfield/test/installed.mjs
-node --test profiles/greenfield/test/*-review/*.test.mjs
+node profiles/greenfield/test/installed-controls.mjs
 ```
 
 The first command after the environment setup packs both distributions, installs them into a new directory, clones the retained library, and exercises the installed CLI on Git commits. It writes the archives, producer revision, SHA-256 digests, JSON reports and diagnostics to `artifacts/greenfield` or `HARNESS_ARTIFACTS`. A package built from working changes is marked in the distribution record. GitHub Actions runs the same commands and retains the reports on failure. The [fixture bindings](test/library-profile/) identify the actual dual-workspace resolver, dataset owners, route registry, dependency lock, migration histories, command participants and disposable SQL observations.

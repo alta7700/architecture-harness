@@ -89,7 +89,27 @@ export function routeInventory(files, binding) {
       else if (!ts.isNewExpression(init) || !binding.routerClasses.includes(init.expression.getText()))
         gap(init, 'Unclassified router constructor');
       for (const statement of fn.body.statements) {
-        if (ts.isReturnStatement(statement) || ts.isVariableStatement(statement)) continue;
+        if (ts.isReturnStatement(statement)) continue;
+        if (ts.isVariableStatement(statement)) {
+          for (const decl of statement.declarationList.declarations) {
+            const expr = decl.initializer;
+            if (!expr || expr === init) continue;
+            if (
+              ts.isCallExpression(expr) &&
+              ts.isPropertyAccessExpression(expr.expression) &&
+              symbol(expr.expression.expression) === router
+            ) {
+              registration(expr, expr.expression.name.text, prefix);
+            } else {
+              function referencesRouter(node) {
+                if (ts.isIdentifier(node) && symbol(node) === router) return true;
+                return ts.forEachChild(node, referencesRouter);
+              }
+              if (referencesRouter(expr)) gap(expr, 'Unsupported use of a router in an initializer');
+            }
+          }
+          continue;
+        }
         if (!ts.isExpressionStatement(statement) || !ts.isCallExpression(statement.expression)) {
           gap(statement, 'Conditional or unsupported router registration');
           continue;

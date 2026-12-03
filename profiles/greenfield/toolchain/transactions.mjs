@@ -237,6 +237,21 @@ export async function checkTransactions({ files, sources, manifests, inventory, 
           throw error;
         }
         const after = Number(sql(recipe.observe));
+        const begin = result.statements.find((s) => s.command === 'BEGIN' && !s.inCallback);
+        const participating = result.statements.filter((s) => s.inCallback);
+        if (!begin?.transaction)
+          gaps.push({ location, reason: id + ' lacks a verified initial transaction' });
+        else if (
+          participating.some(
+            (s) =>
+              (s.transaction && s.transaction !== begin.transaction) ||
+              ['BEGIN', 'COMMIT', 'ROLLBACK'].includes(s.command)
+          )
+        )
+          blocking.push({
+            location,
+            reason: id + ' changed the active PostgreSQL transaction within the application callback'
+          });
         observed.push({ command: id, mode, location, before, after, trace: result });
         if (!Number.isSafeInteger(before) || !Number.isSafeInteger(after) || before !== 0)
           gaps.push({ location, reason: id + ' ' + mode + ' lacks a clean database witness' });
@@ -305,7 +320,18 @@ export async function checkTransactions({ files, sources, manifests, inventory, 
       gaps.push({ location: 'UOW-01', reason: 'Database cleanup failed' });
     }
     try {
-      if (volume) docker(['volume', 'rm', volume]);
+      if (volume) {
+        // Docker may release the socket mount shortly after an auto-removed container exits.
+        for (let attempt = 0; ; attempt++) {
+          try {
+            docker(['volume', 'rm', volume]);
+            break;
+          } catch (error) {
+            if (attempt >= 15) throw error;
+            await setTimeout(200);
+          }
+        }
+      }
     } catch {
       gaps.push({ location: 'UOW-01', reason: 'Probe socket cleanup failed' });
     }

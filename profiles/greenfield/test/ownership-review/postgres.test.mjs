@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { after, before, test } from 'node:test';
-import { fileURLToPath } from 'node:url';
+import { recordObservation } from '../evidence.mjs';
+import { after, before, beforeEach, test } from 'node:test';
+import { toolPath } from '../tools.mjs';
 
 const migrationPath = 'migrations/001.sql';
 const migration = `CREATE SCHEMA catalog;
@@ -46,7 +47,7 @@ const write = `import type { PoolClient } from 'pg';
 export function rename(client: PoolClient, label: string) {
   return client.query('UPDATE storage.bins SET label = $1 WHERE id = $2', [label, 11]);
 }`;
-const worker = fileURLToPath(new URL('../../toolchain/worker.mjs', import.meta.url));
+const worker = toolPath('worker');
 const dbName = 'own01_' + randomUUID().replaceAll('-', '') + '_test';
 let admin;
 let target;
@@ -93,6 +94,11 @@ after(() => {
   if (created) sql(admin, 'DROP DATABASE ' + dbName + ';');
 });
 
+let caseName, attempt;
+beforeEach((context) => {
+  caseName = context.name;
+  attempt = 0;
+});
 function observe({
   declaration = binding,
   source = write,
@@ -114,6 +120,7 @@ function observe({
   const report = JSON.parse(run.stdout);
   assert.equal(run.status, report.exit);
   assert.equal(report.catalog?.database, dbName);
+  recordObservation('ownership', caseName + ' ' + ++attempt, report, run.status);
   return report;
 }
 

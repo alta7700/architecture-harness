@@ -19,6 +19,8 @@ async function bound(selector) {
   return op;
 }
 const statements = [];
+const transactionIds = new Map();
+let inCallback = false;
 const instrumented = {
   async connect() {
     const connection = await pool.connect();
@@ -28,10 +30,16 @@ const instrumented = {
         const locations = [
           ...(new Error().stack ?? '').matchAll(/file:\/\/\/scratch\/project\/([^():]+):(\d+):\d+/g)
         ].map((match) => match[1] + ':' + match[2]);
-        const event = { sql: text, locations };
+        const event = { sql: text, locations, inCallback };
         statements.push(event);
         const result = await connection.query(...args);
         event.command = result.command;
+        if (event.inCallback || result.command === 'BEGIN') {
+          const observed = await connection.query('SELECT pg_current_xact_id()::text AS identity');
+          const xid = observed.rows[0].identity;
+          if (!transactionIds.has(xid)) transactionIds.set(xid, transactionIds.size + 1);
+          event.transaction = transactionIds.get(xid);
+        }
         return result;
       },
       release: (discard) => connection.release(discard)
@@ -63,14 +71,19 @@ const controlled = {
   run: (work) =>
     tx.run(async (sql) => {
       entered++;
-      const outcome = await work(sql);
-      completed++;
-      if (mode === 'late' && completionAttempt) duringCompletion = await completionAttempt;
-      if (mode === 'rollback') {
-        injected = true;
-        throw Error('Profile fault after the application callback');
+      inCallback = true;
+      try {
+        const outcome = await work(sql);
+        completed++;
+        if (mode === 'late' && completionAttempt) duringCompletion = await completionAttempt;
+        if (mode === 'rollback') {
+          injected = true;
+          throw Error('Profile fault after the application callback');
+        }
+        return outcome;
+      } finally {
+        inCallback = false;
       }
-      return outcome;
     })
 };
 let result;

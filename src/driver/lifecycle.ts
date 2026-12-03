@@ -31,7 +31,15 @@ export function lifecycleResult(row: Required, input: Input, raw: Lifecycle) {
   return { result, raw };
 }
 
-function reportIdentity(report: Report) {
+export function portableReport(report: Report): Report {
+  const copy = structuredClone(report);
+  const ownership = copy.evidence.ownership as { catalog?: { database: string } } | undefined;
+  if (ownership?.catalog) ownership.catalog.database = '<disposable database>';
+  return copy;
+}
+
+function reportIdentity(raw: Report) {
+  const report = portableReport(raw);
   const approval = report.evidence.lifecycle as {
     checkpoint: string;
     inventorySha256: string;
@@ -168,6 +176,9 @@ export function reviewEvidence(
       earlier(accepted, sync);
       ancestor(sync.commit, head.commit);
       const model = sync.json(locator.model.path);
+      const submitted = head.json(locator.model.path);
+      if (digest(model) !== digest(submitted))
+        blockers.push('The submitted project model differs from its accepted sync locator');
       if (
         !model.reason?.trim() ||
         model.approval !== approval.commit ||

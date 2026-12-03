@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { root, git, commit, json, put, read, sha } from '../../../scripts/history.mjs';
+import { checkRenamedProject } from './library-profile/renamed.mjs';
 import { libraryPolicy } from './library-profile/project.mjs';
 
 const temp = mkdtempSync(join(tmpdir(), 'harness-profile-install-'));
@@ -38,6 +39,7 @@ try {
   assert.deepEqual(archives.map(hash), expected);
   const pkg = join(consumer, 'node_modules', 'architecture-harness');
   const toolDir = join(consumer, 'node_modules', tools);
+  const { portableReport } = await import(pathToFileURL(join(pkg, 'dist/driver/lifecycle.js')));
   const { installedRunner } = await import(pathToFileURL(join(pkg, 'dist/driver/installation.js')));
   const { greenfieldToolchain } = await import(pathToFileURL(join(pkg, 'dist/driver/greenfield.js')));
   const release = {
@@ -78,10 +80,10 @@ try {
   json(app, '.architecture/runner.json', release);
   json(app, '.architecture/project.json', libraryPolicy(greenfieldToolchain(toolDir)));
   const origin = commit(app, 'Bind the synthetic profile test project');
-  function run(name, args, exit) {
+  function run(name, args, exit, environment = {}) {
     const r = spawnSync(process.execPath, [join(pkg, 'dist/driver/cli.js'), ...args, '--format', 'json'], {
       cwd: app,
-      env: { ...process.env, HARNESS_GREENFIELD_TOOLS: toolDir },
+      env: { ...process.env, HARNESS_GREENFIELD_TOOLS: toolDir, ...environment },
       encoding: 'utf8',
       timeout: 850000,
       maxBuffer: 32 * 1024 * 1024
@@ -158,7 +160,7 @@ try {
   const page = 'apps/web/src/main.tsx';
   put(app, page, read(app, page).replace('>Библиотека</span>', '>Library desk</span>'));
   const impl = commit(app, 'Display the reviewed desk label');
-  const mechanical = run('feature-check', args(impl), 0);
+  const mechanical = portableReport(run('feature-check', args(impl), 0));
   json(app, decisions + '/evidence.json', mechanical);
   const observed = commit(app, 'Record the output for the exact fixture implementation');
   json(app, decisions + '/verdict.json', {
@@ -210,6 +212,10 @@ try {
   json(app, dir + '/model-sync.json', { change, model: { commit: synced, path: modelPath } });
   const linked = commit(app, 'Record the immutable model locator');
   run('gate-archive', args(linked, 'archive'), 0);
+  json(app, modelPath, { ...JSON.parse(read(app, modelPath)), deskLabel: 'Obsolete label' });
+  const staleModel = commit(app, 'Revert the accepted guarantee after the model locator');
+  run('archive-stale-model', args(staleModel, 'archive'), 1);
+  git(app, 'switch', '--quiet', '--detach', linked);
   run('archive-resolved', args(relocate(), 'archive'), 0);
   git(app, 'switch', '--quiet', '--detach', approval);
   const projectFile = '.architecture/project.json';
@@ -230,6 +236,7 @@ try {
   assert.ok(
     run('domain-adapter', args(direction), 1).verdict.blocking.some((id) => id.startsWith('DEP-01:layer:'))
   );
+  checkRenamedProject(app, base, run);
 } finally {
   rmSync(temp, { recursive: true, force: true });
 }

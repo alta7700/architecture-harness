@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -63,8 +64,11 @@ export function dependencyImage(manifests) {
 }
 export function contractWorker(image, dir, request) {
   const worker = fileURLToPath(new URL('./contract-worker.mjs', import.meta.url));
+  const name = 'harness-contract-' + randomUUID();
   const args = [
     'run',
+    '--name',
+    name,
     '--rm',
     '-i',
     '--network=none',
@@ -86,6 +90,12 @@ export function contractWorker(image, dir, request) {
     '--disable-warning=ExperimentalWarning',
     '/profile-worker.mjs'
   ];
-  return JSON.parse(docker(args, JSON.stringify(request), 85000));
+  try {
+    return JSON.parse(docker(args, JSON.stringify(request), 85000));
+  } catch (error) {
+    if (docker(['ps', '-aq', '--filter', 'name=^/' + name + '$'], undefined, 10000).trim())
+      docker(['container', 'rm', '--force', name], undefined, 10000);
+    throw error;
+  }
 }
 export { nodeImage };

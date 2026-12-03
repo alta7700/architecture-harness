@@ -46,11 +46,7 @@ jobs:
         run: node profiles/greenfield/test/installed.mjs
       - name: Exercise ownership, transaction and contract controls
         if: ${{ !cancelled() }}
-        shell: bash
-        run: |
-          set -o pipefail
-          mkdir -p "$HARNESS_ARTIFACTS"
-          node --test profiles/greenfield/test/*-review/*.test.mjs | tee "$HARNESS_ARTIFACTS/controls.tap"
+        run: node profiles/greenfield/test/installed-controls.mjs
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
