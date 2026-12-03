@@ -131,3 +131,5 @@ export function analyze(
   }
   return { evidence, results };
 }
+
+export { discoverWorkspaces } from './onboarding.js';
