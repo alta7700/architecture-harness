@@ -31,6 +31,8 @@ architecture-harness gate apply --change receipt-title --base "$accepted_sha" --
 
 `policy` shows sources, effective values and proposed differences. The three `gate` transitions are `apply`, `accept` (ready to seek the owner's decision) and `archive`. They report a satisfied condition (0), an adverse decision (1), or missing/stale evidence (2). The caller performs the transition. Shared credentials make these records auditable but do not authenticate the people behind them.
 
+For a feature involving several owners, the designing agent recommends an interaction and local commit boundaries. The brief explains when a response is due, when an intermediate state is tolerable and how the owners recover a partially completed operation. These questions bind the business promise to an observable outcome before implementation. [Accepted interaction guidance](module-interactions.md)
+
 ## Worked records
 
 - [Choosing an interaction between modules](module-interactions.md) follows a checkout through reservation, order commit and recovery, and contrasts it with payment delivery and two-phase commit.
