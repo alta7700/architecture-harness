@@ -17,7 +17,7 @@
 
 ## 2. Establish independent mechanical evidence
 
-The [package review](checker-review.md) records the verified producer, both archive hashes, cross-platform reports and independent verdict. Task 2.4 still requires the standalone library's reviewed baseline and the maintainer's project-adoption decision.
+The [package review](checker-review.md) records the verified producer, both archive hashes, cross-platform reports and independent verdict. The maintainer accepted producer `7cf05a2` on 2026-12-03. Task 2.4 still requires the standalone library's reviewed baseline and the maintainer's project-adoption decision.
 
 - [x] 2.1 Implement the bounded write-site inventory and ownership adapter. Exercise an owner write, a graph-clean foreign write, a finite helper, an unclassified or ambiguous writer/target, a simultaneous violation and gap, an actual-schema trigger or cascade with incomplete or foreign effects, and a disposable owner reassignment with both writers. Preserve raw witnesses and actual CI exits.
 - [x] 2.2 Cover the registered backend API and generate OpenAPI and client types. Check freshness, compatibility with accepted operations and referenced schemas, and the actual React caller on freshly generated types. Exercise a stale rename, an unused broken guarantee, a missing mounted route, an unsupported computed mount, a dropped 409 refusal or widened refusal code, an unresolved response reference and a clean additive operation.

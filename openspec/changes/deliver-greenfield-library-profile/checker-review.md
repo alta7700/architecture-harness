@@ -1,6 +1,6 @@
 # Greenfield checker package review
 
-The candidate for maintainer acceptance is Harness commit `7cf05a25588643a894a562ae9a52cb348cf24f7f`. It distributes the driver and the greenfield adapters as two npm archives. The acceptance decision concerns those two artifacts. The standalone library has its own Git history and project-adoption decision. The disposable fixture in these runs starts at its application acceptance commit `175dc1d585470acc6736734584fd3f2db0eb201a`. [Producer](https://github.com/alta7700/architecture-harness/tree/7cf05a25588643a894a562ae9a52cb348cf24f7f) · [Local reproduction](../../../profiles/greenfield/README.md#exercise-the-installed-greenfield-checker)
+The reviewed producer is Harness commit `7cf05a25588643a894a562ae9a52cb348cf24f7f`. It distributes the driver and the greenfield adapters as two npm archives. The acceptance decision concerns those two artifacts. The standalone library has its own Git history and project-adoption decision. The disposable fixture in these runs starts at its application acceptance commit `175dc1d585470acc6736734584fd3f2db0eb201a`. [Producer](https://github.com/alta7700/architecture-harness/tree/7cf05a25588643a894a562ae9a52cb348cf24f7f) · [Local reproduction](../../../profiles/greenfield/README.md#exercise-the-installed-greenfield-checker)
 
 | Artifact | SHA-256 |
 | --- | --- |
@@ -29,4 +29,6 @@ The existing Architecture verification workflow publishes the exit codes of its 
 
 The independent reviewer cleared both packages at the producer revision for maintainer acceptance. The independent build verified all 33 package files, including 14 separately compiled JavaScript modules. All 13 Git commit and tree pairs matched between hosts. All 49 JSON files matched after normalizing the disposable database name and the diagnostic operating-system field in dependency-cruiser output. The archived reports retain their original values. The Actions artifact has ZIP digest `ec26c73d989baed0c03f51208bb6b73be38c1b8bd242c1bdd7c267013ddff86f`. [Download the verified distributions and evidence](https://github.com/alta7700/architecture-harness/actions/runs/47181693954/artifacts/15763347233)
 
-The maintainer decision on these exact package digests precedes project adoption. Before transfer Apply, record the accepted distribution and reviewed project-specific bindings in the standalone library and obtain its independent onboarding review and explicit maintainer adoption.
+## Maintainer acceptance
+
+On 2026-12-03 the maintainer explicitly accepted the Phase 5 checker at producer revision `7cf05a25588643a894a562ae9a52cb348cf24f7f`, with the two package digests above. The maintainer authorized preparing the real library configuration and requested independent onboarding review before its separate approval. Transfer Apply follows the library decision and its pre-Apply gate.
