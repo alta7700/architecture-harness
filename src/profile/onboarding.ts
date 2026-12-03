@@ -172,7 +172,7 @@ export function discoverWorkspaces(files: ProjectFiles) {
               (p) =>
                 inside(p, sourceRoot) &&
                 /\.[cm]?tsx?$/.test(p) &&
-                !p.endsWith('.d.ts') &&
+                !/\.d\.[cm]?ts$/.test(p) &&
                 host.fileExists('/' + p)
             );
           witnesses.push(...sources.flatMap((p) => entryWitnesses(p, files.read(p), gaps)));

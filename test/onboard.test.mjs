@@ -66,6 +66,7 @@ test('type-only imports, unused imports, comments and shadowed calls do not iden
     // createRoot(document.body);
     function helper(createRoot: Function) { createRoot(); }`
   );
+  for (const ext of ['d.ts', 'd.mts', 'd.cts']) write('components/screen/src/ambient.' + ext, start);
   const { exit, report } = run(commit());
   assert.equal(exit, 2);
   assert.deepEqual(report.candidates.react, []);
