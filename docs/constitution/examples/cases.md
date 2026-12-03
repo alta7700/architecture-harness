@@ -1,6 +1,6 @@
 # Applying the catalog to a library project
 
-Use the [Library/B1 binding](../README.md#bind-a-rule-to-the-project) and [catalog revision 1](../rules.json). Each row is an independent change to that binding unless it names another revision. The inputs and verdicts are synthetic. They state acceptance expectations for a future profile. Actual tool runs are identified separately below.
+Use the [Library/B1 binding](../README.md#bind-a-rule-to-the-project) and [catalog revision 1](https://github.com/alta7700/architecture-harness/blob/004fa2bfc896b688b2ce3156256c447b9baaceb9/docs/constitution/rules.json). Each row is an independent change to that binding unless it names another revision. The inputs and verdicts are synthetic. They state acceptance expectations for a future profile. Actual tool runs are identified separately below.
 
 ## Write ownership
 

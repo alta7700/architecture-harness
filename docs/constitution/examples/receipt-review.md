@@ -1,6 +1,6 @@
 # Worked feature approval and conformance review
 
-All decisions, identities by role and verdicts in this example are synthetic. Apply [catalog revision 1](../rules.json) to change `receipt-title` in [Library/B1](../README.md#bind-a-rule-to-the-project).
+All decisions, identities by role and verdicts in this example are synthetic. Apply [catalog revision 1](https://github.com/alta7700/architecture-harness/blob/004fa2bfc896b688b2ce3156256c447b9baaceb9/docs/constitution/rules.json) to change `receipt-title` in [Library/B1](../README.md#bind-a-rule-to-the-project).
 
 ## What the maintainer decides
 
