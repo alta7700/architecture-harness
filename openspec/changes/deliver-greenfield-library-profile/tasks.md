@@ -24,6 +24,8 @@ The [package review](checker-review.md) records the verified producer, both arch
 - [x] 2.3 Implement and test the three lifecycle gates in a fresh consumer. Exercise absent and late approvals, changed referenced guarantees, scoped editorial disposition, stale evidence, native archive without synchronized model and resolution of receipts after relocation.
 - [ ] 2.4 Package the new profile runner from a reviewed revision and verify its immutable locator separately from the library Git origin. Obtain independent onboarding review and explicit maintainer adoption of the library baseline. Install from accepted pins in clean local and hosted environments. Exercise candidate changes to pins, scripts or coverage.
 
+  The [standalone library settings](library-onboarding.md) are proposed at `c34633e64297e15098756adfcca6b8c1a48ff4e2`. The maintainer's project-adoption decision is pending.
+
 - [x] 2.5 Verify transaction participation for the bound command inventory in the installed profile. Retain the active-transaction positive control, a second connection, premature commit on the same connection, a repository used after scope exit, an unresolved participant and their combined result. Exercise the domain-to-adapter import violation. Retain local and hosted evidence on immutable revisions.
 
 ## 3. Run the transfer through one real OpenSpec change

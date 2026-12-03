@@ -1,0 +1,9 @@
+{
+  "producer": {
+    "repository": "alta7700/architecture-harness",
+    "revision": "7cf05a25588643a894a562ae9a52cb348cf24f7f"
+  },
+  "packageSha256": "74920ab013efd746f7c22e5cd2b248d0da5e127f87a3c616fa1b8bad44d3d7d9",
+  "toolPackageSha256": "1cbecb5bf9583f2294f47555968b5994efa63db0afaae914979d6bdaffba8fdc",
+  "installedSha256": "a52a6a4cd16615e9c3c3d605f60bcbb41f77caa3845e4f5a624ad3604a17db58"
+}

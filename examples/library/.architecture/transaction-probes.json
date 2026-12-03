@@ -1,0 +1,36 @@
+{
+  "schemaFiles": [
+    "db/001-baseline.sql"
+  ],
+  "grants": "GRANT USAGE ON SCHEMA storage TO probe; GRANT SELECT (capacity, shelf_id), UPDATE (shelf_id) ON storage.shelves TO probe; GRANT SELECT (id, shelf_id), INSERT (book_id, shelf_id) ON storage.copies TO probe;",
+  "commands": {
+    "Storage.acceptCopy": {
+      "reset": "TRUNCATE storage.copies, storage.shelves, catalog.books RESTART IDENTITY; INSERT INTO catalog.books VALUES ('BOOK-1','The Book','An Author'); INSERT INTO storage.shelves VALUES ('SHELF-A','First',10)",
+      "observe": "SELECT count(*) FROM storage.copies",
+      "arguments": [
+        "BOOK-1",
+        "SHELF-A"
+      ],
+      "dependencies": [
+        "read-session",
+        "transactions",
+        {
+          "constantResult": true
+        }
+      ],
+      "refusal": {
+        "accepted": false,
+        "code": "SHELF_FULL"
+      },
+      "late": {
+        "method": "addCopy",
+        "args": [
+          {
+            "bookId": "BOOK-1",
+            "shelfId": "SHELF-A"
+          }
+        ]
+      }
+    }
+  }
+}

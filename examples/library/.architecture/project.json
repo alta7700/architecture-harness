@@ -1,0 +1,304 @@
+{
+  "runnerLock": ".architecture/runner-shrinkwrap.json",
+  "schemaVersion": 1,
+  "profile": "greenfield-typescript@0.1.0",
+  "roots": [
+    "apps/api/src",
+    "apps/web/src"
+  ],
+  "contexts": {
+    "Catalog": {
+      "root": "apps/api/src/modules/catalog",
+      "role": "business",
+      "publicEntry": "apps/api/src/modules/catalog/public.ts"
+    },
+    "Storage": {
+      "root": "apps/api/src/modules/storage",
+      "role": "business",
+      "publicEntry": "apps/api/src/modules/storage/public.ts"
+    },
+    "Postgres": {
+      "root": "apps/api/src/infrastructure/postgres",
+      "role": "component",
+      "publicEntry": "apps/api/src/infrastructure/postgres/pool.ts",
+      "publicEntries": [
+        "apps/api/src/infrastructure/postgres/transactions.ts",
+        "apps/api/src/infrastructure/postgres/unit-of-work.ts"
+      ]
+    },
+    "Protocol": {
+      "root": "apps/api/src/infrastructure/http",
+      "role": "component",
+      "publicEntry": "apps/api/src/infrastructure/http/contract.ts"
+    },
+    "Server": {
+      "root": "apps/api/src/app/server.ts",
+      "role": "entry",
+      "publicEntry": "apps/api/src/app/server.ts"
+    },
+    "Http": {
+      "root": "apps/api/src/app/http.ts",
+      "role": "entry",
+      "publicEntry": "apps/api/src/app/http.ts"
+    },
+    "Routes": {
+      "root": "apps/api/src/app/routes.ts",
+      "role": "entry",
+      "publicEntry": "apps/api/src/app/routes.ts"
+    },
+    "Application": {
+      "root": "apps/api/src/app/bootstrap/library.ts",
+      "role": "entry",
+      "publicEntry": "apps/api/src/app/bootstrap/library.ts"
+    },
+    "AssembleStorage": {
+      "root": "apps/api/src/app/bootstrap/storage.ts",
+      "role": "assembly",
+      "publicEntry": "apps/api/src/app/bootstrap/storage.ts"
+    },
+    "Desk": {
+      "root": "apps/web/src",
+      "role": "entry",
+      "publicEntry": "apps/web/src/main.tsx"
+    }
+  },
+  "permittedContextEdges": [
+    [
+      "Server",
+      "Http"
+    ],
+    [
+      "Server",
+      "Postgres"
+    ],
+    [
+      "Server",
+      "Application"
+    ],
+    [
+      "Http",
+      "Routes"
+    ],
+    [
+      "Routes",
+      "Catalog"
+    ],
+    [
+      "Routes",
+      "Storage"
+    ],
+    [
+      "Application",
+      "Catalog"
+    ],
+    [
+      "Application",
+      "Postgres"
+    ],
+    [
+      "Application",
+      "AssembleStorage"
+    ],
+    [
+      "AssembleStorage",
+      "Storage"
+    ],
+    [
+      "AssembleStorage",
+      "Postgres"
+    ],
+    [
+      "AssembleStorage",
+      "Catalog"
+    ],
+    [
+      "Catalog",
+      "Protocol"
+    ],
+    [
+      "Catalog",
+      "Postgres"
+    ],
+    [
+      "Storage",
+      "Protocol"
+    ],
+    [
+      "Storage",
+      "Postgres"
+    ]
+  ],
+  "layers": {
+    "domain": {
+      "roots": [
+        "apps/api/src/modules/catalog/domain",
+        "apps/api/src/modules/storage/domain"
+      ],
+      "permits": []
+    },
+    "application": {
+      "roots": [
+        "apps/api/src/modules/catalog/application",
+        "apps/api/src/modules/storage/application"
+      ],
+      "permits": [
+        "domain"
+      ]
+    },
+    "repository": {
+      "roots": [
+        "apps/api/src/modules/catalog/infrastructure",
+        "apps/api/src/modules/storage/infrastructure"
+      ],
+      "permits": [
+        "application",
+        "domain",
+        "sharedPostgres"
+      ]
+    },
+    "sharedPostgres": {
+      "roots": [
+        "apps/api/src/infrastructure/postgres/transactions.ts",
+        "apps/api/src/infrastructure/postgres/unit-of-work.ts"
+      ],
+      "permits": []
+    },
+    "httpProtocol": {
+      "roots": [
+        "apps/api/src/infrastructure/http"
+      ],
+      "permits": []
+    },
+    "presentation": {
+      "roots": [
+        "apps/api/src/modules/catalog/presentation",
+        "apps/api/src/modules/storage/presentation"
+      ],
+      "permits": [
+        "application",
+        "httpProtocol"
+      ]
+    },
+    "public": {
+      "roots": [
+        "apps/api/src/modules/catalog/public.ts",
+        "apps/api/src/modules/storage/public.ts"
+      ],
+      "permits": [
+        "application",
+        "presentation",
+        "repository",
+        "sharedPostgres"
+      ]
+    },
+    "composition": {
+      "roots": [
+        "apps/api/src/app/bootstrap",
+        "apps/api/src/app/http.ts",
+        "apps/api/src/app/routes.ts"
+      ],
+      "permits": [
+        "public",
+        "sharedPostgres"
+      ]
+    },
+    "browser": {
+      "roots": [
+        "apps/web/src"
+      ],
+      "permits": []
+    },
+    "pool": {
+      "roots": [
+        "apps/api/src/infrastructure/postgres/pool.ts"
+      ],
+      "permits": []
+    },
+    "processEntry": {
+      "roots": [
+        "apps/api/src/app/server.ts"
+      ],
+      "permits": [
+        "pool",
+        "composition"
+      ]
+    }
+  },
+  "budgets": [
+    {
+      "scope": "apps/api/src/modules/catalog",
+      "metric": "distinct-imported-contexts",
+      "threshold": 2,
+      "severity": "warning"
+    },
+    {
+      "scope": "apps/api/src/modules/storage",
+      "metric": "distinct-imported-contexts",
+      "threshold": 2,
+      "severity": "warning"
+    },
+    {
+      "scope": "apps/api/src",
+      "metric": "max-function-cyclomatic-complexity",
+      "threshold": 10,
+      "severity": "warning"
+    },
+    {
+      "scope": "apps/web/src",
+      "metric": "max-function-cyclomatic-complexity",
+      "threshold": 10,
+      "severity": "warning"
+    }
+  ],
+  "required": {
+    "DEP-01": [
+      "module-graph"
+    ],
+    "BUD-01": [
+      "module-budgets"
+    ],
+    "OWN-01": [
+      "postgres-write-ownership"
+    ],
+    "EVD-01": [
+      "public-contracts"
+    ],
+    "UOW-01": [
+      "transaction-participation"
+    ],
+    "APR-01": [
+      "lifecycle"
+    ]
+  },
+  "greenfield": {
+    "toolchain": {
+      "contentSha256": "221bb3079cb32be55fc566e6bcc30bf005c531b65baaf49cbbc6051b95d467d4",
+      "lockSha256": "310279d7937872e5d331d87ce5b19d869ec4d7ade0e9f7ea418974b26f9ad781"
+    },
+    "workspaces": [
+      {
+        "role": "backend",
+        "root": "apps/api/src",
+        "manifest": "apps/api/package.json",
+        "config": "apps/api/tsconfig.json"
+      },
+      {
+        "role": "react",
+        "root": "apps/web/src",
+        "manifest": "apps/web/package.json",
+        "config": "apps/web/tsconfig.json"
+      }
+    ],
+    "assets": [
+      "apps/web/src/style.css"
+    ],
+    "ownership": ".architecture/ownership.json",
+    "contracts": ".architecture/contracts.json",
+    "transactions": ".architecture/uow.json",
+    "transactionProbes": ".architecture/transaction-probes.json",
+    "protectedInputs": [
+      ".architecture/migrations.json",
+      ".architecture/runner.json"
+    ]
+  }
+}
