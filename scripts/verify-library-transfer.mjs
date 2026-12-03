@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { commit, git, put, read, root } from './history.mjs';
@@ -41,7 +41,6 @@ try {
   assert.equal(git(app, 'ls-tree', implementation, '--', 'architecture/decisions/' + change + '/verdict.json'), '');
   assert.ok(pending.evidence.conformance.gaps.length > 0);
 
-  symlinkSync(projectModules, join(app, 'node_modules'), 'dir');
   const path = 'apps/api/src/modules/storage/presentation/http/routes.ts';
   const source = read(app, path);
   for (const [name, original, replacement] of [
@@ -51,7 +50,9 @@ try {
     git(app, 'switch', '-q', '--detach', implementation);
     assert.equal(source.split(original).length, 2);
     put(app, path, source.replace(original, replacement));
+    symlinkSync(projectModules, join(app, 'node_modules'), 'dir');
     execFileSync('npm', ['run', 'contracts'], { cwd: app, stdio: 'inherit' });
+    unlinkSync(join(app, 'node_modules'));
     const mutation = commit(app, 'Exercise ' + name + ' on the approved shelf transfer');
     const result = check(name, null, mutation, 1);
     assert.ok(result.evidence.contracts.blocking.some(f => f.location.endsWith('/move 409') &&
