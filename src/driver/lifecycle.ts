@@ -35,6 +35,14 @@ export function portableReport(report: Report): Report {
   const copy = structuredClone(report);
   const ownership = copy.evidence.ownership as { catalog?: { database: string } } | undefined;
   if (ownership?.catalog) ownership.catalog.database = '<disposable database>';
+  const graph = copy.evidence.graph as { native?: { stdout: string }[] } | undefined;
+  if (Array.isArray(graph?.native))
+    for (const workspace of graph.native) {
+      const diagnostic = JSON.parse(workspace.stdout);
+      if (diagnostic.summary?.environment?.osVersionFound)
+        diagnostic.summary.environment.osVersionFound = '<host operating system>';
+      workspace.stdout = JSON.stringify(diagnostic);
+    }
   return copy;
 }
 

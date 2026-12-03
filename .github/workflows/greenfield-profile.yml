@@ -38,6 +38,18 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 24.18.0
+      - name: Install OpenSpec 2.2.0 for the native archive controls
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/openspec-tool"
+          cd "$RUNNER_TEMP/openspec-tool"
+          curl -fsSL --retry 3 -o openspec.tar.gz https://github.com/Fission-AI/OpenSpec/releases/download/v2.2.0/openspec-linux-x64.tar.gz
+          echo 'f91f0bc22ecd51279178bf91aaf6149ceba5b95dae9cc46f80f91fb14633e594  openspec.tar.gz' | sha256sum --check
+          tar -xzf openspec.tar.gz
+          binary=$(find . -type f -name openspec -print -quit)
+          test "$("$binary" --version)" = 2.2.0
+          dirname "$(realpath "$binary")" >> "$GITHUB_PATH"
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm ci --prefix profiles/greenfield/toolchain --ignore-scripts --no-audit --no-fund
       - run: npm ci --prefix examples/library --ignore-scripts --no-audit --no-fund

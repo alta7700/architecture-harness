@@ -23,7 +23,7 @@ Exit 0 means the discovery step found a single candidate for each role in distin
 
 The greenfield distribution has two npm archives. The driver contains the CLI and the graph analyzers. The toolchain contains the PostgreSQL, transaction and HTTP adapters with its own shrinkwrap. The project fixture starts from the library acceptance commit `175dc1d5` in the checked-in Git bundle. Its synthetic onboarding records have authority only inside that disposable repository.
 
-From a Harness checkout use Node 24, Git, Docker, the PostgreSQL client and an empty disposable PostgreSQL 18 database whose name ends in `_test`. Set `DATABASE_URL` to that database. The ownership controls use a disposable PostgreSQL account that can create and drop their individual test databases. Then run:
+From a Harness checkout use Node 24, Git, OpenSpec 2.2.0, Docker, the PostgreSQL client and an empty disposable PostgreSQL 18 database whose name ends in `_test`. Set `DATABASE_URL` to that database. The ownership controls use a disposable PostgreSQL account that can create and drop their individual test databases. Then run:
 
 ```sh
 npm ci --ignore-scripts

@@ -117,7 +117,10 @@ try {
     decisions = 'architecture/decisions/' + change;
   const delta = 'specs/library-desk/spec.md',
     selector = delta + '#Requirement: Label the desk';
-  const requirement = '### Requirement: Label the desk\nThe desk SHALL display Library desk as its header.\n';
+  const requirement =
+    '### Requirement: Label the desk\nThe desk SHALL display Library desk as its header.\n\n' +
+    '#### Scenario: Open the desk\n- **WHEN** a reader opens the desk\n- **THEN** the header reads Library desk.\n';
+  put(app, 'openspec/config.yaml', 'schema: spec-driven\n');
   const obligations = {
     change,
     acceptedApplication: 'a617fd9b920a1b71bd33f2aeed3773142e9bf390',
@@ -191,10 +194,23 @@ try {
   });
   const accepted = commit(app, 'Record the synthetic acceptance');
   const archived = 'openspec/changes/archive/2026-01-15-' + change;
+  let archives = 0;
+  assert.equal(execFileSync('openspec', ['--version'], { encoding: 'utf8' }).trim(), '2.2.0');
   function relocate() {
-    mkdirSync(join(app, 'openspec/changes/archive'), { recursive: true });
-    renameSync(join(app, dir), join(app, archived));
-    put(app, 'openspec/' + delta, '# Library desk\n\n## Requirements\n\n' + requirement);
+    const { archive } = JSON.parse(
+      execFileSync('openspec', ['archive', change, '--yes', '--json'], { cwd: app, encoding: 'utf8' })
+    );
+    assert.equal(archive.specsUpdated, true);
+    assert.deepEqual(archive.totals, { added: 1, modified: 0, removed: 0, renamed: 0 });
+    json(out, 'native-archive-' + ++archives + '.json', {
+      change,
+      archivedAs: archive.archivedAs,
+      totals: archive.totals,
+      specsUpdated: archive.specsUpdated
+    });
+    // Only the date in this synthetic Git history is fixed for reproducibility.
+    const dated = 'openspec/changes/archive/' + archive.archivedAs;
+    if (dated !== archived) renameSync(join(app, dated), join(app, archived));
     return commit(app, 'Relocate the synthetic change and synchronize its canonical requirement');
   }
   run('archive-without-model', args(relocate(), 'archive'), 2);

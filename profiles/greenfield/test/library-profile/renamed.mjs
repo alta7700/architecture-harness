@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { readFileSync, renameSync, symlinkSync, writeFileSync } from 'node:fs';
+import { readFileSync, renameSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { commit, git, json, read, root } from '../../../../scripts/history.mjs';
 
@@ -47,6 +47,7 @@ export function checkRenamedProject(app, base, run) {
       env: { ...process.env, DATABASE_URL: address.href },
       stdio: 'pipe'
     });
+    unlinkSync(join(app, 'node_modules'));
     const origin = commit(app, 'Rebind the synthetic module and physical datasets');
     const adoption = JSON.parse(read(app, '.architecture/adoption.json'));
     json(app, '.architecture/adoption.json', { ...adoption, id: 'renamed-fixture', origin });
