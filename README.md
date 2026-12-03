@@ -1,1 +1,45 @@
-# architecture-harness
+# Architecture Harness
+
+Architecture Harness helps a maintainer direct AI-assisted software development through architectural decisions. For each feature, the maintainer should be able to answer four questions in a short conversation. Which boundaries change? Who owns the data? Why choose this design? What evidence will show that the code follows it?
+
+The bootstrap includes the agreed direction and an active [Research proposal](openspec/changes/research-engineering-harness/proposal.md). Its [tasks](openspec/changes/research-engineering-harness/tasks.md) track the work that follows authorization. The roadmap gives the acceptance conditions for each stage.
+
+## How one feature should move through the system
+
+1. The coding agent and maintainer agree on the functional specification in OpenSpec. The agent consults the project's architecture constitution and describes the feature's architectural delta in the same change.
+2. An independent reviewer challenges the design. The agent brings the maintainer the alternatives, trade-offs and unresolved risks. Manual Approval binds the maintainer's decision to this revision of the design. A material revision goes back for approval before Apply.
+3. After Apply, executable checks inspect imports, contracts and budgets. An independent reviewer compares the implementation with the approved design, including semantic shortcuts that can pass a static check.
+4. Once the evidence supports acceptance, the agent updates the architecture model and decision history before the change is archived. The next feature starts from that updated model.
+
+For example, consider a synthetic project with a domain module and a storage adapter. An import from the domain into the adapter is a boundary violation that a program can detect. Business logic duplicated across two adapters can pass that check. The reviewer must explain where the rule belongs and point to both implementations.
+
+## First product target
+
+The Harness itself will be a TypeScript CLI distributed through npm. The first reference profile is a TypeScript backend with a React frontend, starting with new projects. The core will run architectural checks directly in CI. OpenSpec is the first official integration and owns the change lifecycle. Contributors can use different coding agents with the same policies and checks.
+
+## Start here
+
+- For the current milestone, its exit conditions and the path to the first working profile, read the [roadmap](ROADMAP.md).
+- For decisions that future changes should preserve, read the [bootstrap decision record](docs/adr/0001-bootstrap-direction.md).
+- For public contributions, review and approval rules, read [AGENTS.md](AGENTS.md).
+- For the questions that motivated the proposal and the evidence expected for each one, read the [first change brief](docs/research/first-change-brief.md) and [criteria A01–A16](docs/research/criteria.md).
+
+## Reproduce the bootstrap
+
+This checkout uses OpenSpec **2.2.0**, the `spec-driven` schema and project-scoped Codex skills. The standalone CLI runs without Node.js. Install the matching binary from the [official release](https://github.com/Fission-AI/OpenSpec/releases/tag/v2.2.0), or use `npm install -g @fission-ai/openspec@2.2.0` with Node.js 22.20.0 or newer. From a checkout of this branch, run
+
+```sh
+openspec --version
+openspec status --change research-engineering-harness
+openspec validate research-engineering-harness --strict
+openspec validate --all --strict
+```
+
+For a fresh project, the setup commands that produced this workspace were
+
+```sh
+openspec init --scope project --tools codex --profile core --language English --no-animation
+openspec new change research-engineering-harness --schema spec-driven
+```
+
+Architecture Harness is published under the [MIT License](LICENSE).
