@@ -25,9 +25,15 @@ test('HTTP inventory, validation and capacity', async (t) => {
     Object.entries(document.paths)
       .flatMap(([path, ops]) => Object.keys(ops ?? {}).map((op) => op + ' ' + path))
       .sort(),
-    ['get /v1/books', 'get /v1/shelves', 'get /v1/shelves/{shelfId}', 'post /v1/copies']
+    [
+      'get /v1/books',
+      'get /v1/shelves',
+      'get /v1/shelves/{shelfId}',
+      'post /v1/copies',
+      'post /v1/copies/{copyId}/move'
+    ]
   );
-  assert.equal((await fetch(origin + '/v1/copies/CP-00001/move', { method: 'POST' })).status, 404);
+  assert.equal((await fetch(origin + '/v1/copies/CP-00001/move', { method: 'POST' })).status, 400);
   for (const [body, status, code] of [
     ['{', 400, 'INVALID_REQUEST'],
     ['{}', 400, 'INVALID_REQUEST'],

@@ -6,7 +6,8 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { recordObservation } from '../evidence.mjs';
 
-const library = new URL('../../../../examples/library/', import.meta.url);
+import { acceptedLibrary } from '../library-profile/accepted-library.mjs';
+const library = acceptedLibrary();
 const worker = process.env.HARNESS_GREENFIELD_TOOLS
   ? resolve(process.env.HARNESS_GREENFIELD_TOOLS, 'worker.mjs')
   : fileURLToPath(new URL('../../toolchain/worker.mjs', import.meta.url));

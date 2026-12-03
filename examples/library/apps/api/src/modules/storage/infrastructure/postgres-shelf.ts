@@ -1,9 +1,56 @@
 import type { SqlSession } from '../../../infrastructure/postgres/transactions.ts';
+import type { MoveRepository } from '../application/move-copy.ts';
 import type { IntakeRepository } from '../application/accept-copy.ts';
 import type { ReadShelf, ShelfSummary } from '../application/read-shelf.ts';
 
 function copyId(id: number) {
   return 'CP-' + String(id).padStart(5, '0');
+}
+
+async function readShelfSpace(sql: SqlSession, shelfId: string, capacity: number) {
+  // READ COMMITTED gives this statement a fresh snapshot after any lock wait.
+  const count = await sql.query<{ occupied: number }>(
+    'SELECT COUNT(*)::integer AS occupied FROM storage.copies WHERE shelf_id = $1',
+    [shelfId]
+  );
+  return { shelfId, capacity, occupied: count.rows[0].occupied };
+}
+
+function inventoryNumber(publicId: string): number | undefined {
+  const value = Number(publicId.slice(3));
+  if (!Number.isInteger(value) || value < 1 || value > 2147483647 || copyId(value) !== publicId)
+    return undefined;
+  return value;
+}
+
+export function createMoveRepository(sql: SqlSession): MoveRepository {
+  return {
+    async lockCopy(publicId) {
+      const id = inventoryNumber(publicId);
+      if (id === undefined) return undefined;
+      const result = await sql.query<{ bookId: string; shelfId: string }>(
+        'SELECT book_id AS "bookId", shelf_id AS "shelfId" FROM storage.copies WHERE id = $1 FOR UPDATE',
+        [id]
+      );
+      return result.rows[0];
+    },
+    async lockShelves(source, destination) {
+      const locked = await sql.query<{ shelf_id: string; capacity: number }>(
+        'SELECT shelf_id, capacity FROM storage.shelves WHERE shelf_id IN ($1, $2) ORDER BY shelf_id COLLATE "C" FOR UPDATE',
+        [source, destination]
+      );
+      const target = locked.rows.find((row) => row.shelf_id === destination);
+      if (!target) return undefined;
+      return readShelfSpace(sql, destination, target.capacity);
+    },
+    async movePlacement(publicId, destination) {
+      const result = await sql.query('UPDATE storage.copies SET shelf_id = $1 WHERE id = $2', [
+        destination,
+        inventoryNumber(publicId)
+      ]);
+      if (result.rowCount !== 1) throw Error('Expected to move exactly one locked copy');
+    }
+  };
 }
 
 export function createIntakeRepository(sql: SqlSession): IntakeRepository {
@@ -14,12 +61,7 @@ export function createIntakeRepository(sql: SqlSession): IntakeRepository {
         [shelfId]
       );
       if (!shelf.rows[0]) return undefined;
-      // READ COMMITTED gives this statement a fresh snapshot after any lock wait.
-      const count = await sql.query<{ occupied: number }>(
-        'SELECT COUNT(*)::integer AS occupied FROM storage.copies WHERE shelf_id = $1',
-        [shelfId]
-      );
-      return { shelfId, capacity: shelf.rows[0].capacity, occupied: count.rows[0].occupied };
+      return readShelfSpace(sql, shelfId, shelf.rows[0].capacity);
     },
     async addCopy(placement) {
       const result = await sql.query<{ id: number }>(

@@ -8,7 +8,8 @@ const { compareContracts } = await loadTool('contracts');
 const { contractWorker, dependencyImage, materialize, scratch } = await loadTool('container');
 import { recordObservation } from '../evidence.mjs';
 
-const root = new URL('../../../../examples/library/', import.meta.url);
+import { acceptedLibrary } from '../library-profile/accepted-library.mjs';
+const root = acceptedLibrary();
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
 const binding = JSON.parse(readFileSync(new URL('../library-profile/contracts.json', import.meta.url)));
 const baseline = JSON.parse(read(binding.schema));

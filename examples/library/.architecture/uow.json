@@ -20,6 +20,29 @@
       "unitOfWork": "apps/api/src/infrastructure/postgres/unit-of-work.ts#createUnitOfWork",
       "transactions": "apps/api/src/infrastructure/postgres/transactions.ts#createTransactions",
       "evidence": ["test/integration/postgres/intake-transaction.test.ts", "test/integration/postgres/owners.test.ts"]
+    },
+    {
+      "store": "library",
+      "owner": "Storage",
+      "operation": "moveCopy",
+      "entry": "apps/api/src/modules/storage/public.ts#createStorage",
+      "useCase": "apps/api/src/modules/storage/application/move-copy.ts#createMoveCopy",
+      "port": "apps/api/src/modules/storage/application/move-copy.ts#MoveUnitOfWork",
+      "adapter": "apps/api/src/modules/storage/infrastructure/postgres-unit-of-work.ts#createMoveUnitOfWork",
+      "repository": "apps/api/src/modules/storage/infrastructure/postgres-shelf.ts#createMoveRepository",
+      "writes": [
+        "storage.copies"
+      ],
+      "preconditions": [
+        "storage.shelves",
+        "storage.copies"
+      ],
+      "unitOfWork": "apps/api/src/infrastructure/postgres/unit-of-work.ts#createUnitOfWork",
+      "transactions": "apps/api/src/infrastructure/postgres/transactions.ts#createTransactions",
+      "evidence": [
+        "test/integration/postgres/move-transaction.test.ts",
+        "test/integration/postgres/move-contention.test.ts"
+      ]
     }
   ]
 }

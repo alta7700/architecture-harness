@@ -5,6 +5,7 @@ on:
       - 'examples/library-history/**'
       - 'examples/library/.architecture/**'
       - 'scripts/verify-library-onboarding.mjs'
+      - 'scripts/verify-library-transfer.mjs'
       - 'scripts/history.mjs'
       - '.github/workflows/library-onboarding.yml'
 permissions:
@@ -59,6 +60,20 @@ jobs:
           npm run db:migrate
       - name: Run the installed checker on the proposal and its disposable controls
         run: node scripts/verify-library-onboarding.mjs "$RUNNER_TEMP/packages" "$RUNNER_TEMP/onboarding-evidence"
+      - name: Verify the transfer on its real project decisions and exercise adverse outcomes
+        run: |
+          cd "$RUNNER_TEMP/packages"
+          echo '74920ab013efd746f7c22e5cd2b248d0da5e127f87a3c616fa1b8bad44d3d7d9  architecture-harness-0.1.0.tgz' | sha256sum --check
+          echo '1cbecb5bf9583f2294f47555968b5994efa63db0afaae914979d6bdaffba8fdc  architecture-harness-greenfield-tools-0.1.0.tgz' | sha256sum --check
+          npm install --prefix "$RUNNER_TEMP/accepted-checker" --ignore-scripts --install-strategy=nested --no-audit --no-fund ./*.tgz
+          cd "$GITHUB_WORKSPACE"
+          node scripts/verify-library-transfer.mjs "$RUNNER_TEMP/accepted-checker" "$RUNNER_TEMP/library/node_modules" "$RUNNER_TEMP/transfer-evidence"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: library-transfer-evidence
+          path: ${{ runner.temp }}/transfer-evidence
+          if-no-files-found: warn
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:

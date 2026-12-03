@@ -2,7 +2,7 @@
   "schemaFiles": [
     "db/001-baseline.sql"
   ],
-  "grants": "GRANT USAGE ON SCHEMA storage TO probe; GRANT SELECT (capacity, shelf_id), UPDATE (shelf_id) ON storage.shelves TO probe; GRANT SELECT (id, shelf_id), INSERT (book_id, shelf_id) ON storage.copies TO probe;",
+  "grants": "GRANT USAGE ON SCHEMA storage TO probe; GRANT SELECT (capacity, shelf_id), UPDATE (shelf_id) ON storage.shelves TO probe; GRANT SELECT (id, shelf_id), INSERT (book_id, shelf_id) ON storage.copies TO probe; GRANT SELECT (book_id), UPDATE (shelf_id) ON storage.copies TO probe;",
   "commands": {
     "Storage.acceptCopy": {
       "reset": "TRUNCATE storage.copies, storage.shelves, catalog.books RESTART IDENTITY; INSERT INTO catalog.books VALUES ('BOOK-1','The Book','An Author'); INSERT INTO storage.shelves VALUES ('SHELF-A','First',10)",
@@ -29,6 +29,33 @@
             "bookId": "BOOK-1",
             "shelfId": "SHELF-A"
           }
+        ]
+      }
+    },
+    "Storage.moveCopy": {
+      "reset": "TRUNCATE storage.copies, storage.shelves, catalog.books RESTART IDENTITY; INSERT INTO catalog.books VALUES ('BOOK-1','The Book','An Author'); INSERT INTO storage.shelves VALUES ('SHELF-A','First',10), ('SHELF-B','Second',10); INSERT INTO storage.copies(book_id,shelf_id) VALUES ('BOOK-1','SHELF-A')",
+      "observe": "SELECT count(*) FROM storage.copies WHERE id = 1 AND book_id = 'BOOK-1' AND shelf_id = 'SHELF-B'",
+      "arguments": [
+        "CP-00001",
+        "SHELF-A",
+        "SHELF-B"
+      ],
+      "dependencies": [
+        "read-session",
+        "transactions",
+        {
+          "constantResult": true
+        }
+      ],
+      "refusal": {
+        "accepted": false,
+        "code": "SHELF_FULL"
+      },
+      "late": {
+        "method": "movePlacement",
+        "args": [
+          "CP-00001",
+          "SHELF-B"
         ]
       }
     }

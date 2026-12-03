@@ -15,7 +15,8 @@
     "storage": [
       "listShelves",
       "readShelf",
-      "acceptCopy"
+      "acceptCopy",
+      "moveCopy"
     ]
   },
   "clientTypes": "apps/web/src/api.generated.ts",
