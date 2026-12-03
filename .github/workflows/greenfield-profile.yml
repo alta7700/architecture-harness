@@ -1,0 +1,59 @@
+name: Greenfield checker package
+on:
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'profiles/greenfield/**'
+      - 'examples/library/**'
+      - 'examples/library-history/**'
+      - 'package.json'
+      - 'npm-shrinkwrap.json'
+      - '.github/workflows/greenfield-profile.yml'
+permissions:
+  contents: read
+jobs:
+  installed-profile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      db:
+        image: postgres@sha256:194e55feb2597b1465dbee81cc9fd8d204566cd2eb42c8d22fd6c931a38781b1
+        env:
+          POSTGRES_PASSWORD: profile_fixture
+          POSTGRES_DB: profile_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      DATABASE_URL: postgresql://postgres:profile_fixture@127.0.0.1:5432/profile_test
+      OWN01_REVIEW_ADMIN_URL: postgresql://postgres:profile_fixture@127.0.0.1:5432/profile_test
+      HARNESS_POSTGRES_URL: postgresql://postgres:profile_fixture@127.0.0.1:5432/profile_test
+      HARNESS_ARTIFACTS: ${{ github.workspace }}/artifacts/greenfield
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24.18.0
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm ci --prefix profiles/greenfield/toolchain --ignore-scripts --no-audit --no-fund
+      - run: npm ci --prefix examples/library --ignore-scripts --no-audit --no-fund
+      - run: npm --prefix examples/library run db:migrate
+      - name: Install both packaged distributions into a fresh consumer and exercise the CLI
+        run: node profiles/greenfield/test/installed.mjs
+      - name: Exercise ownership, transaction and contract controls
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p "$HARNESS_ARTIFACTS"
+          node --test profiles/greenfield/test/*-review/*.test.mjs | tee "$HARNESS_ARTIFACTS/controls.tap"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: greenfield-profile-evidence
+          path: artifacts/greenfield
+          if-no-files-found: error

@@ -1,0 +1,17 @@
+{
+  "name": "architecture-harness-greenfield-tools",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "dependencies": {
+    "libpg-query": "18.3.0",
+    "typescript": "5.9.3"
+  },
+  "files": [
+    "*.mjs",
+    "npm-shrinkwrap.json"
+  ]
+}

@@ -44,7 +44,7 @@ export interface Module {
   source: string;
   dependencies: Dependency[];
 }
-export function cruise(dir: string, roots: string[], configDir: string) {
+export function cruise(dir: string, roots: string[], configDir: string, tsconfig = 'tsconfig.json') {
   const bin = fileURLToPath(
     new URL('../../bin/dependency-cruiser.mjs', import.meta.resolve('dependency-cruiser'))
   );
@@ -54,7 +54,7 @@ export function cruise(dir: string, roots: string[], configDir: string) {
     JSON.stringify({
       options: {
         tsPreCompilationDeps: 'specify',
-        tsConfig: { fileName: 'tsconfig.json' },
+        tsConfig: { fileName: tsconfig },
         doNotFollow: { path: 'node_modules' }
       }
     })

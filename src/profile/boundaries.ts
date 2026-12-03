@@ -1,4 +1,4 @@
-import { inside } from '../core/public.js';
+import { greenfieldProfile, inside } from '../core/public.js';
 import type { Finding, Policy } from '../core/public.js';
 import type { Edge } from './source.js';
 
@@ -17,7 +17,11 @@ export function boundaries(policy: Policy, files: string[], edges: Edge[]) {
     else if (matched.length) layers.set(file, matched[0][0]);
   }
   for (const c of Object.values(policy.contexts))
-    if (!files.includes(c.publicEntry)) unresolved.push('Missing public entry: ' + c.publicEntry);
+    for (const entry of [
+      c.publicEntry,
+      ...(policy.profile === greenfieldProfile ? (c.publicEntries ?? []) : [])
+    ])
+      if (!files.includes(entry)) unresolved.push('Missing public entry: ' + entry);
   const links = new Map<string, Map<string, Edge>>();
   const report = (e: Edge, code: string, reason: string) =>
     findings.push({
@@ -42,7 +46,11 @@ export function boundaries(policy: Policy, files: string[], edges: Edge[]) {
     links.get(a)!.set(b, edge);
     if (!policy.permittedContextEdges.some(([from, to]) => a === from && b === to))
       report(edge, 'direction', 'Forbidden context direction ' + a + ' -> ' + b);
-    if (edge.to !== dest.publicEntry) report(edge, 'private', 'Target bypasses the public entry of ' + b);
+    if (
+      edge.to !== dest.publicEntry &&
+      !(policy.profile === greenfieldProfile && dest.publicEntries?.includes(edge.to))
+    )
+      report(edge, 'private', 'Target bypasses the public entry of ' + b);
     if (source.role === 'business' && ['entry', 'assembly'].includes(dest.role))
       report(edge, 'bootstrap', 'Business module imports application bootstrap');
     if (source.role === 'assembly' && dest.role === 'assembly')
