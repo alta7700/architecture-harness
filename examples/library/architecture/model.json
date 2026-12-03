@@ -1,6 +1,12 @@
 {
-  "applicationRevision": "a617fd9b920a1b71bd33f2aeed3773142e9bf390",
-  "decision": "architecture/decisions/accept-library-baseline.md",
+  "baselineRevision": "a617fd9b920a1b71bd33f2aeed3773142e9bf390",
+  "applicationRevision": "72a246a44f429bc33df82f4626f8fcf923d23d02",
+  "baselineDecision": "architecture/decisions/accept-library-baseline.md",
+  "decision": "architecture/decisions/move-copy-between-shelves/acceptance.json",
+  "reason": "A librarian may act on an outdated shelf view. Storage compares the locked copy with the observed source and serializes the capacity decision and placement update in one Unit of Work so a refused move preserves the copy and a competing writer cannot take the same space.",
+  "approval": "c29324b53ceeba7b95508e0ce5e2dba426f5c4f7",
+  "verdict": "a0672a832c0e36b805238264a5e22fe8070ea84d",
+  "acceptance": "7844c925ae8bdb6338d5dd93764790777f8d1b94",
   "contexts": {
     "Catalog": {
       "owns": ["catalog.books"],
@@ -9,15 +15,25 @@
     },
     "Storage": {
       "owns": ["storage.shelves", "storage.copies"],
-      "http": ["GET /v1/shelves", "GET /v1/shelves/{shelfId}", "POST /v1/copies"],
-      "operations": ["listShelves", "readShelf", "acceptCopy"],
+      "http": ["GET /v1/shelves", "GET /v1/shelves/{shelfId}", "POST /v1/copies", "POST /v1/copies/{copyId}/move"],
+      "operations": ["listShelves", "readShelf", "acceptCopy", "moveCopy"],
       "transactionBinding": {
         "rule": "UOW-01",
-        "commands": ["acceptCopy"],
+        "commands": ["acceptCopy", "moveCopy"],
+        "moveBindingDecision": "5ca9d219e522cbc4b6c8a512d53862a7374cefec:.architecture/adoption.json",
         "decision": "architecture/decisions/adopt-storage-uow.json",
         "decisionCommit": "178edc32151e1f8ebe2987b68bdd9e8101cf186f"
       },
       "placement": "Each physical copy has one shelf and one catalog book. Several copies can share a book ID.",
+      "transfer": {
+        "expectedSource": "Current shelf of the locked physical copy",
+        "write": "storage.copies.shelf_id",
+        "staleCode": "COPY_MOVED",
+        "fullCode": "SHELF_FULL",
+        "preservesPlacementOnRefusal": true,
+        "capacity": "Count after locking the source and destination shelves in C collation order within the Storage transaction",
+        "uncertain": "Reconcile current placement from fresh public shelf reads without automatically resending the move"
+      },
       "intake": "Check the injected Catalog lookup. Inside a Storage Unit of Work, lock the destination shelf, count its copies and decide capacity before inserting. A full shelf refuses intake."
     }
   },

@@ -59,7 +59,29 @@ try {
       f.reason === 'Missing or changed public response guarantee'));
   }
   const submitted = git(app, 'rev-parse', 'origin/feature/move-copy-between-shelves');
-  if (submitted !== implementation) check('accept-readiness', 'accept-readiness', submitted, 0);
+  const accepted = git(app, 'rev-parse', 'origin/move-acceptance');
+  const ready = git(app, 'rev-parse', 'origin/move-archive-ready');
+  const decision = JSON.parse(git(app, 'show', accepted + ':architecture/decisions/' + change + '/acceptance.json'));
+  assert.equal(decision.implementation, implementation);
+  check('accept-readiness', 'accept-readiness', decision.verdict, 0);
+
+  const incomplete = check('archive-before-model', 'archive', accepted, 2);
+  assert.ok(incomplete.evidence.conformance.gaps.some(message => message.includes('model-sync.json')));
+  const prepared = check('archive-ready', 'archive', ready, 0);
+  const archived = check('archive-relocated', 'archive', submitted, 0);
+  const active = 'openspec/changes/' + change;
+  assert.equal(git(app, 'ls-tree', submitted, '--', active), '');
+  const archivedDir = archived.evidence.lifecycle.dir;
+  assert.match(archivedDir, /^openspec\/changes\/archive\/\d{4}-\d{2}-\d{2}-move-copy-between-shelves$/);
+  const locator = JSON.parse(git(app, 'show', submitted + ':' + archivedDir + '/model-sync.json'));
+  const receipts = archived.evidence.conformance.receipts;
+  assert.deepEqual(receipts, prepared.evidence.conformance.receipts);
+  assert.equal(receipts.acceptance, accepted);
+  assert.equal(receipts.model, locator.model.commit + ':' + locator.model.path);
+  assert.equal(receipts.implementation, implementation);
+  assert.equal(receipts.review, decision.verdict);
+  assert.deepEqual(archived.evidence.lifecycle.checked, before.evidence.lifecycle.checked);
+  assert.equal(git(app, 'rev-parse', submitted + '^{tree}'), git(root, 'rev-parse', 'HEAD:examples/library'));
 } finally {
   rmSync(temp, { recursive: true, force: true });
 }
