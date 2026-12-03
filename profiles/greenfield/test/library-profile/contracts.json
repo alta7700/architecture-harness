@@ -1,0 +1,36 @@
+{
+  "entry": "apps/api/src/app/http.ts#createHttpApp",
+  "registry": "apps/api/src/app/routes.ts#createLibrary",
+  "document": {
+    "openapi": "3.1.0",
+    "info": {
+      "title": "Library",
+      "version": "1.0.0"
+    }
+  },
+  "operations": {
+    "catalog": [
+      "listBooks"
+    ],
+    "storage": [
+      "listShelves",
+      "readShelf",
+      "acceptCopy"
+    ]
+  },
+  "clientTypes": "apps/web/src/api.generated.ts",
+  "clientConfig": "apps/web/tsconfig.json",
+  "preamble": "// Generated from the backend registry by npm run contracts.\n",
+  "assets": [
+    "GET /",
+    "GET /assets/*"
+  ],
+  "routerClasses": [
+    "OpenAPIHono"
+  ],
+  "server": {
+    "file": "apps/api/src/app/server.ts",
+    "sha256": "3f851ce8212db3f3d95301a03f03652c575dc8404857824f3f197d1a22761f83"
+  },
+  "schema": "contracts/openapi.json"
+}

@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 
 export const profile = 'graph-budget-slice@0.1.0';
+export const greenfieldProfile = 'greenfield-typescript@0.1.0';
 export const graph = 'module-graph';
 export const budgets = 'module-budgets';
 export const policyFile = '.architecture/project.json';
@@ -46,6 +47,7 @@ export type Role = 'business' | 'assembly' | 'entry' | 'component';
 export interface Context {
   root: string;
   publicEntry: string;
+  publicEntries?: string[];
   role: Role;
 }
 export interface Budget {
@@ -65,6 +67,16 @@ export interface Policy {
   required: Record<string, string[]>;
   budgets: Budget[];
   layers: Record<string, { roots: string[]; permits: string[] }>;
+  greenfield?: {
+    workspaces: { role: 'backend' | 'react'; root: string; manifest: string; config: string }[];
+    assets: string[];
+    ownership: string;
+    contracts: string;
+    transactions: string;
+    transactionProbes: string;
+    toolchain: { contentSha256: string; lockSha256: string };
+    protectedInputs: string[];
+  };
 }
 export interface Input {
   baseCommit: string;
@@ -177,7 +189,18 @@ export function finish(
       continue;
     }
     matched.add(key);
-    if (result.rawExit !== 0) incomplete.add('Analyzer exited ' + result.rawExit + ' for ' + key);
+    const reportsVerdict =
+      input?.profile === greenfieldProfile &&
+      ['postgres-write-ownership', 'public-contracts', 'transaction-participation', 'lifecycle'].includes(
+        row.check
+      );
+    const expectedExit = result.unresolved.length
+      ? 2
+      : result.findings.some((f) => f.severity === 'error')
+        ? 1
+        : 0;
+    if (result.rawExit !== (reportsVerdict ? expectedExit : 0))
+      incomplete.add('Analyzer exited ' + result.rawExit + ' for ' + key);
     if (!row.expected.length || canonical([...result.covered].sort()) !== canonical([...row.expected].sort()))
       incomplete.add('Coverage mismatch: ' + key);
     result.unresolved.forEach((x) => incomplete.add(x));

@@ -1,0 +1,47 @@
+{
+  "name": "architecture-harness-greenfield-tools",
+  "version": "0.1.0",
+  "lockfileVersion": 3,
+  "requires": true,
+  "packages": {
+    "": {
+      "name": "architecture-harness-greenfield-tools",
+      "version": "0.1.0",
+      "dependencies": {
+        "libpg-query": "18.3.0",
+        "typescript": "5.9.3"
+      },
+      "engines": {
+        "node": ">=24 <25"
+      }
+    },
+    "node_modules/@pgsql/types": {
+      "version": "18.0.0",
+      "resolved": "https://registry.npmjs.org/@pgsql/types/-/types-18.0.0.tgz",
+      "integrity": "sha512-jtAY4JU7jdVYZ/Vv3zlZqVP+FRWZokyCLKPPCnAApiaJAElpyyiMC3HRiquBu29kSrVs+rkqZD50SUIb/zyEGw==",
+      "license": "MIT"
+    },
+    "node_modules/libpg-query": {
+      "version": "18.3.0",
+      "resolved": "https://registry.npmjs.org/libpg-query/-/libpg-query-18.3.0.tgz",
+      "integrity": "sha512-JHoTTsuDC85VBQj74iUo61+k74dNU/ef/s3nTPnld7wX+jPUq8oNrAPi1g+CNtj0TK8YoRTQn9ROPGN4/RGVsQ==",
+      "license": "MIT",
+      "dependencies": {
+        "@pgsql/types": "^18.0.0"
+      }
+    },
+    "node_modules/typescript": {
+      "version": "5.9.3",
+      "resolved": "https://registry.npmjs.org/typescript/-/typescript-5.9.3.tgz",
+      "integrity": "sha512-jl1vZzPDinLr9eUt3J/t7V6FgNEw9QjvBPdysz9KfQDD41fQrC2Y4vKQdiaUpFT4bXlb1RHhLpp8wtm6M5TgSw==",
+      "license": "Apache-2.0",
+      "bin": {
+        "tsc": "bin/tsc",
+        "tsserver": "bin/tsserver"
+      },
+      "engines": {
+        "node": ">=14.17"
+      }
+    }
+  }
+}

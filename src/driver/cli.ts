@@ -2,12 +2,16 @@
 import { mkdtempSync, realpathSync, mkdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { finish, profile, requirements } from '../core/public.js';
+import { finish, greenfieldProfile, requirements } from '../core/public.js';
 import type { Finding, Input, Required, Result } from '../core/public.js';
 import { analyze } from '../profile/public.js';
 import { Snapshot } from './git.js';
+import { verifyInstallation } from './installation.js';
 import { resolvePolicy } from './policy.js';
 import { onboard } from './onboard.js';
+import { approvalEvidence, changeDirectory } from './obligations.js';
+import { lifecycleResult, reviewEvidence } from './lifecycle.js';
+import { projectContracts, projectOwnership, projectTransactions } from './greenfield.js';
 
 if (process.argv[2] === 'onboard') onboard(process.argv.slice(3));
 else check();
@@ -24,7 +28,11 @@ function check() {
     scratch: string | undefined;
   try {
     const [command, ...args] = process.argv.slice(2);
-    if (command !== 'check' || args.length % 2)
+    const gate = command === 'gate' ? args.shift() : undefined;
+    if (
+      (command !== 'check' && !(gate && ['apply', 'accept-readiness', 'archive'].includes(gate))) ||
+      args.length % 2
+    )
       throw Error('Expected check --base SHA --head SHA [--change ID] --format json');
     const flags = new Map<string, string>();
     for (let i = 0; i < args.length; i += 2) {
@@ -38,6 +46,7 @@ function check() {
     }
     if (flags.get('--format') !== 'json') throw Error('Expected --format json');
     change = flags.get('--change') ?? null;
+    if (gate && !change) throw Error('A lifecycle gate requires --change ID');
     const base = new Snapshot(flags.get('--base') ?? ''),
       head = new Snapshot(flags.get('--head') ?? '');
     evidence.revisions = {
@@ -59,23 +68,100 @@ function check() {
       headTree: head.tree,
       effectivePolicySha256: effective.policyHash,
       lockBlob: effective.lockBlob,
-      profile
+      profile: effective.policy.profile
     };
+    if (gate && effective.policy.profile !== greenfieldProfile)
+      throw Error('Lifecycle gates require an adopted greenfield profile');
     required = requirements(effective.policy, [...head.entries.keys()]);
+    if (effective.policy.profile === greenfieldProfile) {
+      evidence.installation = verifyInstallation(effective.overrides.get('.architecture/runner.json')!);
+      const record = (key: string, operation: () => { result: Result; raw: unknown }) => {
+        try {
+          const outcome = operation();
+          evidence[key] = outcome.raw;
+          results.push(outcome.result);
+        } catch (error) {
+          problems.push(key + ': ' + (error instanceof Error ? error.message : String(error)));
+        }
+      };
+      const identity = input;
+      let feature: unknown = {};
+      record('lifecycle', () => {
+        const scope = required.find((r) => r.check === 'lifecycle')!;
+        if (!change) {
+          if (head.commit !== base.commit) throw Error('Bind a change to this candidate');
+          return lifecycleResult(scope, identity, { stage: 'baseline', blockers: [], gaps: [] });
+        }
+        const approval = approvalEvidence(base, head, change, effective.policy.roots);
+        const design = new Snapshot(approval.design);
+        const contract = changeDirectory(design, change) + '/contract.json';
+        if (gate !== 'apply' && design.entries.has(contract)) feature = design.json(contract);
+        return lifecycleResult(scope, identity, { ...approval, stage: gate ?? 'check' });
+      });
+      record('ownership', () =>
+        projectOwnership(head, effective.policy, identity, required, effective.overrides)
+      );
+      record('contracts', () =>
+        projectContracts(base, head, effective.policy, identity, required, effective.overrides, feature)
+      );
+      record('transactions', () =>
+        projectTransactions(
+          head,
+          effective.policy,
+          identity,
+          required,
+          effective.overrides,
+          evidence.ownership
+        )
+      );
+    }
     scratch = realpathSync(mkdtempSync(join(tmpdir(), 'architecture-check-')));
     const dir = join(scratch, 'snapshot');
     mkdirSync(dir);
-    head.materialize(dir, effective.overrides, problems, effective.policy.roots);
+    head.materialize(
+      dir,
+      effective.overrides,
+      problems,
+      effective.policy.roots,
+      effective.policy.profile === greenfieldProfile ? effective.policy.greenfield!.assets : []
+    );
     for (const file of head.entries.keys())
       if (
         file.includes('/') &&
         file.endsWith('/package.json') &&
+        !(
+          effective.policy.profile === greenfieldProfile &&
+          effective.policy.greenfield?.workspaces.some((w) => w.manifest === file)
+        ) &&
         effective.policy.roots.some((r) => file.startsWith(r + '/') || r.startsWith(file.slice(0, -12) + '/'))
       )
         problems.push('Unsupported nested resolver manifest: ' + file);
     const analyzed = analyze(dir, scratch, input, effective.policy, required, effective.exception);
     Object.assign(evidence, analyzed.evidence);
-    results = analyzed.results;
+    results.push(...analyzed.results);
+    if ((gate === 'accept-readiness' || gate === 'archive') && change) {
+      const current = finish(
+        change,
+        input,
+        required,
+        results,
+        evidence,
+        policyFindings,
+        problems,
+        exceptions
+      );
+      const review = reviewEvidence(base, head, change, current, effective.policy.roots, gate === 'archive');
+      evidence.conformance = review;
+      for (const reason of review.blockers)
+        policyFindings.push({
+          rule: 'APR-01',
+          id: 'APR-01:' + reason,
+          severity: 'error',
+          location: change,
+          reason
+        });
+      problems.push(...review.gaps);
+    }
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     problems.push(scratch ? message.replaceAll(scratch, '<runner>') : message);
