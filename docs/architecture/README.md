@@ -35,7 +35,11 @@ architecture-harness gate archive --base "$accepted_sha" --head "$archive_sha" -
 
 For an adopted greenfield project, `gate apply` checks the approved obligations before implementation. `gate accept-readiness` resolves the implementation, mechanical evidence, independent verdict and warning dispositions. `gate archive` additionally checks the maintainer's acceptance, the linked model commit and its reviewed values. After native OpenSpec archive it compares the relocated obligations with the canonical requirements. Each gate reports the result. The caller performs the transition. [Library replay with exact revisions](../../profiles/greenfield/library-replay.md)
 
+For a feature involving several owners, the designing agent recommends an interaction and local commit boundaries. The brief explains when a response is due, when an intermediate state is tolerable and how the owners recover a partially completed operation. These questions bind the business promise to an observable outcome before implementation. [Accepted interaction guidance](module-interactions.md)
+
 ## Worked records
+
+- [Choosing an interaction between modules](module-interactions.md) follows a checkout through reservation, order commit and recovery, and contrasts it with payment delivery and two-phase commit.
 
 - [Policy adoption and upgrade](policy.md) shows who owns each binding and what a version change does to it.
 - [Verification](verification.md) derives the build verdicts for graph, write and contract cases.

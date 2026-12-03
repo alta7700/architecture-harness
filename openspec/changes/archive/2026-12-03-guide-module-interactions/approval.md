@@ -1,0 +1,3 @@
+# Maintainer design decision
+
+On 2026-12-03 the maintainer approved implementation of [the reviewed design in PR 8](https://github.com/alta7700/architecture-harness/blob/f734f302fd0cd0bfc47c7240d9d732c74339aa84/openspec/changes/guide-module-interactions/design.md#evidence-for-approval). The decision covers the three obligations at version 1: interaction recommendation, recover checkout safely, and justify events and 2PC. Their design sections and specification scenarios are selected in the approval table at that revision. The independent [review record](https://github.com/alta7700/architecture-harness/blob/eee6a53df62caa1f397a2187d2328426c0b5a7e3/openspec/changes/guide-module-interactions/design-review.md) precedes this decision.
