@@ -39,4 +39,6 @@ The [package review](checker-review.md) records the verified producer, both arch
 
   The [transfer verification and independent review](transfer-review.md) identifies standalone implementation `72a246a` and the review decision. The maintainer accepted that implementation on 2026-12-04 at standalone receipt `7844c925ae8bdb6338d5dd93764790777f8d1b94`.
 
-- [ ] 3.4 On transfer acceptance, sync the library model and decisions, archive the feature and reconstruct its evidence from the archive. Deliver the runnable baseline, a verified Git bundle of the accepted synthetic library history, a retrievable pinned runner and fresh-directory reproduction instructions. Obtain independent Phase 5 implementation review and present the outer Harness change for its own acceptance.
+- [x] 3.4 On transfer acceptance, sync the library model and decisions, archive the feature and reconstruct its evidence from the archive. Deliver the runnable baseline, a verified Git bundle of the accepted synthetic library history, a retrievable pinned runner and fresh-directory reproduction instructions. Obtain independent Phase 5 implementation review and present the outer Harness change for its own acceptance.
+
+  The [whole-phase review and hosted evidence](phase-review.md#whole-phase-review-and-hosted-evidence) records the independent verdict on Harness revision `5ab0e12`. The maintainer decides acceptance of the outer change separately.
