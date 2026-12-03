@@ -46,6 +46,10 @@ The maintainer accepted the [interaction guide and checkout recovery example](do
 
 The [startup guide](profiles/greenfield/start/README.md) links the [tool selection guide](profiles/greenfield/start/tools.md) and accepted cross-module interaction guidance. It distinguishes project preferences, profile compatibility and the approved per-store migration requirement.
 
+## First real project readiness
+
+The scoped preparation was accepted at `f21d506`. An independent consumer completed the route from an empty repository through a working baseline, approved settings, first feature, review, model sync and archive. Subsequent projects can begin with the [entry guide](profiles/greenfield/start/README.md). The [rehearsal and two negative CI controls](examples/workshop-history/README.md) remain reproducible. The comparative benchmark is a separate milestone for the maintainer to start when ready.
+
 ## After the greenfield reference works
 
 Brownfield adoption starts with read-only discovery, a reviewed baseline of existing debt and a ratchet against new violations. Later profiles may cover Rust for justified specialist use and Python or Go for existing systems. External profile extensions, stronger separation of authority, distributed-system checks and delivery infrastructure each need their own evidence and design. A database or web interface for the Harness would require a demonstrated need. Sequence these items after validation.

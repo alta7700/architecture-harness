@@ -46,3 +46,9 @@ For a feature involving several owners, the designing agent recommends an intera
 - [Feature lifecycle](lifecycle.md) follows a decision through an implementation correction, acceptance and model sync. Its disposable Git exercise produces explicit commit IDs for local and CI examples.
 
 Harness uses its own graph and budget binding at `ae3e46f` for repository conformance. The reference library adopts the greenfield bindings for Catalog and Storage. Its runnable baseline is `a617fd9b` and its accepted transfer is `72a246a` in the standalone library history. [Harness adoption](../adr/0003-core-check-adoption.md) · [Library model](../../examples/library/architecture/model.json)
+
+## Starting a separate project
+
+From an empty repository the agent commits a short business brief. A working initial application supplies real workspace, contract, ownership and transaction evidence. The owner accepts the application and separately adopts reviewed project settings. The first feature has its own versioned obligations, independent verdict and model update. The consumer CI verifies the approved base and candidate head and publishes the outcome on that exact head. Ordinary project decisions remain under Manual Approval.
+
+The workshop demonstrated a change to an existing operation in the TypeScript/Hono, React and PostgreSQL profile. A separate festival scaffold demonstrated workspace discovery with one domain owner. The scoped readiness exercise was accepted at `f21d506` because those outcomes and their failure cases could be reproduced from independent Git history. [Start a project](../../profiles/greenfield/start/README.md) · [Replay the workshop and its controls](../../examples/workshop-history/README.md) · [Acceptance decision](https://github.com/alta7700/architecture-harness/blob/75f22d3a1545fae6c92db1f4959672b8e13ad4d6/openspec/changes/prepare-greenfield-first-run/acceptance.md)
