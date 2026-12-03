@@ -1,5 +1,5 @@
 ## 1. Prepare the entry point
-- [ ] 1.1 Complete independent design review and record the scoped delegation and the reviewed revision before Apply.
+- [x] 1.1 Complete independent design review and record the scoped delegation and the reviewed revision before Apply.
 - [ ] 1.2 Publish the idea-to-baseline guide, decision brief, binding inventory and tool selection guide.
 
 ## 2. Connect an independent consumer
