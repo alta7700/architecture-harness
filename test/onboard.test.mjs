@@ -1,0 +1,97 @@
+import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import test from 'node:test';
+
+const cli = fileURLToPath(new URL('../dist/driver/cli.js', import.meta.url));
+function fixture(t) {
+  const cwd = mkdtempSync(join(tmpdir(), 'workspace-discovery-'));
+  t.after(() => rmSync(cwd, { force: true, recursive: true }));
+  const git = (...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
+  git('init', '-q');
+  function write(path, text) {
+    mkdirSync(dirname(join(cwd, path)), { recursive: true });
+    writeFileSync(join(cwd, path), text);
+  }
+  write('package.json', '{"workspaces":["components/*"]}');
+  write('package-lock.json', '{"lockfileVersion":3}');
+  for (const id of ['service', 'screen']) {
+    write(`components/${id}/package.json`, JSON.stringify({ name: id }));
+    write(`components/${id}/tsconfig.json`, '{}');
+  }
+  write('components/service/src/start.ts', "import {serve as listen} from '@hono/node-server'; listen({});");
+  function commit() {
+    git('add', '.');
+    git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-qm', 'Fixture');
+    return git('rev-parse', 'HEAD');
+  }
+  function run(sha) {
+    const result = spawnSync(process.execPath, [cli, 'onboard', '--revision', sha, '--format', 'json'], {
+      cwd,
+      encoding: 'utf8'
+    });
+    return { exit: result.status, report: JSON.parse(result.stdout) };
+  }
+  return { write, commit, run };
+}
+
+const start = "import {createRoot as mount} from 'react-dom/client'; mount(document.body);";
+
+test('renamed workspaces are discovered at the committed revision and ambiguity is reported', (t) => {
+  const { write, commit, run } = fixture(t);
+  write('components/screen/src/main.tsx', start);
+  const clean = commit();
+  write('components/screen/src/preview.tsx', start);
+  const original = run(clean);
+  assert.equal(original.exit, 0);
+  assert.deepEqual(original.report.gaps, []);
+  assert.equal(original.report.revision, clean);
+  assert.equal(original.report.candidates.backend[0].file, 'components/service/src/start.ts');
+  assert.equal(original.report.candidates.react[0].file, 'components/screen/src/main.tsx');
+  const ambiguous = run(commit());
+  assert.equal(ambiguous.exit, 2);
+  assert.equal(ambiguous.report.candidates.react.length, 2);
+  assert.match(ambiguous.report.gaps.join(' '), /Resolve react entry/);
+});
+
+test('type-only imports, unused imports, comments and shadowed calls do not identify a React entry', (t) => {
+  const { write, commit, run } = fixture(t);
+  write(
+    'components/screen/src/main.tsx',
+    `import {createRoot} from 'react-dom/client';
+    import type {hydrateRoot} from 'react-dom/client';
+    // createRoot(document.body);
+    function helper(createRoot: Function) { createRoot(); }`
+  );
+  for (const ext of ['d.ts', 'd.mts', 'd.cts']) write('components/screen/src/ambient.' + ext, start);
+  const { exit, report } = run(commit());
+  assert.equal(exit, 2);
+  assert.deepEqual(report.candidates.react, []);
+  assert.match(report.gaps.join(' '), /0 candidate call sites/);
+});
+
+test('honors committed TypeScript root files, options and source syntax', (t) => {
+  const { write, commit, run } = fixture(t);
+  write('components/screen/src/main.tsx', start);
+  write('components/screen/src/app.ts', 'export const page = 1;');
+  const config = 'components/screen/tsconfig.json';
+  for (const selectors of [{ files: ['src/app.ts'] }, { include: ['src'], exclude: ['src/main.tsx'] }]) {
+    write(config, JSON.stringify(selectors));
+    const { exit, report } = run(commit());
+    assert.equal(exit, 2);
+    assert.deepEqual(report.candidates.react, []);
+  }
+  write(config, '{"compilerOptions":{"jsx":{}}}');
+  const invalid = run(commit());
+  assert.equal(invalid.exit, 2);
+  assert.match(invalid.report.gaps.join(' '), /jsx/);
+  write(config, '{"include":["src/**/*.tsx"]}');
+  assert.equal(run(commit()).exit, 0);
+  write('components/screen/src/main.tsx', start + ' const broken = ;');
+  const broken = run(commit());
+  assert.equal(broken.exit, 2);
+  assert.deepEqual(broken.report.candidates.react, []);
+});

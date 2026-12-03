@@ -12,3 +12,9 @@ To reproduce the profile tests, install the library dependencies and follow its 
 npm ci --prefix profiles/greenfield/test/fixture
 node --test profiles/greenfield/test/migrations.test.mjs
 ```
+
+## Locate workspace candidates in a project revision
+
+Build the Harness with `npm ci` and `npm run build`, or install its candidate tarball. From the project Git checkout run `architecture-harness onboard --revision <full-commit-id> --format json`. For a built checkout, use `node /path/to/architecture-harness/dist/driver/cli.js` in place of `architecture-harness`. The command reads Git blobs, emits JSON and makes no project edits. It reports npm workspace manifests, `src` roots, TypeScript resolver settings, lock identity and candidate entry calls with source positions. It recognizes named imports of the Hono Node server and React DOM mount operations, including local aliases. Inspect these candidates during onboarding. A nested example, alternate entry or a project with other conventions can require an explicit choice.
+
+Exit 0 means the discovery step found a single candidate for each role in distinct workspaces. Missing or ambiguous evidence returns exit 2 with the question to resolve. Owners, transaction participation, API coverage, approved toolchain and the project adoption decision belong to the subsequent reviewed binding and feature check.
