@@ -9,10 +9,13 @@ export KIT="$HARNESS/profiles/greenfield/start"
 export HARNESS_CHECKER="$(mktemp -d)/checker"
 node "$KIT/setup.mjs" doctor
 node "$KIT/setup.mjs" install "$HARNESS_CHECKER"
-node "$KIT/run.mjs" onboard --project "$PROJECT" --head "$(git rev-parse HEAD)"
+brief_exit=0
+node "$KIT/run.mjs" onboard --project "$PROJECT" --head "$(git rev-parse HEAD)" > "$HARNESS_CHECKER/brief.json" || brief_exit=$?
+test "$brief_exit" -eq 2
+node -e 'const r = require(process.argv[1]); if (!r.gaps?.some(g => g.includes("package.json"))) process.exit(1)' "$HARNESS_CHECKER/brief.json"
 ```
 
-Discovery on a brief-only commit returns 2. Run it again after creating and committing the approved application. `doctor` checks Node 24, npm, Git, the Docker daemon, psql and OpenSpec 2.2.0. Permit Docker to pull its pinned Node and PostgreSQL images. The installer extracts the accepted producer commit, installs its lock, packs both archives and compares their SHA-256 values before installation. It writes the resulting driver pin and tools digests into the new checker directory.
+The last two commands confirm the expected gap on a brief-only commit. After committing the working application, run `node "$KIT/run.mjs" onboard --project "$PROJECT" --head "$(git rev-parse HEAD)"` and inspect the backend and React candidates. `doctor` checks Node 24, npm, Git, the Docker daemon, psql and OpenSpec 2.2.0. Permit Docker to pull its pinned Node and PostgreSQL images. The installer extracts the accepted producer commit, installs its lock, packs both archives and compares their SHA-256 values before installation. It writes the resulting driver pin and tools digests into the new checker directory.
 
 For onboarding, copy the driver metadata and lock and use the emitted tools digests when authoring the [remaining reviewed bindings](bindings.md).
 

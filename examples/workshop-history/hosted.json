@@ -1,0 +1,35 @@
+[
+  {
+    "case": "implementation",
+    "pr": 1,
+    "run": "https://github.com/alta7700/architecture-harness-workshop-trial-20261204/actions/runs/47225832009",
+    "base": "d09660b8f66276f6b6336de131f89ec54172adc1",
+    "head": "e32adfc183217bb7c30125d85f88cdf4fbf5f086",
+    "exit": 0,
+    "status": "success",
+    "rawReportSha256": "2b34aee798a0c3a953fc5e1647f5f3e3c071ae4131a3ead071b560d995905c50",
+    "portableReportSha256": "0d461340bec000f295389d7de83a5845f47bd936fb7ae4acb395576e9e799473"
+  },
+  {
+    "case": "foreign",
+    "pr": 2,
+    "run": "https://github.com/alta7700/architecture-harness-workshop-trial-20261204/actions/runs/47225837047",
+    "base": "d09660b8f66276f6b6336de131f89ec54172adc1",
+    "head": "3d968c9a3caaa4910105bf1e0343b635753cdd3e",
+    "exit": 1,
+    "status": "failure",
+    "rawReportSha256": "ae0d638000082ec4fc5ddb3917847957433812e02febb25c9ebecf4894eebcdd",
+    "portableReportSha256": "cecee806a3272a24097e213bac57259e5e87d3369911341756fc40e737327344"
+  },
+  {
+    "case": "unknown",
+    "pr": 3,
+    "run": "https://github.com/alta7700/architecture-harness-workshop-trial-20261204/actions/runs/47225850709",
+    "base": "d09660b8f66276f6b6336de131f89ec54172adc1",
+    "head": "860f691e8b368a26785e7f8e5ccca23618672140",
+    "exit": 2,
+    "status": "failure",
+    "rawReportSha256": "cd78b36152e5965cb81a594a936b2a958b3a358fcd1716782b9948f4873a6880",
+    "portableReportSha256": "26f204f25bc7ace5a455c37aff40dcd31c42074637d75e1e785bf38b586f7731"
+  }
+]
