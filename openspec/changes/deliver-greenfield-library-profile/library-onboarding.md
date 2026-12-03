@@ -1,8 +1,8 @@
 # Standalone library profile proposal
 
-The maintainer accepted the Phase 5 checker at `7cf05a25588643a894a562ae9a52cb348cf24f7f`. The library proposes its own configuration at `c34633e64297e15098756adfcca6b8c1a48ff4e2` on the bundle ref `profile-onboarding`. Its comparison point is the synchronized Storage UoW decision at `7f857202c3980c0ddb243d14d73aba9372d0d736`. Project adoption is pending. The six-file proposal adds the runner locator and lock, project policy, ownership inventory, HTTP binding and transaction probes. Application code and the five approved version 1 transfer obligations have the same blobs as at that comparison point.
+The maintainer accepted the Phase 5 checker at `7cf05a25588643a894a562ae9a52cb348cf24f7f`. The library proposes its own configuration at `c34633e64297e15098756adfcca6b8c1a48ff4e2` on the bundle ref `profile-onboarding`. Its comparison point is the synchronized Storage UoW decision at `7f857202c3980c0ddb243d14d73aba9372d0d736`. The maintainer subsequently adopted this proposal. The six-file proposal adds the runner locator and lock, project policy, ownership inventory, HTTP binding and transaction probes. Application code and the five approved version 1 transfer obligations have the same blobs as at that comparison point.
 
-## What the library would adopt
+## Adopted inputs
 
 | Input | Effect |
 | --- | --- |
@@ -50,3 +50,7 @@ On 2026-12-03 the independent onboarding reviewer recommended adoption of standa
 The initial review of `df2cb05` found that a Catalog repository could import the pool factory and that the disposable database role had excess privileges. The revised layer map blocks the import, and the scoped grants still exercise all three intake transaction outcomes. The reviewer reproduced the dependency violation with the installed checker and compared all seven local and hosted reports. The Git pairs and observations matched after normalizing platform labels and disposable database names. The reviewer retained the existing `ShelfDesk` complexity warning for reconsideration when the transfer changes that component. No exception, hard limit or future binding amendment is proposed. [Hosted run](https://github.com/alta7700/architecture-harness/actions/runs/47191581972) · [Evidence ZIP](https://github.com/alta7700/architecture-harness/actions/runs/47191581972/artifacts/15768253318)
 
 The ZIP SHA-256 is `e1c1493ed2914136dea2d83030c9a1c88a94f370e0b03841a854cd4e1b4dac79`. The separate Harness conformance job passed on the same PR revision. Its two adverse fixture jobs propagated their expected raw exits, 1 for a forbidden import and 2 for incomplete coverage. [Harness verification](https://github.com/alta7700/architecture-harness/actions/runs/47191581904)
+
+## Maintainer adoption
+
+The maintainer approved the exact reviewed library origin `c34633e64297e15098756adfcca6b8c1a48ff4e2`. The [decision](../../../examples/library/.architecture/adoption.json) is the only file added in standalone commit `d8b576c4f89610c43f9797ca6152305c1c8fa9b7`, retained on `profile-adoption`. The installed `7cf05a2` checker ran `gate apply` with that decision as both base and head against the live migrated database. It returned 0 with all 22 selectors and the previously reviewed browser warning before the first transfer implementation change.
