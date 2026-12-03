@@ -33,6 +33,8 @@ architecture-harness gate apply --change receipt-title --base "$accepted_sha" --
 
 ## Worked records
 
+- [Choosing an interaction between modules](module-interactions.md) follows a checkout through reservation, order commit and recovery, and contrasts it with payment delivery and two-phase commit.
+
 - [Policy adoption and upgrade](policy.md) shows who owns each binding and what a version change does to it.
 - [Verification](verification.md) derives the build verdicts for graph, write and contract cases.
 - [Feature lifecycle](lifecycle.md) follows a decision through an implementation correction, acceptance and model sync. Its disposable Git exercise produces explicit commit IDs for local and CI examples.
