@@ -42,3 +42,11 @@ node scripts/verify-library-onboarding.mjs /path/to/accepted-archives /path/to/e
 | Candidate edits the tool pin, drops coverage and replaces the contract script | 1. Governance identifies the protected project policy and package manifest. |
 
 The rehearsal creates its synthetic decision and the control commits only in a temporary clone. The bundle preserves the original named refs and contains the proposal without a project-adoption decision.
+
+## Independent verdict
+
+On 2026-12-03 the independent onboarding reviewer recommended adoption of standalone `c34633e64297e15098756adfcca6b8c1a48ff4e2`. Its Git tree `e8750f92fa7e24befd2f92df480d78c64c7424fc` matches the library mirror at Harness revision `9df3fa83f651d861e9ecd3bebe3611041e040cbe`. The reviewer traced the sixteen allowed context edges to actual imports, verified the checker pins and compared the full configuration diff with the agreed application, transaction binding and transfer design.
+
+The initial review of `df2cb05` found that a Catalog repository could import the pool factory and that the disposable database role had excess privileges. The revised layer map blocks the import, and the scoped grants still exercise all three intake transaction outcomes. The reviewer reproduced the dependency violation with the installed checker and compared all seven local and hosted reports. The Git pairs and observations matched after normalizing platform labels and disposable database names. The reviewer retained the existing `ShelfDesk` complexity warning for reconsideration when the transfer changes that component. No exception, hard limit or future binding amendment is proposed. [Hosted run](https://github.com/alta7700/architecture-harness/actions/runs/47191581972) · [Evidence ZIP](https://github.com/alta7700/architecture-harness/actions/runs/47191581972/artifacts/15768253318)
+
+The ZIP SHA-256 is `e1c1493ed2914136dea2d83030c9a1c88a94f370e0b03841a854cd4e1b4dac79`. The separate Harness conformance job passed on the same PR revision. Its two adverse fixture jobs propagated their expected raw exits, 1 for a forbidden import and 2 for incomplete coverage. [Harness verification](https://github.com/alta7700/architecture-harness/actions/runs/47191581904)
