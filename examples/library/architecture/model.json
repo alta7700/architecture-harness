@@ -11,6 +11,12 @@
       "owns": ["storage.shelves", "storage.copies"],
       "http": ["GET /v1/shelves", "GET /v1/shelves/{shelfId}", "POST /v1/copies"],
       "operations": ["listShelves", "readShelf", "acceptCopy"],
+      "transactionBinding": {
+        "rule": "UOW-01",
+        "commands": ["acceptCopy"],
+        "decision": "architecture/decisions/adopt-storage-uow.json",
+        "decisionCommit": "178edc32151e1f8ebe2987b68bdd9e8101cf186f"
+      },
       "placement": "Each physical copy has one shelf and one catalog book. Several copies can share a book ID.",
       "intake": "Check the injected Catalog lookup. Inside a Storage Unit of Work, lock the destination shelf, count its copies and decide capacity before inserting. A full shelf refuses intake."
     }
