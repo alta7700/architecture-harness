@@ -1,0 +1,25 @@
+{
+  "catalogAmendment": {
+    "project": "alta7700/architecture-harness",
+    "revision": "025697f2266665ca973fee1c7b1c5274acc1c508",
+    "path": "openspec/changes/deliver-greenfield-library-profile/uow-catalog.patch.json",
+    "rule": "UOW-01"
+  },
+  "commands": [
+    {
+      "store": "library",
+      "owner": "Storage",
+      "operation": "acceptCopy",
+      "entry": "apps/api/src/modules/storage/public.ts#createStorage",
+      "useCase": "apps/api/src/modules/storage/application/accept-copy.ts#createAcceptCopy",
+      "port": "apps/api/src/modules/storage/application/accept-copy.ts#StorageUnitOfWork",
+      "adapter": "apps/api/src/modules/storage/infrastructure/postgres-unit-of-work.ts#createStorageUnitOfWork",
+      "repository": "apps/api/src/modules/storage/infrastructure/postgres-shelf.ts#createIntakeRepository",
+      "writes": ["storage.copies"],
+      "preconditions": ["storage.shelves", "storage.copies"],
+      "unitOfWork": "apps/api/src/infrastructure/postgres/unit-of-work.ts#createUnitOfWork",
+      "transactions": "apps/api/src/infrastructure/postgres/transactions.ts#createTransactions",
+      "evidence": ["test/integration/postgres/intake-transaction.test.ts", "test/integration/postgres/owners.test.ts"]
+    }
+  ]
+}

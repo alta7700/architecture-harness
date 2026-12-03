@@ -1,0 +1,8 @@
+# Transaction rule and library binding review
+
+The independent reviewer cleared two inputs for a maintainer decision under GOV-01:
+
+- The [catalog patch](https://github.com/alta7700/architecture-harness/blob/025697f2266665ca973fee1c7b1c5274acc1c508/openspec/changes/deliver-greenfield-library-profile/uow-catalog.patch.json) at Harness revision `025697f2266665ca973fee1c7b1c5274acc1c508`. Applying it to catalog revision 1 produced revision 2 with eleven distinct IDs and preserved all ten existing entries. UOW-01 applies to single writes as well as multi-write atomic outcomes. It allows framework equivalents, requires transaction participation and scoped lifetimes, and distinguishes confirmed rollback from an unknown commit outcome.
+- The [pending library binding](../../../examples/library/.architecture/uow.json) at standalone revision `590e4bceeac701d08ac1227ff79cb0cbf56a5ea6`. The reviewer resolved seven source selections, traced the public Storage intake to the scoped repository and transaction executor, and found the shelf lock, fresh occupancy count and copy insertion. Both named test files run under the library's PostgreSQL suite. They cover contention, an escaped connection, premature completion, scope expiry and commit uncertainty. This review checked the source and test selection.
+
+The current application has one production write command, Storage intake. Catalog offers read operations. Transfer will need its own command binding once it is implemented. Until adoption the shared catalog remains at revision 1. This decision covers the rule text and the baseline command inventory. The trusted greenfield runner still needs its separate package digest, producer revision, toolchain and independently reviewed project adoption.
