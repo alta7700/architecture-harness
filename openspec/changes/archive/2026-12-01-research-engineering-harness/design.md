@@ -2,7 +2,7 @@
 
 ## Context
 
-The [criteria](../../../docs/research/criteria.md) supply the question, expected evidence and product timing for every assignment. The [ADR](../../../docs/adr/0001-bootstrap-direction.md) records accepted direction. A later capability still deserves research when its priority for delivery is low.
+The [criteria](https://github.com/alta7700/architecture-harness/blob/572aec892ad329eeb92c58150f5d71ea2314b4ff/docs/research/criteria.md) supply the question, expected evidence and product timing for every assignment. The [ADR](https://github.com/alta7700/architecture-harness/blob/572aec892ad329eeb92c58150f5d71ea2314b4ff/docs/adr/0001-bootstrap-direction.md) records accepted direction. A later capability still deserves research when its priority for delivery is low.
 
 ## Goals / Non-Goals
 

@@ -1,13 +1,13 @@
-# Spec Delta
+# research-evidence Specification
 
 ## Purpose
 
 Make architecture research traceable from a maintainer's question to independently reviewed evidence and a decision.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: Criterion coverage
-The research team SHALL assign an investigator to every ID in the [criteria](../../../../../docs/research/criteria.md) and record a finding or an explicit gap for each.
+The research team SHALL assign an investigator to every ID in the [criteria](https://github.com/alta7700/architecture-harness/blob/572aec892ad329eeb92c58150f5d71ea2314b4ff/docs/research/criteria.md) and record a finding or an explicit gap for each.
 
 #### Scenario: An upstream capability is absent
 - **WHEN** an investigator finds no implementation that answers their assigned question

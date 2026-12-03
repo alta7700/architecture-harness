@@ -15,8 +15,12 @@ The roadmap records the order of decisions. Revisit the later milestones with th
 ## Phase 0 delivery checklist
 
 - **Repository baseline** — README, MIT license, contributor instructions, this roadmap, the decision record, research criteria and the original change brief.
-- **Review material** — the [Research change](openspec/changes/research-engineering-harness/proposal.md), [setup and validation commands](README.md#reproduce-the-bootstrap) and results in the bootstrap PR.
-- **Maintainer** — review the bootstrap PR and decide separately when to authorize the Research plan. At handoff the Research tasks are open.
+- **Review material** — the [Research change](openspec/changes/archive/2026-12-01-research-engineering-harness/proposal.md), [setup and validation commands](README.md#reproduce-the-bootstrap) and results in the bootstrap PR.
+- **Handoff** — the [bootstrap PR](https://github.com/alta7700/architecture-harness/pull/1) has nine open execution tasks at its submitted revision. The maintainer authorized their execution on the separate Research branch.
+
+## Phase 1 handoff
+
+The maintainer [accepted the research and authorized the Constitution proposal](docs/adr/0002-research-acceptance.md). The [research record](docs/research/phase-1/README.md) links the findings and independent verdicts. Early greenfield tasks refine the workflow. The four-decision benchmark belongs to Validation and starts on the maintainer's maturity signal.
 
 ## After the greenfield reference works
 

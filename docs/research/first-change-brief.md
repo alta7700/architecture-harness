@@ -2,7 +2,7 @@
 
 **Change ID** · `research-engineering-harness`
 
-**State** · The [active proposal](../../openspec/changes/research-engineering-harness/proposal.md) translates this planning brief into the OpenSpec workspace. Use its [tasks](../../openspec/changes/research-engineering-harness/tasks.md) to track execution.
+**State** · The [archived proposal](../../openspec/changes/archive/2026-12-01-research-engineering-harness/proposal.md) and [completed tasks](../../openspec/changes/archive/2026-12-01-research-engineering-harness/tasks.md) preserve the execution record. The original brief follows.
 
 ## Why
 
