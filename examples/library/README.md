@@ -42,11 +42,12 @@ Run these commands from the library directory after `npm ci`. The local Biome ve
 | Operation | Observable result |
 | --- | --- |
 | `POST /v1/copies` with `{"bookId":"BK-101","shelfId":"A-01"}` | 201 with the new copy ID, book ID and shelf ID. A full shelf returns 409 with `SHELF_FULL`. An unknown book or shelf returns 404. A 500 response leaves the outcome unconfirmed. The screen refreshes the selected shelf before a new intake. |
+| `POST /v1/copies/{copyId}/move` with `{"expectedSourceShelfId":"A-01","destinationShelfId":"B-02"}` | 200 with the existing copy ID and destination shelf ID after commit. A stale source returns 409 `COPY_MOVED`. A full destination returns 409 `SHELF_FULL` and the copy stays on its source. Equal shelves or malformed input return 400, an unknown copy or destination returns 404. After a technical failure, read both shelves before attempting another move. |
 | `GET /v1/books` | 200 with book ID, title and author for every catalog entry, ordered by book ID. |
 | `GET /v1/shelves` | 200 with shelf ID, display name and capacity, ordered by shelf ID. |
 | `GET /v1/shelves/A-01` | 200 with the shelf ID, name, capacity and its physical copies, newest first. An unknown shelf returns 404. |
 
-An empty directory returns 200 with an empty array. All four operations declare `500 SERVICE_UNAVAILABLE`. Before sending intake, the desk records the destination in tab storage. This protects a reload while the response is pending. A confirmed response clears the record. After an uncertain response a fresh successful contents read clears it. Switching shelves or a failed reconciliation keeps that destination pending. After inspecting the shelf the operator can deliberately submit another intake.
+An empty directory returns 200 with an empty array. All five operations declare `500 SERVICE_UNAVAILABLE`. Before sending intake, the desk records the destination in tab storage. This protects a reload while the response is pending. A confirmed response clears the record. After an uncertain response a fresh successful contents read clears it. Switching shelves or a failed reconciliation keeps that destination pending. After inspecting the shelf the operator can deliberately submit another intake.
 
 ## Follow an intake through the application
 
