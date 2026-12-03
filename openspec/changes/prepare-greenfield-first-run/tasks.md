@@ -8,5 +8,5 @@
 
 ## 3. Prove the first run
 - [x] 3.1 Build the workshop from an empty Git repository and record real scaffold, design, adoption and pre-Apply checkpoints.
-- [ ] 3.2 Implement the first useful refusal, exercise ownership exits 0/1/2 locally and in CI, obtain independent conformance, record delegated acceptance, synchronize the project model and archive.
+- [x] 3.2 Implement the first useful refusal, exercise ownership exits 0/1/2 locally and in CI, obtain independent conformance, record delegated acceptance, synchronize the project model and archive.
 - [ ] 3.3 Have a second agent reproduce the path from repository instructions; resolve findings, record evidence, update the Harness model and archive this change.

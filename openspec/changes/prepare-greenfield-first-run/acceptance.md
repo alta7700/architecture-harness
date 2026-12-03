@@ -1,0 +1,11 @@
+# Delegated first-run acceptance
+
+**Reviewed implementation** · `f21d506a04ad93e5b43fb159ec60afe88f9d3c9f`, compared with `8ada84cc1ef90d4045995eb0064dc386efdf6fe7`. The initial design and CI refinement are recorded in `decisions.md`.
+
+**Independent conformance verdict** · On 2026-12-04, reviewer `startup_review` found that the implementation conforms to the approved first-run design. The reviewer used a separately installed checker, clone and PostgreSQL database, ran the original and changed application tests and real Chromium scenario, and checked all twelve lifecycle results. The reviewer verified five accepted model values, the canonical requirement and the source of the three statuses in the private consumer. Two findings during review led to executable checks in this revision: running the initial application's own tests and comparing the local portable reports with the original hosted digests. No unresolved conformance findings remained.
+
+**Evidence** · The [public Linux replay](https://github.com/alta7700/architecture-harness/actions/runs/47226766392) exercised a fresh installation, PostgreSQL and Chromium. Its twelve summary entries matched a clean local replay and the separate cold operator's summary, including both revisions, outcome and each recorded canonical digest. The accepted feature branch reached the private workshop's default branch. The two deliberately rejected PRs closed with their original failure statuses and reports. All inputs to reproduce them are distributed in the public workshop bundle.
+
+The cold operator independently ran native OpenSpec archive on the active model-locator control `a5f0798` and reproduced the tree of `a0c080b`. These commits are siblings. The positive pre-archive check is a replay on that separate control. The original archive's final revision `db85e15` includes the independently reviewed canonical Purpose.
+
+**Decision** · The coordinating agent `codex-delegate` accepts this scoped work on the maintainer's delegated authority. The supported first run covers an existing Hono operation, a real React caller, npm workspaces and PostgreSQL. Independent discovery was also exercised on a different domain. The project keeps Manual Approval by default. A comparative benchmark requires a separate maturity decision by the maintainer.
