@@ -6,6 +6,8 @@ The maintainer has [accepted the Research results and set the scope for a Consti
 
 The maintainer accepted Constitution revision 1. Start with the [constitution guide](docs/constitution/README.md), then inspect the [rule catalog](docs/constitution/rules.json) and the [worked approval and conformance review](docs/constitution/examples/receipt-review.md). The [canonical specification](openspec/specs/project-constitution/spec.md) records the obligations. The [acceptance record](openspec/changes/archive/2026-12-01-define-project-constitution/verification.md) identifies the reviewed revision and the evidence.
 
+The maintainer accepted the [Phase 3 architecture](docs/architecture/README.md). It connects project policy to the CLI, analyzer evidence and a versioned approval. The [worked receipt change](docs/architecture/lifecycle.md) includes a reproducible Git and OpenSpec walkthrough.
+
 ## How one feature should move through the system
 
 1. The coding agent and maintainer agree on the functional specification in OpenSpec. The agent consults the project's architecture constitution and describes the feature's architectural delta in the same change.

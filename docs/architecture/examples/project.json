@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "project": "library",
+  "catalogRevision": "1",
+  "profile": "greenfield-ts-react",
+  "workspaces": {
+    "backend": "apps/api",
+    "client": "apps/web"
+  },
+  "contexts": {
+    "Loans": {
+      "root": "apps/api/loans",
+      "publicEntry": "apps/api/loans/index.ts",
+      "operations": ["checkout"]
+    },
+    "Catalog": {
+      "root": "apps/api/catalog",
+      "publicEntry": "apps/api/catalog/index.ts",
+      "operations": ["canLend", "changePrice"]
+    }
+  },
+  "datasetOwners": {"receipts": "Loans", "titles": "Catalog", "prices": "Loans"},
+  "permittedContextEdges": [["Loans", "Catalog"]],
+  "layers": {"domain": ["domain"], "application": ["domain"], "adapter": ["application", "domain"]},
+  "persistenceModules": ["apps/api/loans/adapter/store.ts", "apps/api/catalog/adapter/store.ts"],
+  "budgets": [{
+    "scope": "apps/api/loans",
+    "metric": "distinct-imported-contexts",
+    "unit": "contexts",
+    "comparison": ">",
+    "threshold": 1,
+    "severity": "warning"
+  }, {
+    "scope": "apps/api/catalog/importer",
+    "metric": "max-function-cyclomatic-complexity",
+    "definition": "Maximum over functions of one plus the number of branch decisions",
+    "unit": "decision paths per function",
+    "comparison": ">",
+    "threshold": 8,
+    "severity": "error",
+    "decision": "initial-hard-standard-at-B"
+  }]
+}
