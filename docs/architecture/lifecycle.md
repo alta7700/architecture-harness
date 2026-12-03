@@ -8,6 +8,10 @@ python3 docs/architecture/examples/receipt-history.py
 
 With Node 24, add `--check-handler` to execute four calls against the corrected TypeScript handler. It returns both string fields on success, refuses a reserved book, and rejects a null title or numeric receipt ID. To inspect the commits interactively, pass `--keep <new-directory>` to the [exercise](examples/receipt-history.py). It prints the full IDs for each label below. For example, on a laptop and in CI the proposed CLI would receive base `464e1958e3e4fec7a829719a180d15e4c7d62025` and corrected head `28047a69a1ae53df1c79a655062feefb85e57a7f` for this history. A production run additionally needs the project's adopted pins, complete required inventory and observed evidence.
 
+## Accepted library cycle
+
+The reference library exercised these transitions on `move-copy-between-shelves`. After the maintainer accepted implementation `72a246a`, the archive gate returned 2 on acceptance commit `7844c92` because the model locator was still missing. Storage synchronized its public operation, transaction binding and placement rules at `0daa843`. The gate returned 0 at `15a2f65` with that locator and again at native archive `dee9f80`. Both reports resolved the same five receipts and 22 obligation selectors. The repository and CI replay these gates with the project's pinned checker. [Reproduction](../../profiles/greenfield/library-replay.md) · [Canonical placement contract](../../examples/library/openspec/specs/copy-placement/spec.md)
+
 ## What the maintainer decides
 
 Return the title with the receipt, or let the caller request it separately. The former saves a round trip but gives Loans an opportunity to copy Catalog's eligibility logic. The functional delta requires a successful checkout to include the identifier and title. The design requires Loans to ask Catalog whether checkout is allowed. Catalog's refusal prevents checkout. The reviewer brings this ownership question into the initial brief.
