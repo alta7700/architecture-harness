@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import test from 'node:test';
+import { Client } from 'pg';
 import { isolatedDatabase } from '../support/migration-database.mjs';
 import { comparisonRelease, copyRelease, root } from '../support/release.mjs';
 import { serveTestApp } from '../support/server.ts';
@@ -130,4 +131,24 @@ test('a failed 002 rolls back its DDL and can be corrected and retried', async (
   await writeFile(file, sql);
   await run(dir, db.url);
   assert.deepEqual(await observe(db.pool), { effect: true, versions: ['001-baseline', next] });
+});
+
+test('migration fixture lets an independent session finish before dropping its database', async () => {
+  let teardown;
+  const db = await isolatedDatabase({
+    after: (fn) => {
+      teardown = fn;
+    }
+  });
+  const client = new Client({ connectionString: db.url });
+  try {
+    await client.connect();
+  } catch (error) {
+    await teardown();
+    throw error;
+  }
+  const closing = client.query('SELECT pg_sleep(0.35)').finally(() => client.end());
+  const [session, cleanup] = await Promise.allSettled([closing, teardown()]);
+  assert.equal(session.status, 'fulfilled', session.reason?.message);
+  assert.equal(cleanup.status, 'fulfilled', cleanup.reason?.message);
 });
