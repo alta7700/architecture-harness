@@ -36,7 +36,7 @@ The maintainer accepted Phase 4 and adopted the checker and Harness binding at [
 
 ## Queued follow-up · Choosing interactions between modules
 
-The maintainer approved the [shelf-transfer design](https://github.com/alta7700/architecture-harness/pull/7). The [separate interaction proposal](openspec/changes/guide-module-interactions/proposal.md) has completed [independent design review](openspec/changes/guide-module-interactions/design-review.md) and awaits a decision on its three version 1 obligations.
+The maintainer approved the [shelf-transfer design](https://github.com/alta7700/architecture-harness/pull/7) and the [three interaction design obligations](openspec/changes/guide-module-interactions/approval.md). The [guide and recovery example](docs/architecture/module-interactions.md) have completed [independent implementation review](openspec/changes/guide-module-interactions/verification.md) and await maintainer acceptance.
 
 After the maintainer explicitly accepts the current transfer-design task, prepare a separate design proposal and present it for review before implementation. For a feature crossing owners, the designing agent should recommend the call pattern, transaction boundaries and recovery from partial success. Justify the choice using response timing, tolerable intermediate states and the business feasibility of compensation. Cover synchronous calls with compensation where needed, asynchronous delivery with eventual consistency, and two-phase commit when a single commit outcome is essential, compensation is unacceptable and participants support prepare and recovery of the coordinator decision. Waiting for a response alone gives no cross-owner commit guarantee.
 

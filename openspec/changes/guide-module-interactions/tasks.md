@@ -3,7 +3,7 @@
 ## 1. Put the decision in the feature brief
 
 - [x] 1.1 Publish the guide under `docs/architecture/`, link it from the architecture index and reference it in the project's `rules.design`. Run OpenSpec 2.2.0 design instructions in a disposable copy. Verify a reader can reach the guide from the emitted prompt and apply it to a cross-owner checkout and a single-owner shelf transfer.
-- [ ] 1.2 Include the reason to wait for stock, the separately committed payment event and the 2PC decision criteria. Walk through duplicate payment delivery, coordinator recovery with a prepared participant, and a participant lacking prepare. Have an independent reviewer check the stated business guarantee and alternative in each case.
+- [x] 1.2 Include the reason to wait for stock, the separately committed payment event and the 2PC decision criteria. Walk through duplicate payment delivery, coordinator recovery with a prepared participant, and a participant lacking prepare. Have an independent reviewer check the stated business guarantee and alternative in each case.
 
 ## 2. Demonstrate the two checkout outcomes
 
