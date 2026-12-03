@@ -71,3 +71,26 @@ test('type-only imports, unused imports, comments and shadowed calls do not iden
   assert.deepEqual(report.candidates.react, []);
   assert.match(report.gaps.join(' '), /0 candidate call sites/);
 });
+
+test('honors committed TypeScript root files, options and source syntax', (t) => {
+  const { write, commit, run } = fixture(t);
+  write('components/screen/src/main.tsx', start);
+  write('components/screen/src/app.ts', 'export const page = 1;');
+  const config = 'components/screen/tsconfig.json';
+  for (const selectors of [{ files: ['src/app.ts'] }, { include: ['src'], exclude: ['src/main.tsx'] }]) {
+    write(config, JSON.stringify(selectors));
+    const { exit, report } = run(commit());
+    assert.equal(exit, 2);
+    assert.deepEqual(report.candidates.react, []);
+  }
+  write(config, '{"compilerOptions":{"jsx":{}}}');
+  const invalid = run(commit());
+  assert.equal(invalid.exit, 2);
+  assert.match(invalid.report.gaps.join(' '), /jsx/);
+  write(config, '{"include":["src/**/*.tsx"]}');
+  assert.equal(run(commit()).exit, 0);
+  write('components/screen/src/main.tsx', start + ' const broken = ;');
+  const broken = run(commit());
+  assert.equal(broken.exit, 2);
+  assert.deepEqual(broken.report.candidates.react, []);
+});

@@ -20,8 +20,65 @@ const entryOperations: Record<string, { role: Role; names: string[] }> = {
   'react-dom/client': { role: 'react', names: ['createRoot', 'hydrateRoot'] }
 };
 
-function entryWitnesses(file: string, text: string): Witness[] {
+type Directory = { files: string[]; directories: string[] };
+// The pinned TypeScript compiler uses this matcher inside sys.readDirectory. Supply
+// its directory entries from Git so globs cannot consult an untracked or host file.
+const compiler = ts as typeof ts & {
+  matchFiles(
+    path: string,
+    extensions: readonly string[],
+    exclude: readonly string[] | undefined,
+    include: readonly string[],
+    caseSensitive: boolean,
+    cwd: string,
+    depth: number | undefined,
+    entries: (directory: string) => Directory,
+    realpath: (path: string) => string
+  ): string[];
+};
+
+function configHost(project: ProjectFiles): ts.ParseConfigHost {
+  const directories = new Map<string, Directory>();
+  function entries(path: string) {
+    let entry = directories.get(path);
+    if (!entry) {
+      entry = { files: [], directories: [] };
+      directories.set(path, entry);
+    }
+    return entry;
+  }
+  for (const file of project.paths) {
+    const parts = file.split('/');
+    const name = parts.pop()!;
+    let parent = '/';
+    for (const item of parts) {
+      const child = parent === '/' ? parent + item : parent + '/' + item;
+      if (!directories.has(child)) entries(parent).directories.push(item);
+      entries(child);
+      parent = child;
+    }
+    entries(parent).files.push(name);
+  }
+  const names = new Set(project.paths.map((p) => '/' + p));
+  return {
+    useCaseSensitiveFileNames: true,
+    fileExists: (p) => names.has(p),
+    readFile: (p) => (names.has(p) ? project.read(p.slice(1)) : undefined),
+    readDirectory: (path, extensions, exclude, include, depth) =>
+      compiler.matchFiles(path, extensions, exclude, include, true, '/', depth, entries, (p) => p)
+  };
+}
+
+function entryWitnesses(file: string, text: string, gaps: string[]): Witness[] {
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+  const options = { noResolve: true, noLib: true, types: [] };
+  const host = ts.createCompilerHost(options);
+  host.getSourceFile = (name) => (name === file ? source : undefined);
+  const program = ts.createProgram([file], options, host);
+  if (program.getSyntacticDiagnostics(source).length) {
+    gaps.push('Invalid TypeScript source: ' + file);
+    return [];
+  }
   const entries = new Map<ts.Declaration, { role: Role; imported: string }>();
   for (const statement of source.statements) {
     if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier)) continue;
@@ -39,10 +96,7 @@ function entryWitnesses(file: string, text: string): Witness[] {
   const witnesses: Witness[] = [];
   if (!entries.size) return witnesses;
   // Resolve local symbols so a shadowed name cannot supply entry-point evidence.
-  const options = { noResolve: true, noLib: true };
-  const host = ts.createCompilerHost(options);
-  host.getSourceFile = (name) => (name === file ? source : undefined);
-  const checker = ts.createProgram([file], options, host).getTypeChecker();
+  const checker = program.getTypeChecker();
   function visit(node: ts.Node) {
     if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) {
       const declaration = checker.getSymbolAtLocation(node.expression)?.declarations?.[0];
@@ -79,15 +133,14 @@ export function discoverWorkspaces(files: ProjectFiles) {
     if (!paths.some((p) => matchesGlob(p, pattern)))
       gaps.push('Workspace pattern matched no committed manifest: ' + pattern);
   }
+  const host = configHost(files);
   const workspaces = paths.map((path) => {
     const manifest = path + '/package.json';
     const pkg = JSON.parse(files.read(manifest));
     const config = path + '/tsconfig.json';
     const sourceRoot = path + '/src';
-    const sources = files.paths.filter(
-      (p) => inside(p, sourceRoot) && /\.[cm]?tsx?$/.test(p) && !p.endsWith('.d.ts')
-    );
-    const witnesses = sources.flatMap((p) => entryWitnesses(p, files.read(p)));
+    const witnesses: Witness[] = [];
+    let sources: string[] = [];
     const configPresent = files.paths.includes(config);
     let resolver: { module?: string; moduleResolution?: string; jsx?: string; include?: string[] } | null =
       null;
@@ -102,8 +155,29 @@ export function discoverWorkspaces(files: ProjectFiles) {
         jsx: options.jsx,
         include: parsed.config.include
       };
-      if (parsed.config.extends || parsed.config.references)
+      if (parsed.config.extends || parsed.config.references) {
         gaps.push('Resolve inherited or referenced compiler inputs for ' + config);
+      } else {
+        const selected = ts.parseJsonConfigFileContent(parsed.config, host, '/' + path);
+        for (const diagnostic of selected.errors) {
+          gaps.push(config + ': ' + ts.flattenDiagnosticMessageText(diagnostic.messageText, ' '));
+        }
+        if (!selected.errors.length) {
+          for (const name of selected.fileNames) {
+            if (!host.fileExists(name)) gaps.push('Missing committed compiler input: ' + name.slice(1));
+          }
+          sources = selected.fileNames
+            .map((p) => p.slice(1))
+            .filter(
+              (p) =>
+                inside(p, sourceRoot) &&
+                /\.[cm]?tsx?$/.test(p) &&
+                !p.endsWith('.d.ts') &&
+                host.fileExists('/' + p)
+            );
+          witnesses.push(...sources.flatMap((p) => entryWitnesses(p, files.read(p), gaps)));
+        }
+      }
     } else gaps.push('Select a TypeScript configuration for ' + path);
     return {
       path,
