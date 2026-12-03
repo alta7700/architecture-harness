@@ -30,6 +30,10 @@ On 2026-12-01 the maintainer accepted [Constitution revision 1 at 004fa2b](https
 
 The maintainer accepted [the architecture at b409d3e](https://github.com/alta7700/architecture-harness/commit/b409d3e4e3c1b5c529252fb953b853fffbb9a2ad) on 2026-12-01. The [acceptance and verification record](openspec/changes/archive/2026-12-01-design-harness-architecture/verification.md) identifies the implementation, evidence and model. Phase 4 brings the approved graph and budget loop into a directly callable CLI. The full project profile and lifecycle gates belong to Phase 5.
 
+## Phase 4 handoff
+
+The maintainer accepted Phase 4 and adopted the checker and Harness binding at [ae3e46f](https://github.com/alta7700/architecture-harness/commit/ae3e46f4549c3932143e165cf8f6b91f08b34aa9). The [decision](docs/adr/0003-core-check-adoption.md) and [archived verification](openspec/changes/archive/2026-12-01-implement-core-check-loop/verification.md) record the scope and evidence. Phase 5 starts with a separately reviewed OpenSpec proposal for the first new TypeScript backend and React project. Its exit condition is one feature that goes from a reviewed design and maintainer approval through implementation, ownership and contract checks, independent conformance review and model sync.
+
 ## After the greenfield reference works
 
 Brownfield adoption starts with read-only discovery, a reviewed baseline of existing debt and a ratchet against new violations. Later profiles may cover Rust for justified specialist use and Python or Go for existing systems. External profile extensions, stronger separation of authority, distributed-system checks and delivery infrastructure each need their own evidence and design. A database or web interface for the Harness would require a demonstrated need. Sequence these items after validation.

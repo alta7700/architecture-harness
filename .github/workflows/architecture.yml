@@ -1,0 +1,119 @@
+name: Architecture verification
+on:
+  pull_request:
+  push:
+    branches: [core/graph-budget-cli]
+permissions:
+  contents: read
+jobs:
+  package:
+    name: Candidate package validation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24.18.0
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm test
+      - run: npm run verify:package
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: package-evidence
+          path: artifacts
+          if-no-files-found: error
+  controls:
+    name: Fixture conformance (${{ matrix.control }})
+    needs: package
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        control: [clean, violation, incomplete]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24.18.0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: package-evidence
+          path: ${{ runner.temp }}/candidate
+      - run: npm install --prefix "$RUNNER_TEMP/consumer" --ignore-scripts --no-audit --no-fund "$RUNNER_TEMP/candidate/candidate.tgz"
+      - name: Run ordinary check and propagate its exit
+        run: node scripts/fixture-conformance.mjs "$CONTROL" "$RUNNER_TEMP/consumer/node_modules/.bin/architecture-harness" artifacts
+        env:
+          CONTROL: ${{ matrix.control }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: raw-${{ matrix.control }}
+          path: artifacts
+          if-no-files-found: error
+  project:
+    name: Accepted-base project conformance
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    env:
+      CHANGE_ID: pr-${{ github.event.pull_request.number }}
+      BASE: ${{ github.event.pull_request.base.sha }}
+      HEAD: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: accepted
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: proposed
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24.18.0
+      - name: Verify the event pair and run the accepted checker
+        working-directory: accepted
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/conformance"
+          report="$RUNNER_TEMP/conformance/report.json"
+          incomplete() {
+            node --input-type=module - "$1" "$BASE" "$HEAD" "$(git rev-parse --verify "$BASE^{tree}" 2>/dev/null || true)" "$(git rev-parse --verify "$HEAD^{tree}" 2>/dev/null || true)" > "$report" <<'JS'
+          const [diagnostic,baseCommit,headCommit,baseTree,headTree]=process.argv.slice(2);
+          console.error(diagnostic);
+          console.log(JSON.stringify({schemaVersion:1,change:process.env.CHANGE_ID,input:null,required:[],adapterResults:[],evidence:{revisions:{baseCommit,headCommit,baseTree:baseTree||null,headTree:headTree||null}},verdict:{exit:2,status:'incomplete',blocking:[],warnings:[],incomplete:[diagnostic]}}));
+          JS
+            exit 2
+          }
+          trap 'incomplete "Could not prepare the accepted runner or the PR revisions"' ERR
+          test "$(git rev-parse HEAD)" = "$BASE"
+          test "$(git -C ../proposed rev-parse HEAD)" = "$HEAD"
+          git fetch --no-tags ../proposed "$HEAD"
+          if ! git cat-file -e "$BASE:.architecture/adoption.json" 2>/dev/null; then
+            incomplete "Accepted base has no adopted checker and binding"
+          fi
+          origin=$(node -p "require('./.architecture/adoption.json').origin")
+          [[ "$origin" =~ ^[0-9a-f]{40}$ ]]
+          git merge-base --is-ancestor "$origin" "$BASE"
+          runner="$RUNNER_TEMP/adopted-runner"
+          mkdir "$runner"
+          git archive "$origin" | tar -x -C "$runner"
+          (cd "$runner" && npm ci --ignore-scripts --no-audit --no-fund && npm run build)
+          trap - ERR
+          node "$runner/dist/driver/cli.js" check --base "$BASE" --head "$HEAD" --change "$CHANGE_ID" --format json > "$report" 2> "$RUNNER_TEMP/conformance/diagnostics.txt"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: project-conformance
+          path: ${{ runner.temp }}/conformance
+          if-no-files-found: error

@@ -53,3 +53,97 @@ For the reference profile the backend-owned definition SHALL determine the expor
 #### Scenario: One incompatibility has an approved transition
 - **WHEN** the maintainer authorizes a particular operation and version change and the baseline comparison finds a second breaking difference
 - **THEN** both findings remain visible. Only the approved difference can be closed after verifying its transition evidence and support obligations. A still-supported consumer broken by retirement or an unapproved second break blocks acceptance. Missing required transition evidence is incomplete.
+
+### Requirement: Direct verification of two Git revisions
+The installable CLI SHALL accept full base and candidate commit IDs, an optional change ID and JSON output. It SHALL read the committed inputs, identify the accepted baseline and toolchain, and emit the version 1 verification report on stdout. Local and CI runs SHALL produce the same normalized verdict, findings and coverage for the same inputs. Required diagnostic evidence SHALL remain available for failing runs.
+
+#### Scenario: An uncommitted fix and different working directories
+- **WHEN** a local working tree contains a fix absent from the candidate commit and CI starts in a fresh checkout of that candidate
+- **THEN** both runs report the candidate's violation with identical logical source paths, rule IDs and exit 1. Committing the fix and checking its new revision can produce exit 0.
+
+#### Scenario: A candidate removes part of the accepted policy
+- **WHEN** the candidate drops a required checker or source scope without approval, and all checks under the accepted baseline still pass
+- **THEN** the CLI records the policy violation and exits 1. If required evidence is also unavailable, it exits 2 and preserves both reasons. A missing accepted base cannot yield success.
+
+#### Scenario: The project requires an unavailable capability
+- **WHEN** the policy requires write-ownership evidence and the installed slice supplies only graph and budget checks
+- **THEN** the report names the missing capability and exits 2 even if every available adapter succeeds.
+
+### Requirement: TypeScript dependency witnesses
+For each resolved in-scope TypeScript edge the report SHALL identify its source path, resolved target path and kind (erased or runtime). The check SHALL enforce layer direction and public entries for both kinds. It SHALL detect cycles on the source context graph and show the witness edges. For each bound module it SHALL list and count distinct imported contexts once each, including contexts used only through types.
+
+#### Scenario: Erased public types in an approved direction
+- **WHEN** Orders imports two public types from Warehouse's `public.ts` in an approved direction, the approved compiler erases both imports, and all other required checks pass
+- **THEN** the CLI exits 0 and lists Warehouse once in Orders' coupling measurement.
+
+#### Scenario: Two erased public-type dependencies form a source cycle
+- **WHEN** Orders and Warehouse each import a public type from the other, both imports are fully erased, and both directions are individually allowed
+- **THEN** the source graph reports the blocking Orders → Warehouse → Orders cycle with both resolved witnesses. With complete required evidence the CLI exits 1.
+
+#### Scenario: An alias resolves to a private entry or cannot be resolved
+- **WHEN** an in-scope import or re-export uses an alias that resolves to another context's internals
+- **THEN** the check identifies the resolved target and the public-entry violation even for type-only use. A required alias or dynamic target whose coverage cannot be established is reported as incomplete.
+
+### Requirement: Direct imports between business modules
+In the first TypeScript profile, a business module SHALL directly import from another business module only through its `public.ts`, in an approved direction, for public types whose imports are fully erased. The check SHALL block imports of foreign operations and all imports that load the foreign business module at runtime. It SHALL retain the distinct-context measurement when reporting a violation.
+
+#### Scenario: Direct import of a public operation without a cycle
+- **WHEN** Orders directly imports and calls `warehouse.reserve` from Warehouse's public entry in an allowed direction, with no reverse edge
+- **THEN** that single cross-business value import is a blocking DEP-01 finding. The CLI exits 1 with complete evidence. If Orders also imports a public type from Warehouse, its measurement still lists Warehouse once.
+
+#### Scenario: An erased import names the provider's operation
+- **WHEN** Orders imports Warehouse's value export `reserve` with `import type` and uses `typeof reserve` to derive its dependency signature
+- **THEN** the CLI identifies the public value export and blocks the cross-business import even if the entire import disappears from JavaScript. Orders defines its required signature locally. An unresolved required symbol or alias yields incomplete evidence (exit 2).
+
+#### Scenario: A type specifier leaves a runtime load
+- **WHEN** Orders imports a public Warehouse type with inline type syntax and the approved compiler settings preserve an empty import that loads Warehouse
+- **THEN** the CLI reports the retained runtime edge and exits 1 with complete evidence. Under settings that fully erase the import, the same otherwise clean fixture passes.
+
+### Requirement: Consumer-specific bootstrap
+The first TypeScript profile SHALL support plain factories exported through `public.ts` with explicit dependencies defined by the consumer. Its application entry SHALL create each business-module instance once, invoke each consumer's assembly function, and register the resulting handlers. The graph check SHALL enforce the import boundaries of business modules and assembly files using their declared roles.
+
+#### Scenario: Opposite operation calls with an acyclic import graph
+- **WHEN** `app/bootstrap/orders.ts` injects Warehouse's reserve operation into Orders' checkout and `app/bootstrap/warehouse.ts` injects Orders' authorization operation into Warehouse's shipment, using public entries and the same instances from the common entry
+- **THEN** both handlers can call their injected functions in their respective use cases. With complete, clean evidence the graph check exits 0. The calls through parameters introduce no source edges into the business modules' cycle or coupling calculations.
+
+#### Scenario: Business module imports bootstrap
+- **WHEN** a module in Orders imports application bootstrap in an otherwise clean fixture
+- **THEN** the CLI identifies the business-to-bootstrap edge and exits 1 with complete evidence.
+
+#### Scenario: Bootstrap imports a private module file
+- **WHEN** the Orders assembly file imports Warehouse's private reserve implementation directly instead of its public entry in an otherwise clean fixture
+- **THEN** the CLI identifies the resolved private target and exits 1 with complete evidence.
+
+#### Scenario: The common entry creates a module through a private factory
+- **WHEN** both consumer assembly files use public entries but the common application entry imports Warehouse's private instance factory
+- **THEN** the CLI identifies the private target and exits 1 with complete evidence. The common entry can import the module's public factory and both consumer assembly functions.
+
+#### Scenario: Consumer assembly imports another consumer's assembly
+- **WHEN** `app/bootstrap/warehouse.ts` imports `app/bootstrap/orders.ts` in an otherwise clean fixture
+- **THEN** the CLI identifies both assembly paths and exits 1 with complete evidence, even when the import graph is acyclic.
+
+### Requirement: Independent evidence of public behavior
+The reference fixture SHALL test public behavior independently of the import graph. The Orders test SHALL supply a test function through the real checkout factory. The Warehouse test SHALL exercise its real reserve operation through the public API.
+
+#### Scenario: The registered handlers share the initialized modules
+- **WHEN** the common entry initializes the fixture and the registered checkout successfully reserves available items
+- **THEN** the fixture observes one creation of each module and the reservation through the public API of the same Warehouse instance created at startup.
+
+#### Scenario: Orders forwards requested items and handles refusal
+- **WHEN** a checkout for two distinct line items uses a recording reserve function that returns a refusal
+- **THEN** the test verifies the items and quantities passed to that function and the checkout's refusal result. A mutation that drops an item fails the test even when the graph check passes.
+
+#### Scenario: Warehouse refuses an unavailable reservation
+- **WHEN** a reservation requests more units than Warehouse has in stock
+- **THEN** through the public API the test observes a refusal, no new reservation and unchanged stock.
+
+### Requirement: Measured module budgets in the core slice
+The CLI SHALL measure distinct imported contexts and the maximum function cyclomatic complexity in a bound module. It SHALL report the metric definition, scope, unit, value, comparison, threshold and severity, with a witness for an exceeded budget. Only a project-approved hard binding may turn a measured excess into a blocking budget finding.
+
+#### Scenario: Equal and exceeded thresholds
+- **WHEN** a module is exactly at a strict greater-than threshold and a committed edit puts it one unit above
+- **THEN** the baseline passes. The candidate reports a warning with exit 0 for an ordinary budget, or a violation with exit 1 for an approved hard budget, when all required evidence is complete.
+
+#### Scenario: Measurement coverage and a simultaneous graph violation
+- **WHEN** an in-scope file is absent from required measurement coverage while another verified file has a forbidden dependency
+- **THEN** the report preserves the proven violation and identifies the missing scope, and the CLI exits 2 even if an analyzer's process exited zero.
