@@ -1,0 +1,51 @@
+name: Library baseline
+on:
+  pull_request:
+    paths:
+      - 'examples/library/**'
+      - 'examples/library-history/**'
+      - 'profiles/greenfield/**'
+      - '.github/workflows/library-baseline.yml'
+permissions:
+  contents: read
+jobs:
+  library:
+    name: Library intake and shelf view
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: postgres:18.3
+        env:
+          POSTGRES_USER: library
+          POSTGRES_PASSWORD: library
+          POSTGRES_DB: library_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 12
+    defaults:
+      run:
+        working-directory: examples/library
+    env:
+      DATABASE_URL: postgresql://library:library@127.0.0.1:5432/library_test
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24.18.0
+      - run: npm ci --no-audit --no-fund
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run contracts -- --check
+      - run: npm run build
+      - run: npm run db:migrate
+      - run: npx --no-install playwright install --with-deps chromium
+      - run: npm test
+      - name: Verify project migration bindings on PostgreSQL and SQLite
+        working-directory: .
+        run: |
+          npm ci --prefix profiles/greenfield/test/fixture --no-audit --no-fund
+          node --test profiles/greenfield/test/migrations.test.mjs

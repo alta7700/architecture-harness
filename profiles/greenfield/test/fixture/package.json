@@ -1,0 +1,6 @@
+{
+  "name": "migration-binding-fixture",
+  "private": true,
+  "scripts": { "db:migrate": "dbmate --no-dump-schema migrate" },
+  "devDependencies": { "dbmate": "2.38.2" }
+}

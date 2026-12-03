@@ -1,0 +1,45 @@
+{
+  "role": "independent conformance reviewer",
+  "reviewer": "contract_controls",
+  "verdict": "conforms",
+  "implementation": "72a246a44f429bc33df82f4626f8fcf923d23d02",
+  "evidence": "55c725890172d770c48ed9a04dd72db9b2dba489",
+  "reportSha256": "6742064fa583bd40aaeb274bc68bfa5611ff5ff5b7823ae32037ee97bbe6810e",
+  "approval": "c29324b53ceeba7b95508e0ce5e2dba426f5c4f7",
+  "warnings": {
+    "BUD-01:apps/web/src:max-function-cyclomatic-complexity": "Reviewed. The move form reaches 13 against a warning threshold of 10. Its branches distinguish confirmed success, business refusal and an unconfirmed outcome. Chromium exercises each path, fresh observations after navigation and prevention of duplicate submission. Retain the threshold and revisit when changing move-result classification or recovery."
+  },
+  "modelValues": [
+    {
+      "pointer": "/contexts/Storage/http/3",
+      "value": "POST /v1/copies/{copyId}/move"
+    },
+    {
+      "pointer": "/contexts/Storage/operations/3",
+      "value": "moveCopy"
+    },
+    {
+      "pointer": "/contexts/Storage/transactionBinding/commands/1",
+      "value": "moveCopy"
+    },
+    {
+      "pointer": "/contexts/Storage/owns",
+      "value": [
+        "storage.shelves",
+        "storage.copies"
+      ]
+    },
+    {
+      "pointer": "/contexts/Storage/transfer",
+      "value": {
+        "expectedSource": "Current shelf of the locked physical copy",
+        "write": "storage.copies.shelf_id",
+        "staleCode": "COPY_MOVED",
+        "fullCode": "SHELF_FULL",
+        "preservesPlacementOnRefusal": true,
+        "capacity": "Count after locking the source and destination shelves in C collation order within the Storage transaction",
+        "uncertain": "Reconcile current placement from fresh public shelf reads without automatically resending the move"
+      }
+    }
+  ]
+}

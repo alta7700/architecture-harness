@@ -1,5 +1,5 @@
 {
-  "revision": "1",
+  "revision": "2",
   "rules": [
     {
       "id": "GOV-01",
@@ -90,6 +90,19 @@
       "obligation": "Update affected architecture records with the resulting owner, boundary or contract and the reason for the change. Link the updated model to the versioned approval and conformance verdict. Preserve earlier decisions in Git.",
       "evidence": ["Updated model entry and decision history", "Resolvable approval and review references at their final locations"],
       "consequence": "Hold Archive until the model agrees with the accepted obligations and the decision can be traced."
+    },
+    {
+      "id": "UOW-01",
+      "kind": "mandatory",
+      "owner": "maintainer",
+      "scope": "Each command changing persistent business state in an adopting project using a transactional store, including a command with a single write.",
+      "obligation": "Give each atomic outcome one owner-local Unit of Work. Bind its participating repositories to the same active transaction and protect mutable write preconditions through commit. Infrastructure owns completion, rollback, resource release and expiry of the scoped write capability. Expose success only after confirmed commit. Roll back staged work before reporting a refusal that promises unchanged state. Report an unconfirmed outcome when commit acknowledgement is lost. A framework Unit of Work can supply these guarantees. Ordinary read-only queries may use the owner's read adapter.",
+      "evidence": [
+        "Project bindings for stores, commands, owners, application ports or framework equivalents, scoped repositories and transaction adapters.",
+        "For the reviewed paths, evidence of active transaction participation through each write and its lifetime, a committed success, rollback after a staged write, and the promised outcome under contention or uncertain completion where applicable.",
+        "Adverse and incomplete controls distinguish an observed escape or premature completion from an unverified participant."
+      ],
+      "consequence": "A proven write outside the required active transaction or another confirmed violation blocks acceptance. Missing or inconclusive evidence of participation makes verification incomplete and blocks acceptance."
     }
   ]
 }

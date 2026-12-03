@@ -1,0 +1,16 @@
+{
+  "decision": "adopted",
+  "authority": "maintainer",
+  "date": "2026-12-03",
+  "rule": "UOW-01",
+  "catalogRevision": "2",
+  "catalogCommit": "1631e3d1d2255853e8657e158689ce1a2c2aebf6",
+  "catalogPath": "docs/constitution/rules.json",
+  "amendmentCommit": "025697f2266665ca973fee1c7b1c5274acc1c508",
+  "bindingCommit": "590e4bceeac701d08ac1227ff79cb0cbf56a5ea6",
+  "bindingPath": ".architecture/uow.json",
+  "bindingSha256": "4688417076b37120dffef47e1ae0327e7bbb226b2862533f9c7aeff485227b7c",
+  "commands": [
+    "Storage.acceptCopy"
+  ]
+}

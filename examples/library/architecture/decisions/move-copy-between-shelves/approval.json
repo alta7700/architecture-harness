@@ -1,0 +1,39 @@
+{
+  "change": "move-copy-between-shelves",
+  "decision": "approved",
+  "authority": "maintainer",
+  "date": "2026-12-03",
+  "designCommit": "07bb04dc89c79ead89bcc2c87236d5dd4bb62c57",
+  "independentReview": {
+    "commit": "08ff3031458bee0402b278717863d86097f447bd",
+    "path": "architecture/decisions/move-copy-between-shelves/design-review.md"
+  },
+  "inventory": {
+    "commit": "07bb04dc89c79ead89bcc2c87236d5dd4bb62c57",
+    "path": "openspec/changes/move-copy-between-shelves/obligations.json",
+    "sha256": "3990bed0db5c560a6bed9e0aee989b797de5eb17fd288c94f42433b21a65bc36"
+  },
+  "obligations": [
+    {
+      "id": "ownership-and-placement",
+      "version": 1
+    },
+    {
+      "id": "public-move",
+      "version": 1
+    },
+    {
+      "id": "concurrent-writers",
+      "version": 1
+    },
+    {
+      "id": "desk-and-uncertain-outcome",
+      "version": 1
+    },
+    {
+      "id": "verification-and-lifecycle",
+      "version": 1
+    }
+  ],
+  "scope": "Approve the independently reviewed transfer design and its five version 1 obligations. The project still requires a reviewed, explicitly adopted greenfield runner and binding before Apply."
+}

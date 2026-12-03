@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { budgets, digest, graph, inside } from '../core/public.js';
+import { dirname, join } from 'node:path';
+import { budgets, digest, graph, greenfieldProfile, inside } from '../core/public.js';
 import type { Budget, Finding, Input, Policy, Required, Result } from '../core/public.js';
 import { boundaries } from './boundaries.js';
 import { complexity, cruise, toolchainProblems } from './native.js';
@@ -18,20 +18,46 @@ export function analyze(
     results: Result[] = [];
   const files = required.find((r) => r.check === graph)!.expected;
 
-  const manifest = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
-  const config = JSON.parse(readFileSync(join(dir, 'tsconfig.json'), 'utf8'));
-  if (config.extends || config.references || config.compilerOptions?.plugins)
-    throw Error('Unsupported external compiler configuration');
-  const native = cruise(dir, policy.roots, scratch);
-  native.unresolved.push(...toolchainProblems());
-  const external = new Set([
-    ...Object.keys(manifest.dependencies ?? {}),
-    ...Object.keys(manifest.devDependencies ?? {})
-  ]);
-  const source = inspectSources(dir, files, native.modules, config, external);
-  const analysis = boundaries(policy, files, source.edges);
-  const graphProblems = [...native.unresolved, ...source.unresolved, ...analysis.unresolved];
-  const nativeFiles = new Set(native.modules.map((m) => m.source));
+  const greenfield = policy.profile === greenfieldProfile ? policy.greenfield : undefined;
+  const selected = greenfield?.workspaces ?? [
+    { root: '', config: 'tsconfig.json', manifest: 'package.json' }
+  ];
+  const parts = selected.map((w) => {
+    const roots = w.root ? [w.root] : policy.roots;
+    const manifest = JSON.parse(readFileSync(join(dir, w.manifest), 'utf8'));
+    const config = JSON.parse(readFileSync(join(dir, w.config), 'utf8'));
+    if (config.extends || config.references || config.compilerOptions?.plugins)
+      throw Error('Unsupported external compiler configuration');
+    const native = cruise(dir, roots, scratch, w.config);
+    const external = new Set([
+      ...Object.keys(manifest.dependencies ?? {}),
+      ...Object.keys(manifest.devDependencies ?? {})
+    ]);
+    const selectedFiles = files.filter((f) => roots.some((root) => inside(f, root)));
+    const source = inspectSources(
+      dir,
+      selectedFiles,
+      native.modules,
+      config,
+      external,
+      dirname(join(dir, w.config)),
+      greenfield?.assets
+    );
+    return { native, source, config: w.config };
+  });
+  const native = {
+    command: parts.length === 1 ? parts[0].native.command : ['greenfield-workspace-graphs'],
+    rawExit: parts.find((p) => p.native.rawExit)?.native.rawExit ?? 0,
+    raw: parts.length === 1 ? parts[0].native.raw : parts.map((p) => ({ config: p.config, ...p.native.raw }))
+  };
+  const edges = parts.flatMap((p) => p.source.edges);
+  const analysis = boundaries(policy, files, edges);
+  const graphProblems = [
+    ...toolchainProblems(),
+    ...parts.flatMap((p) => [...p.native.unresolved, ...p.source.unresolved]),
+    ...analysis.unresolved
+  ];
+  const nativeFiles = new Set(parts.flatMap((p) => p.native.modules.map((m) => m.source)));
   const lint = new Map<string, ReturnType<typeof complexity>>();
   for (const row of required) {
     if (row.check !== graph && row.check !== budgets) continue;
@@ -58,7 +84,7 @@ export function analyze(
     };
     results.push(result);
     if (isGraph) {
-      evidence[key] = { native: native.raw, edges: source.edges };
+      evidence[key] = { native: native.raw, edges };
       continue;
     }
     const measurements = [];
@@ -73,7 +99,7 @@ export function analyze(
         unit = 'contexts';
         definition = 'Distinct resolved foreign source contexts, including erased types';
         unresolved.push(...graphProblems);
-        for (const e of source.edges.filter((e) => inside(e.from, binding.scope))) {
+        for (const e of edges.filter((e) => inside(e.from, binding.scope))) {
           const target = analysis.owners.get(e.to);
           if (!target || target === analysis.owners.get(e.from)) continue;
           targets.add(target);
@@ -131,3 +157,5 @@ export function analyze(
   }
   return { evidence, results };
 }
+
+export { discoverWorkspaces } from './onboarding.js';

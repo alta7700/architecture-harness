@@ -1,0 +1,14 @@
+{
+  "stores": [{ "id": "editions", "engine": "sqlite" }],
+  "bindings": {
+    "editions": {
+      "tool": "dbmate",
+      "version": "2.38.2",
+      "script": "db:migrate",
+      "targetEnv": "DATABASE_URL",
+      "source": "db/migrations/20260101000000_create_edition.sql",
+      "object": "edition",
+      "history": { "table": "schema_migrations", "column": "version", "version": "20260101000000" }
+    }
+  }
+}

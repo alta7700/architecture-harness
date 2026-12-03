@@ -1,0 +1,50 @@
+{
+  "id": "library-greenfield-onboarding",
+  "origin": "c34633e64297e15098756adfcca6b8c1a48ff4e2",
+  "maintainer": "alta7700",
+  "reviewer": "contract_controls",
+  "deltas": [
+    {
+      "id": "shelf-move-bindings-0bcce8c",
+      "change": "move-copy-between-shelves",
+      "file": ".architecture/contracts.json",
+      "pointer": "/operations/storage/3",
+      "before": "2e0727da8330d9bd612a0eca099b18ea5f3bfd81f4b4b5d9152e1729c9adaefe",
+      "after": "35dbb4540c0a136c296b5bae0ba8d051340b5156f00264d7a8478363ab9987ce",
+      "maintainer": "alta7700",
+      "reviewer": "contract_controls"
+    },
+    {
+      "id": "shelf-move-bindings-0bcce8c",
+      "change": "move-copy-between-shelves",
+      "file": ".architecture/transaction-probes.json",
+      "pointer": "/grants",
+      "before": "9a5afd5846341742e274171e3b25d465bd607aa7a9a08e096f6e4fbdccc38f8e",
+      "after": "9121cf5c5cc1bef7270c6054f7fe3bc62e2a3554ff4281231ffa3ac973d69960",
+      "maintainer": "alta7700",
+      "reviewer": "contract_controls"
+    },
+    {
+      "id": "shelf-move-bindings-0bcce8c",
+      "change": "move-copy-between-shelves",
+      "file": ".architecture/transaction-probes.json",
+      "pointer": "/commands/Storage.moveCopy",
+      "before": "9a5afd5846341742e274171e3b25d465bd607aa7a9a08e096f6e4fbdccc38f8e",
+      "after": "9121cf5c5cc1bef7270c6054f7fe3bc62e2a3554ff4281231ffa3ac973d69960",
+      "maintainer": "alta7700",
+      "reviewer": "contract_controls"
+    },
+    {
+      "id": "shelf-move-bindings-0bcce8c",
+      "change": "move-copy-between-shelves",
+      "file": ".architecture/uow.json",
+      "pointer": "/commands/1",
+      "before": "1dc293c267beb827004cc8bd6edd35d2e034a8e311114cdada2aa6076da02a08",
+      "after": "851744a38d48cad6f695655d7d84737fc72a68ac2c0d358da76dc283013eda6d",
+      "maintainer": "alta7700",
+      "reviewer": "contract_controls"
+    }
+  ],
+  "exceptions": [],
+  "hard": []
+}

@@ -107,11 +107,13 @@ export function inspectSources(
   files: string[],
   modules: Module[],
   config: Record<string, any>,
-  external: Set<string>
+  external: Set<string>,
+  resolverDir = dir,
+  assets: readonly string[] = []
 ) {
   const unresolved: string[] = [],
     edges: Edge[] = [];
-  const opts = ts.convertCompilerOptionsFromJson(config.compilerOptions ?? {}, dir);
+  const opts = ts.convertCompilerOptionsFromJson(config.compilerOptions ?? {}, resolverDir);
   if (opts.errors.length) throw Error('Unsupported TypeScript compiler options');
   const options = {
     ...opts.options,
@@ -184,6 +186,11 @@ export function inspectSources(
     for (const ref of refs) {
       const pos = sf.getLineAndCharacterOfPosition(ref.node.getStart(sf));
       const location = file + ':' + (pos.line + 1);
+      const localAsset = relative(dir, resolve(dir, file, '..', ref.name));
+      if (ref.name.startsWith('.') && localAsset.endsWith('.css') && assets.includes(localAsset)) {
+        covered.add(localAsset);
+        continue;
+      }
       const resolution = ts.resolveModuleName(ref.name, sf.fileName, options, host).resolvedModule;
       const pkg = ref.name
         .split('/')

@@ -1,6 +1,6 @@
 # Project constitution
 
-The [rule catalog](rules.json) is the authoritative policy. To answer “may this change proceed?”, start with the project's binding, read the applicable rule IDs, then compare the evidence for the proposed revision with each rule's consequence. Each rule has an owner, scope, obligation and evidence requirement. The catalog is at revision `1`. Its Git revision identifies the exact text reviewed.
+The [rule catalog](rules.json) is the authoritative policy. To answer “may this change proceed?”, start with the project's binding, read the applicable rule IDs, then compare the evidence for the proposed revision with each rule's consequence. Each rule has an owner, scope, obligation and evidence requirement. Revision `2` adds UOW-01 for persistent commands in transactional stores. The [adoption decision](../adr/0004-owner-local-unit-of-work.md) identifies the change and its first library binding.
 
 ## Bind a rule to the project
 
