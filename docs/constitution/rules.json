@@ -1,0 +1,95 @@
+{
+  "revision": "1",
+  "rules": [
+    {
+      "id": "GOV-01",
+      "kind": "mandatory",
+      "owner": "maintainer",
+      "scope": "Adopting or amending architecture policy in a project",
+      "obligation": "Record the adopted catalog revision, applicable rule IDs, project bindings and decision in Git. Preserve rule identities across revisions. The maintainer approves changes to obligations, thresholds, required checks and exceptions. Project settings may tighten policy with maintainer approval. A lower-level setting cannot silently weaken mandatory policy.",
+      "evidence": ["Versioned rule and project binding", "Affected scope, diff, reason and explicit maintainer decision for an amendment"],
+      "consequence": "Retain the previously approved policy while a proposed amendment is pending. Reject an unapproved override."
+    },
+    {
+      "id": "OWN-01",
+      "kind": "mandatory",
+      "owner": "maintainer",
+      "scope": "Ownership bindings for every dataset in a new project and the CI verdict for every write in the first greenfield profile, including indirect helpers",
+      "obligation": "Bind each dataset to one owning context. Only that context may write it directly. Another context may request a write through the owner's public operation. The build must establish the owner and authorize the writer for every possible write target. A shared database role is sufficient for this build-time guarantee.",
+      "evidence": ["Dataset-to-context binding and public operation", "Passing owner-write case and build rejection of a direct foreign write", "Verifiable target set for an indirect write", "After reassignment, a passing new-owner write and a failing former-owner write"],
+      "consequence": "A foreign write fails CI. CI also fails if the destination cannot be resolved or if any possible destination has no single identifiable owner. Correct a confirmed foreign write before acceptance. A greenfield project cannot carry it forward as debt."
+    },
+    {
+      "id": "DEP-01",
+      "kind": "mandatory",
+      "owner": "maintainer",
+      "scope": "Dependencies within and between declared architecture boundaries",
+      "obligation": "Follow project-approved inward dependency direction. Cross context boundaries through public contracts. Keep context dependencies acyclic, including cycles formed by different files within each context.",
+      "evidence": ["Project map of contexts, layers, permitted directions and public entries", "Allowed control, forbidden direction, internal import and context-cycle findings with source and target"],
+      "consequence": "A forbidden direction, cross-context internal import or dependency cycle fails the build."
+    },
+    {
+      "id": "BUD-01",
+      "kind": "configurable-budget",
+      "owner": "maintainer",
+      "scope": "A project binding for module complexity or coupling",
+      "obligation": "Record the module, metric definition, unit, threshold, comparison and severity. Start with warnings unless the maintainer already approved a hard standard. To promote an existing warning to a hard limit, require both calibration on actual project changes and explicit maintainer approval of the threshold and scope.",
+      "evidence": ["Versioned budget and measured value for the same scope and unit", "Independent reviewer's disposition and reasons for an ordinary warning", "Initial hard-standard approval or both calibration evidence and promotion decision"],
+      "consequence": "An exceeded warning calls for review. The independent reviewer may close it with reasons and brings changes to architectural obligations to the maintainer. An exceeded approved hard limit fails the build. Until both promotion prerequisites exist the warning remains in effect."
+    },
+    {
+      "id": "PAT-01",
+      "kind": "conditional-pattern",
+      "owner": "maintainer",
+      "scope": "A design that proposes an architectural pattern such as outbox or CQRS",
+      "obligation": "Tie the pattern choice to a project requirement and compare a viable alternative. For example, assess an outbox when a committed write must cause reliable delivery. Record the chosen guarantee and failure assumptions as design obligations.",
+      "evidence": ["Triggering requirement, alternatives, consequences and maintainer-approved design revision"],
+      "consequence": "An unjustified pattern choice returns to design review. Without the triggering requirement, the pattern creates no project obligation."
+    },
+    {
+      "id": "EVD-01",
+      "kind": "mandatory",
+      "owner": "maintainer",
+      "scope": "Any required mechanical check used for feature acceptance",
+      "obligation": "Associate the rule and reviewed revision with the tool version, inputs, command and observed result. Interpret the selected reporter's findings and confirm the applicable check ran. Distinguish an expected outcome in an example from a reproduced outcome.",
+      "evidence": ["Applicable rule and project scope", "Report and command result for the reviewed revision, with the checker's exit semantics"],
+      "consequence": "An absent, malformed, stale or inconclusive result makes verification incomplete and blocks acceptance. A reported mandatory violation blocks even when serialization exits successfully."
+    },
+    {
+      "id": "APR-01",
+      "kind": "mandatory",
+      "owner": "maintainer",
+      "scope": "Each feature before Apply under Manual Approval, including edits to approved obligations",
+      "obligation": "Obtain design review independent of the author and explicit maintainer approval of the applicable data owner, operation boundary and public guarantees across the exact design and contract parts and versions. Present alternatives, risks and known consequential questions in the brief. Discuss later discoveries when they surface. Preserve approval for an editorial change only when an independent reviewer records the exact diff and establishes equivalent permitted outcomes.",
+      "evidence": ["Obligation-to-artifact references with revisions and affected parts", "Independent design verdict, maintainer decision and rationale", "Exact diff and independent rationale when retaining approval after an editorial edit"],
+      "consequence": "Hold Apply until the reviewed obligations are approved. A material change or uncertain equivalence requires a renewed maintainer decision. An unrelated endpoint edit alone leaves the approved obligations intact."
+    },
+    {
+      "id": "EXC-01",
+      "kind": "mandatory",
+      "owner": "maintainer",
+      "scope": "A proposed or claimed exception to an applicable rule",
+      "obligation": "Record rule ID, reason, affected scope, duration and explicit maintainer decision. Default to one named change. A longer duration needs a separate maintainer decision, an accountable owner and a verifiable end condition. Check the original scope on each use. Greenfield foreign writes require correction before acceptance.",
+      "evidence": ["Exception record and approval matched to the current rule, scope, change and duration"],
+      "consequence": "Apply the unmodified rule outside the approved scope or duration. An implementer cannot approve or renew an exception."
+    },
+    {
+      "id": "REV-01",
+      "kind": "mandatory",
+      "owner": "maintainer",
+      "scope": "Independent implementation conformance review before feature acceptance",
+      "obligation": "Compare the actual diff, mandatory check results and domain behavior with the approved obligations. Inspect semantic shortcuts such as duplicating an owner's business rule in an adapter. Record evidence and the consequence of each deviation.",
+      "evidence": ["Approved obligations, reviewed implementation revision, diff and check results", "Independent verdict with the conflicting obligation and source locations for any confirmed deviation"],
+      "consequence": "A confirmed deviation holds acceptance until corrected and re-reviewed, or until a revised design is independently reviewed, approved and verified. Greenfield foreign writes must be fixed."
+    },
+    {
+      "id": "SYNC-01",
+      "kind": "mandatory",
+      "owner": "maintainer",
+      "scope": "After acceptance and before Archive when architecture records are affected",
+      "obligation": "Update affected architecture records with the resulting owner, boundary or contract and the reason for the change. Link the updated model to the versioned approval and conformance verdict. Preserve earlier decisions in Git.",
+      "evidence": ["Updated model entry and decision history", "Resolvable approval and review references at their final locations"],
+      "consequence": "Hold Archive until the model agrees with the accepted obligations and the decision can be traced."
+    }
+  ]
+}

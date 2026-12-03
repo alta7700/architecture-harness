@@ -1,0 +1,20 @@
+{
+  "title": "Synthetic library response contracts, C1",
+  "$defs": {
+    "CheckoutResponse": {
+      "type": "object",
+      "properties": {
+        "receiptId": { "type": "string" },
+        "title": { "type": "string" }
+      },
+      "required": ["receiptId", "title"]
+    },
+    "StatusResponse": {
+      "type": "object",
+      "properties": {
+        "healthy": { "type": "boolean", "description": "Service health" }
+      },
+      "required": ["healthy"]
+    }
+  }
+}

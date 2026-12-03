@@ -22,6 +22,10 @@ The roadmap records the order of decisions. Revisit the later milestones with th
 
 The maintainer [accepted the research and authorized the Constitution proposal](docs/adr/0002-research-acceptance.md). The [research record](docs/research/phase-1/README.md) links the findings and independent verdicts. Early greenfield tasks refine the workflow. The four-decision benchmark belongs to Validation and starts on the maintainer's maturity signal.
 
+## Phase 2 handoff
+
+On 2026-12-01 the maintainer accepted [Constitution revision 1 at 004fa2b](https://github.com/alta7700/architecture-harness/tree/004fa2bfc896b688b2ce3156256c447b9baaceb9/docs/constitution) after independent conformance review. The [archived verification](openspec/changes/archive/2026-12-01-define-project-constitution/verification.md) records the findings and corrections. Phase 3 translates those obligations into component boundaries, project bindings, analyzer contracts and a change workflow. A runnable core and a working reference profile follow in phases 4 and 5.
+
 ## After the greenfield reference works
 
 Brownfield adoption starts with read-only discovery, a reviewed baseline of existing debt and a ratchet against new violations. Later profiles may cover Rust for justified specialist use and Python or Go for existing systems. External profile extensions, stronger separation of authority, distributed-system checks and delivery infrastructure each need their own evidence and design. A database or web interface for the Harness would require a demonstrated need. Sequence these items after validation.
