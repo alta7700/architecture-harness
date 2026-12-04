@@ -1,5 +1,7 @@
 name: Delivery control
 on:
+  push:
+    paths: ['.github/workflows/delivery-control.yml']
   workflow_call:
     inputs:
       operation: {type: string, required: true}
@@ -18,8 +20,14 @@ on:
       ref: {type: string, description: 'Active release branch for abandonment'}
 permissions: {}
 jobs:
+  installed:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - run: echo 'Delivery control installed. Use workflow dispatch from the protected dev branch.'
   control:
-    if: github.ref == 'refs/heads/dev' && contains(fromJSON('["dev","test","prod"]'), inputs.target) && (inputs.operation != 'auto' || github.event_name == 'workflow_run')
+    if: github.event_name != 'push' && github.ref == 'refs/heads/dev' && contains(fromJSON('["dev","test","prod"]'), inputs.target) && (inputs.operation != 'auto' || github.event_name == 'workflow_run')
     runs-on: ubuntu-latest
     environment: ${{ inputs.target }}
     permissions: {contents: read}
