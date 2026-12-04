@@ -46,6 +46,7 @@ const control = (action, values = {}) =>
 const write = (p, value) => writeFileSync(p, JSON.stringify(value, null, 2) + '\n');
 const read = (p) => JSON.parse(readFileSync(p));
 const outcomes = [];
+const databases = new Map();
 call('git', ['clone', '--quiet', '--no-local', '--no-checkout', join(fixture, 'project'), project]);
 git('checkout', '--quiet', '--detach', rows.legacyHealthy);
 const remote = join(work, 'deployment.git');
@@ -66,6 +67,13 @@ async function view(lane, source, digest, features) {
   assert.equal(seen.digest, digest);
   assert.equal(seen.ready, true);
   assert.deepEqual(seen.features.toSorted(), features.toSorted());
+  assert.equal(seen.deviceCreatedStatus, 201);
+  assert.equal(seen.persistedDeviceStatus, 'active');
+  assert.equal(seen.duplicateDeviceStatus, 422);
+  assert.equal(seen.queueInfoStatus, features.includes(rows.features.a.id) ? 200 : 404);
+  assert.match(seen.database, /_test$/);
+  if (databases.has(lane)) assert.equal(seen.database, databases.get(lane));
+  databases.set(lane, seen.database);
   return seen;
 }
 function seedLegacy() {
@@ -187,10 +195,13 @@ async function promote(name, candidate, features) {
   outcomes.push({ stage: name, target: 'prod', observed: live });
 }
 try {
-  while (!existsSync(address)) {
+  const readyBy = Date.now() + 30_000;
+  while (!existsSync(address) && Date.now() < readyBy) {
     assert.equal(target.exitCode, null);
+    assert.equal(target.signalCode, null);
     await delay(50);
   }
+  assert(existsSync(address), 'The trial target did not publish its loopback address within 30 seconds');
   env.HARNESS_TRIAL_URL = readFileSync(address, 'utf8');
   const legacyDigest = seedLegacy();
   outcomes.push({
@@ -215,6 +226,7 @@ try {
   const returned = await stage('mode-back', 'dev', []);
   await promote('simple-mode', returned, []);
   const ledger = control('status');
+  assert.equal(new Set(databases.values()).size, 3, 'Verify the three live targets on separate databases');
   assert.equal(ledger.mode, 'simple');
   assert.equal(ledger.environments.prod.healthy.source, returned.source);
   assert.equal(ledger.candidates[trial.key].source, trial.source);
