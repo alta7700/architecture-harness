@@ -1,0 +1,60 @@
+{
+  "name": "workshop-checks",
+  "root": ".",
+  "targets": {
+    "contract": {
+      "command": "npm run contracts -- --check",
+      "inputs": [
+        "contract",
+        "shared"
+      ],
+      "cache": true
+    },
+    "service-types": {
+      "command": "tsc -p packages/service",
+      "inputs": [
+        "service",
+        "shared"
+      ],
+      "cache": true
+    },
+    "desk-types": {
+      "command": "tsc -p packages/desk",
+      "inputs": [
+        "desk",
+        "contract",
+        "shared"
+      ],
+      "cache": true,
+      "dependsOn": [
+        "contract"
+      ]
+    },
+    "desk-build": {
+      "command": "vite build packages/desk",
+      "inputs": [
+        "desk",
+        "contract",
+        "shared"
+      ],
+      "cache": true,
+      "dependsOn": [
+        "desk-types"
+      ],
+      "outputs": [
+        "{workspaceRoot}/packages/desk/dist"
+      ]
+    },
+    "intake-tests": {
+      "command": "npm test",
+      "inputs": [
+        "service",
+        "desk",
+        "contract",
+        "testInputs",
+        "shared"
+      ],
+      "cache": false
+    }
+  }
+}

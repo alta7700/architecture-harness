@@ -1,0 +1,56 @@
+{
+  "affected": {
+    "legacy": false
+  },
+  "defaultBase": "dev",
+  "neverConnectToCloud": true,
+  "namedInputs": {
+    "server": [
+      "{workspaceRoot}/apps/api/src/**/*"
+    ],
+    "web": [
+      "{workspaceRoot}/apps/web/src/**/*",
+      "{workspaceRoot}/apps/web/index.html"
+    ],
+    "contract": [
+      "{workspaceRoot}/apps/api/src/**/*",
+      "{workspaceRoot}/scripts/contracts.ts",
+      "{workspaceRoot}/contracts/openapi.json",
+      "{workspaceRoot}/apps/web/src/api.generated.ts"
+    ],
+    "db": [
+      "{workspaceRoot}/db/**/*",
+      "{workspaceRoot}/scripts/setup.ts"
+    ],
+    "support": [
+      "{workspaceRoot}/test/support/**/*"
+    ],
+    "tooling": [
+      "{workspaceRoot}/test/tooling/**/*"
+    ],
+    "scripts": [
+      "{workspaceRoot}/scripts/**/*"
+    ],
+    "tests": [
+      "{workspaceRoot}/test/**/*"
+    ],
+    "quality": [
+      "{workspaceRoot}/apps/**/*",
+      "{workspaceRoot}/scripts/**/*",
+      "{workspaceRoot}/test/**/*",
+      "{workspaceRoot}/db/**/*"
+    ],
+    "shared": [
+      "{workspaceRoot}/package.json",
+      "{workspaceRoot}/package-lock.json",
+      "{workspaceRoot}/apps/api/package.json",
+      "{workspaceRoot}/apps/web/package.json",
+      "{workspaceRoot}/apps/api/tsconfig.json",
+      "{workspaceRoot}/apps/web/tsconfig.json",
+      "{workspaceRoot}/biome.json",
+      "{workspaceRoot}/project.json",
+      "{workspaceRoot}/nx.json",
+      "{workspaceRoot}/.architecture/nx-tasks.json"
+    ]
+  }
+}

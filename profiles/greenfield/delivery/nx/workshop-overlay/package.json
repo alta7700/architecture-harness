@@ -1,0 +1,33 @@
+{
+  "name": "workshop-intake",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/service",
+    "packages/desk"
+  ],
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "scripts": {
+    "db:migrate": "node scripts/migrate.mjs",
+    "contracts": "node scripts/contracts.mjs",
+    "build": "tsc -p packages/service && tsc -p packages/desk && vite build packages/desk",
+    "start": "node packages/service/src/app/server.ts",
+    "desk": "vite --config packages/desk/vite.config.mjs packages/desk",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "node-pg-migrate": "9.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "@types/pg": "8.23.1",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "nx": "24.1.1",
+    "openapi-typescript": "7.13.0",
+    "typescript": "5.9.3",
+    "vite": "7.3.8"
+  }
+}
