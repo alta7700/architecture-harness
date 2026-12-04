@@ -98,8 +98,12 @@ try {
   await fault('dev',null);
   call('recover',{target:'dev'});
   assert.equal((await live('dev')).source,seed);
+  grant('first-healthy',seed,features);
   deploy(alt,'dev');
+  assert.equal(call('status',{}).grants['first-healthy'].bound,alt.key);
   deploy(both,'dev');
+  assert.equal(call('status',{}).grants['first-healthy'].bound,alt.key);
+  deploy(both,'prod',2,'first-healthy');
   deploy(both,'prod',2,'beta-only');
   assert.deepEqual((await live('dev')).features,['alpha','beta']);
   grant('both',seed,features);

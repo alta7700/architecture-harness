@@ -1,6 +1,6 @@
 // Synthetic qualification history. No fixture decision has authority over a consumer project.
 import { readFileSync, writeFileSync, mkdirSync, existsSync, renameSync } from 'node:fs';
-import { join, dirname } from 'node:path';
+import { join, dirname, isAbsolute } from 'node:path';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL, fileURLToPath } from 'node:url';
@@ -124,7 +124,18 @@ export async function build({ out, checker, mode, qualification }) {
     compositionVerifier: { ...pin, qualification: qualified },
   });
   const tooling = '.architecture/delivery-sources.json';
-  write(tooling, { 'scripts/release-build.mjs': sha(text('scripts/release-build.mjs')) });
+  const toolSources = { 'scripts/release-build.mjs': sha(text('scripts/release-build.mjs')) };
+  if (env.HARNESS_TRIAL_WORKFLOWS) {
+    assert(isAbsolute(env.HARNESS_TRIAL_WORKFLOWS), 'Use the absolute directory of the generated workflows');
+    for (const name of ['delivery-application.yml', 'delivery-verify.yml', 'delivery-control.yml']) {
+      const path = '.github/workflows/' + name;
+      const bytes = readFileSync(join(env.HARNESS_TRIAL_WORKFLOWS, name));
+      mkdirSync(dirname(join(project, path)), { recursive: true });
+      writeFileSync(join(project, path), bytes);
+      toolSources[path] = sha(bytes);
+    }
+  }
+  write(tooling, toolSources);
   const policy = json('.architecture/project.json');
   const nxFiles = git('ls-files', '--others', '--exclude-standard')
     .split('\n')

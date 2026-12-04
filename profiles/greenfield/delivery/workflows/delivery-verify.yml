@@ -67,6 +67,12 @@ jobs:
           test "$RESULT" = success
           tree=$(git -C project rev-parse "$SOURCE^{tree}")
           jq -e --arg b "$BASE" --arg s "$SOURCE" --arg t "$tree" '(.base == $b and .head == $s and .tree == $t and .verdict.exit == 0)' "$RUNNER_TEMP/upstream/application.json"
+      - name: Summarize selected tasks and mandatory checks
+        if: always()
+        env:
+          BASE: ${{ steps.event.outputs.base }}
+          SOURCE: ${{ steps.event.outputs.source }}
+        run: node kit/profiles/greenfield/delivery/summary.mjs "$RUNNER_TEMP/upstream" "$RUNNER_TEMP/verification" "$BASE" "$SOURCE"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with: {name: delivery-verification, path: '${{ runner.temp }}/verification/', if-no-files-found: warn}
@@ -115,6 +121,7 @@ jobs:
           TARGET: ${{ needs.verify.outputs.target }}
           PROVIDER_SHA: ${{ vars.HARNESS_PROVIDER_REVISION }}
           HARNESS_PROVIDER_IMAGE: ${{ vars.HARNESS_PROVIDER_IMAGE }}
+          HARNESS_STATE_DEPLOY_KEY: ${{ secrets.HARNESS_STATE_DEPLOY_KEY }}
           HARNESS_STATE_TOKEN: ${{ secrets.HARNESS_STATE_TOKEN }}
           HARNESS_DEPLOY_CREDENTIAL: ${{ secrets.HARNESS_DEPLOY_CREDENTIAL }}
         run: |
@@ -123,10 +130,10 @@ jobs:
           export HARNESS_DEPLOY_PROVIDER="$PWD/provider/.delivery/provider"
           gh run download "$UPSTREAM_RUN" -R "$GITHUB_REPOSITORY" -n delivery-application -D "$RUNNER_TEMP/application"
           gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n delivery-verification -D "$RUNNER_TEMP/verification"
-          test -n "$HARNESS_PROVIDER_IMAGE" && test -n "$HARNESS_STATE_TOKEN"
-          export GH_TOKEN="$HARNESS_STATE_TOKEN" GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=credential.helper GIT_CONFIG_VALUE_0='!gh auth git-credential'
+          test -n "$HARNESS_PROVIDER_IMAGE"
+          source kit/profiles/greenfield/delivery/git-identity.sh
           release=kit/profiles/greenfield/delivery/release.mjs
-          node "$release" register --project project --ref "$REF" --application "$RUNNER_TEMP/application/application.json" --composition "$RUNNER_TEMP/verification/composition.json" --artifact "$RUNNER_TEMP/application/candidate.tar" > "$RUNNER_TEMP/certified.json"
+          node "$release" register --project project --ref "$REF" --application "$RUNNER_TEMP/application/application.json" --composition "$RUNNER_TEMP/verification/composition.json" --artifact "$RUNNER_TEMP/application/candidate.tar" --build "$RUNNER_TEMP/application/build.json" > "$RUNNER_TEMP/certified.json"
           key=$(jq -er .key "$RUNNER_TEMP/certified.json")
           echo "key=$key" >> "$GITHUB_OUTPUT"
           node "$release" deploy --project project --target "$TARGET" --candidate "$key"

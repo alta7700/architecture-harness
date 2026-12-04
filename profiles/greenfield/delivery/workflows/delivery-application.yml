@@ -50,19 +50,7 @@ jobs:
           POLICY: ${{ steps.event.outputs.policy }}
         run: |
           set -euo pipefail
-          kit="$PWD/kit/profiles/greenfield/delivery"
-          mkdir "$RUNNER_TEMP/application"
-          node "$kit/guard.mjs" project "$POLICY" "$SOURCE"
-          (cd project && npm ci --include=dev --ignore-scripts && npm run db:migrate)
-          npm install --prefix "$RUNNER_TEMP/browser" --ignore-scripts playwright@1.63.0
-          "$RUNNER_TEMP/browser/node_modules/.bin/playwright" install --with-deps chromium
-          export WORKSHOP_BROWSER_MODULE="$RUNNER_TEMP/browser/node_modules/playwright"
-          full=()
-          if [[ "$GITHUB_EVENT_NAME" == push && "$BASE" == "$SOURCE" ]]; then full=(--full); fi
-          node "$kit/nx/run.mjs" "${full[@]}" --project project --policy "$POLICY" --base "$BASE" --head "$SOURCE" --report "$RUNNER_TEMP/application/application.json"
-          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
-            node "$kit/package.mjs" project "$SOURCE" "$RUNNER_TEMP/application/candidate.tar"
-          fi
+          bash kit/profiles/greenfield/delivery/hosted.sh project "$RUNNER_TEMP/application"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:

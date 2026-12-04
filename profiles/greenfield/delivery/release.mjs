@@ -5,7 +5,7 @@ import { adoptedSettings, git, hash, owner, readJson, requireThat as must, sha }
 import { loadLedger, remoteTip, saveLedger } from './ledger.mjs';
 import { observation, provider } from './provider.mjs';
 
-const strings = ['project','policy','baseline','source','ref','application','composition','artifact','candidate','intent','target','grant'];
+const strings = ['project','policy','baseline','source','ref','application','composition','artifact','build','candidate','intent','target','grant'];
 const {positionals:[action],values:v} = parseArgs({allowPositionals:true,options:Object.fromEntries(strings.map(k=>[k,{type:'string'}]))});
 const project = realpathSync(v.project ?? '.');
 const environmentNames = ['dev','test','prod'];
@@ -32,6 +32,15 @@ function exactGrant(grant,candidate,state) {
     grant.features === featureSet(candidate.features) && (!grant.bound || grant.bound === candidate.key) &&
     (!grant.candidate || grant.candidate === candidate.key);
 }
+function bindHealthyGrants(state) {
+  const target = state.mode === 'simple' ? 'dev' : 'test';
+  const env = state.environments[target];
+  const candidate = state.candidates[env.healthy?.key];
+  if (env.pending || !candidate?.eligible || candidate.policy !== state.policy || candidate.baseline !== prodBase(state)) return;
+  if (target === 'test' && candidate.ref !== state.activeRelease) return;
+  for (const grant of Object.values(state.grants))
+    if (!grant.bound && exactGrant(grant,candidate,state)) grant.bound = candidate.key;
+}
 function liveRequest(record) {
   return {target:record.target,operation:record.operation,source:record.source,digest:record.digest,fence:record.fence};
 }
@@ -44,6 +53,7 @@ function markHealthy(state,record,observed) {
   env.pending = null;
   env.lastFailure = null;
   if (record.target === 'prod') state.activeRelease = null;
+  else bindHealthyGrants(state);
 }
 function checkedRef(state,candidate) {
   must(remoteTip(project,'refs/heads/' + candidate.ref) === candidate.source,'Source branch has advanced');
@@ -121,6 +131,10 @@ async function main() {
     featureSet(features);
     must(statSync(v.artifact).isFile() && statSync(v.artifact).size > 0,'Missing immutable build output');
     const digest = 'sha256:' + hash(readFileSync(v.artifact));
+    if (v.build) {
+      const build = readJson(v.build);
+      must(build.source === source && build.tree === tree && build.digest === digest,'Build receipt differs from the verified tree or artifact');
+    }
     const key = hash(JSON.stringify([state.policy,baseline,v.ref,source,digest,featureSet(features)]));
     if (state.candidates[key]) return state.candidates[key];
     const archive = realpathSync(v.artifact);
@@ -160,6 +174,7 @@ async function main() {
       must(JSON.stringify(original) === JSON.stringify(next),'This authorization already has different contents');
     } else {
       state.grants[request.id] = {...next,bound:null};
+      bindHealthyGrants(state);
       saveLedger(project,snapshot,state,'Authorize ' + request.id + ' by ' + actor);
     }
     return {grant:request.id,...state.grants[request.id]};

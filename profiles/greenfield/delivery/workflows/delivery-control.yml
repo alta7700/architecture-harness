@@ -32,6 +32,7 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with: {node-version: 24.18.0}
       - env:
+          GH_TOKEN: ${{ github.token }}
           OP: ${{ inputs.operation }}
           TARGET: ${{ inputs.target }}
           POLICY: ${{ inputs.policy }}
@@ -44,14 +45,15 @@ jobs:
           HARNESS_RELEASE_OWNERS: ${{ vars.HARNESS_RELEASE_OWNERS }}
           PROVIDER_SHA: ${{ vars.HARNESS_PROVIDER_REVISION }}
           HARNESS_PROVIDER_IMAGE: ${{ vars.HARNESS_PROVIDER_IMAGE }}
+          HARNESS_STATE_DEPLOY_KEY: ${{ secrets.HARNESS_STATE_DEPLOY_KEY }}
           HARNESS_STATE_TOKEN: ${{ secrets.HARNESS_STATE_TOKEN }}
           HARNESS_DEPLOY_CREDENTIAL: ${{ secrets.HARNESS_DEPLOY_CREDENTIAL }}
         run: |
           set -euo pipefail
           [[ "$PROVIDER_SHA" =~ ^[0-9a-f]{40}$ && "$(git -C provider rev-parse HEAD)" == "$PROVIDER_SHA" ]]
           export HARNESS_DEPLOY_PROVIDER="$PWD/provider/.delivery/provider"
-          test -n "$HARNESS_PROVIDER_IMAGE" && test -n "$HARNESS_STATE_TOKEN"
-          export GH_TOKEN="$HARNESS_STATE_TOKEN" GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=credential.helper GIT_CONFIG_VALUE_0='!gh auth git-credential'
+          test -n "$HARNESS_PROVIDER_IMAGE"
+          source kit/profiles/greenfield/delivery/git-identity.sh
           release=(node kit/profiles/greenfield/delivery/release.mjs)
           case "$OP" in
             status) "${release[@]}" status --project project ;;

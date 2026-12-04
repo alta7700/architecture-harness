@@ -1,0 +1,25 @@
+#!/bin/bash
+set -euo pipefail
+umask 022
+# /kit and /input are read-only. Only the supervisor can write /result.
+export WORKSHOP_BROWSER_MODULE=/opt/browser/node_modules/playwright
+export HARNESS_TASK_UID=1000
+cp -R --no-preserve=ownership /input /tmp/project.git
+git --git-dir=/tmp/project.git rev-parse --verify "$SOURCE^{commit}"
+mkdir -p /tmp/migration /tmp/application-home /tmp/build
+git --git-dir=/tmp/project.git archive "$SOURCE" | tar -xf - -C /tmp/migration
+chown -R 1000:1000 /tmp/migration /tmp/application-home /tmp/build
+run_application=(setpriv --reuid=1000 --regid=1000 --clear-groups --no-new-privs env -i
+  "PATH=$PATH" HOME=/tmp/application-home CI=true "DATABASE_URL=$DATABASE_URL")
+(cd /tmp/migration && "${run_application[@]}" npm ci --include=dev --ignore-scripts --no-audit --no-fund && "${run_application[@]}" npm run db:migrate)
+extra=()
+if [[ "$BASE" == "$SOURCE" && "$EVENT" == push ]]; then extra=(--full); fi
+node /kit/nx/run.mjs --project /tmp/project.git --base "$BASE" --head "$SOURCE" --policy "$POLICY" \
+  --report /result/application.json "${extra[@]}"
+if [[ "$EVENT" == push ]]; then
+  "${run_application[@]}" GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe.directory 'GIT_CONFIG_VALUE_0=*' \
+    node /kit/package.mjs /tmp/project.git "$SOURCE" /tmp/build/candidate.tar
+  test -f /tmp/build/candidate.tar && test ! -L /tmp/build/candidate.tar
+  install -m 0644 /tmp/build/candidate.tar /result/candidate.tar
+  node /kit/build-receipt.mjs /result "$SOURCE" "$(git --git-dir=/tmp/project.git rev-parse "$SOURCE^{tree}")"
+fi
