@@ -12,6 +12,7 @@ const { values } = parseArgs({
     out: { type: 'string' },
     mode: { type: 'string', default: 'release' },
     prepare: { type: 'boolean' },
+    qualification: { type: 'string' },
     cases: { type: 'string' },
   },
 });
@@ -19,6 +20,8 @@ const checker = resolve(values.checker ?? process.env.HARNESS_CHECKER),
   out = resolve(values.out),
   mode = values.mode;
 assert(['simple', 'release'].includes(mode));
+if (values.qualification && existsSync(join(out, 'checkpoints.json')))
+  throw Error('Use a new rehearsal directory when installing a qualification receipt');
 const root = fileURLToPath(new URL('.', import.meta.url));
 mkdirSync(out, { recursive: true });
 const rows = existsSync(join(out, 'checkpoints.json'))
@@ -27,8 +30,9 @@ const rows = existsSync(join(out, 'checkpoints.json'))
       out,
       checker,
       mode,
-      qualification:
-        'Disposable qualification vectors in profiles/greenfield/delivery/composition/replay.mjs; certification of consumer adoption remains project-owned.',
+      qualification: values.qualification
+        ? JSON.parse(readFileSync(resolve(values.qualification)))
+        : 'Disposable qualification vectors in profiles/greenfield/delivery/composition/replay.mjs; certification of consumer adoption remains project-owned.',
     });
 assert.equal(rows.mode, mode);
 if (values.prepare) {
@@ -43,6 +47,7 @@ const expected = {
   foreign: 1,
   unknown: 2,
   settings: 1,
+  pruned: 1,
   unaccounted: 1,
   stale: 2,
   unsupported: 2,
@@ -128,6 +133,18 @@ for (const name of cases) {
         (f) => f.actor === null && f.table === 'repairs.tickets',
       ),
     );
+  if (name === 'pruned') {
+    assert(
+      report.integrated.policyFindings.some(
+        (row) => row.rule === 'GOV-01' && row.location === '.architecture/project.json',
+      ),
+    );
+    assert(
+      report.integrated.adapterResults.some(
+        (row) => row.check === 'postgres-write-ownership' && row.rawExit === 0,
+      ),
+    );
+  }
   if (name === 'settings') assert(report.integrated.policyFindings.some((f) => f.rule === 'GOV-01'));
   if (name === 'unaccounted')
     assert(report.verdict.blocking.includes('Combined tree contains an unaccounted change'));

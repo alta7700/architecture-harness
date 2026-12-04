@@ -4,7 +4,7 @@ Use the single-change starter for each feature's design and acceptance. Use the 
 
 ## Adopt version 1.0.0
 
-Check out the trusted Harness tool revision in a separate directory and install its legacy checker with the [starter](../../start/README.md). Run `node profiles/greenfield/delivery/composition/verify.mjs --pin` there. The digest covers the verifier entry point and its adapter to the historical distribution. The project still pins both accepted npm packages and the installed analyzer contents.
+Check out the trusted Harness tool revision in a separate directory and install its legacy checker with the [starter](../../start/README.md). Run `node profiles/greenfield/delivery/composition/verify.mjs --pin` there. The digest covers the verifier entry point, its rules for selecting the trusted baseline and its adapter to the historical distribution. The project still pins both accepted npm packages and the installed analyzer contents.
 
 Have an independent reviewer qualify this version against the reproduction cases below. Record the version, exact digest, reviewer and evidence in a project-owned qualification file. The maintainer adopts that file and the delivery configuration in the protected inputs of the project origin. For example, add `.architecture/delivery.json` and `.architecture/composition-qualification.json` to `greenfield.protectedInputs`. The latter contains this shape.
 
@@ -41,7 +41,7 @@ node profiles/greenfield/delivery/composition/verify.mjs \
   --manifest "$TRUSTED_MANIFEST" --output "$REPORT"
 ```
 
-The version 1 manifest contains `schemaVersion`, `baseline`, `source`, `mode` and a nonempty ordered `features` array. Use the release mode from the adopted origin. For each feature supply its OpenSpec `id`, original `approval`, `implementation` and exact integrated Git input `head`. Supply `verdict` and `acceptance` for production eligibility. Full Git IDs are required. The fixture retains complete worked manifests, including A+B on dev and B alone on release.
+The version 1 manifest contains `schemaVersion`, `baseline`, `source`, `mode` and an ordered `features` array. The list is empty only for the verified initial application or a verified policy-only transition. Use the release mode from the adopted origin. For each feature supply its OpenSpec `id`, original `approval`, `implementation` and exact integrated Git input `head`. Supply `verdict` and `acceptance` for production eligibility. Full Git IDs are required. The fixture retains complete worked manifests, including A+B on dev and B alone on release.
 
 The verifier reruns the pinned CLI on each original approval and implementation pair and the original conformance gate when a verdict is present. It reconstructs the full Git tree from declared inputs, verifies the source against the trusted policy, and runs structural, ownership, budget, transaction and HTTP checks on that exact source. It verifies the original approved obligations under their own change IDs. The full legacy and joint reports are embedded in its JSON output. Exit 0 means these checks passed, 1 means a known violation, and 2 means verification is incomplete. A dev-only candidate can pass checks with `eligibleForProduction: false`.
 
@@ -71,3 +71,5 @@ For the first opt-in of a main-based legacy project with a live deployment, keep
 For a second release with the same settings, the trusted policy SHA can be an ancestor of the healthy source. The verifier checks the policy still applies and reconstructs from the actual healthy tree. Archived feature tips are accepted through the optional `feature.archive` field. Set `head` to that exact archive revision. The original archive gate checks the feature's model and canonical requirements, and the verifier restricts the post-acceptance delta to that feature's lifecycle artifacts.
 
 For opted-in consumers, supply the explicit feature ID for their original single-change commands, for example `run.mjs apply --project "$PROJECT" --checker "$HARNESS_CHECKER" --base "$FEATURE_APPROVAL" --head "$FEATURE_APPROVAL" --change "$CHANGE"`. The controller publishes the selected feature records in its trusted manifest. A shared mutable active-change file cannot describe two concurrent amendments; its existing main-based workflow remains available to legacy consumers.
+
+To exercise a fresh project opt-in after qualification, add `--qualification FILE` to the first replay invocation in a new directory. The supplied independent decision must identify the exact installed version and digest. Its receipt becomes a protected project input before the fixture admits any feature. Omitting this flag builds the separate synthetic role records used to qualify the verifier itself.

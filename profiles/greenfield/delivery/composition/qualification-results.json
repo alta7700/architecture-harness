@@ -1,0 +1,382 @@
+{
+  "codeRevision": "28dcb30fdd49f4da9b6013aa334da44ed6c325e5",
+  "legacyProducer": "7cf05a25588643a894a562ae9a52cb348cf24f7f",
+  "normalization": "Apply the installed portableReport to each integrated, original, bootstrap and previousBaseline report; hash the resulting complete composition report with the installed canonical digest.",
+  "cases": [
+    {
+      "fixtureMode": "release",
+      "case": "a",
+      "baseline": "77fcd83adee0a33b94bc7bb15fe6671d2f15e2ef",
+      "policy": "77fcd83adee0a33b94bc7bb15fe6671d2f15e2ef",
+      "source": "23af74aba1a26de4ad88d59eb711796592f24b0d",
+      "exit": 0,
+      "eligibleForProduction": true,
+      "portableReportSha256": "aa8e36383fd2af625a3dbbf021fdd8c948f40ce412461728a1838b5f0c0b75d4"
+    },
+    {
+      "fixtureMode": "release",
+      "case": "b",
+      "baseline": "77fcd83adee0a33b94bc7bb15fe6671d2f15e2ef",
+      "policy": "77fcd83adee0a33b94bc7bb15fe6671d2f15e2ef",
+      "source": "29b9160f1bdf1646343af95f6aa816591f148f87",
+      "exit": 0,
+      "eligibleForProduction": true,
+      "portableReportSha256": "8a142970c5ff413aa2af34e252731d12a271901eceff183a660c6ec0fb46dd22"
+    },
+    {
+      "fixtureMode": "release",
+      "case": "ab",
+      "baseline": "77fcd83adee0a33b94bc7bb15fe6671d2f15e2ef",
+      "policy": "77fcd83adee0a33b94bc7bb15fe6671d2f15e2ef",
+      "source": "c634b3fecd4a20a1190f307183b8cfae6b1b0684",
+      "exit": 0,
+      "eligibleForProduction": true,
+      "portableReportSha256": "fb4935a912ccffedb3ee98a637a488d16f9711b48413ed488372521926584d2b"
+    },
+    {
+      "fixtureMode": "release",
+      "case": "collision",
+      "baseline": "77fcd83adee0a33b94bc7bb15fe6671d2f15e2ef",
+      "policy": "77fcd83adee0a33b94bc7bb15fe6671d2f15e2ef",
+      "source": "9142a36679044ea95fb5289ab8110d3eb33e4751",
+      "exit": 2,
+      "eligibleForProduction": false,
+      "portableReportSha256": "c7b47ebdcb0d64eb1a7047a4fbb6f11ab749fdcd2aacfe787115005093a9b5ea"
+    },
+    {
+      "fixtureMode": "release",
+      "case": "unsupported",
+      "baseline": "77fcd83adee0a33b94bc7bb15fe6671d2f15e2ef",
+      "policy": "77fcd83adee0a33b94bc7bb15fe6671d2f15e2ef",
+      "source": "6e073b6aa6fd60df97a89a6f727e77233318e18f",
+      "exit": 2,
+      "eligibleForProduction": false,
+      "portableReportSha256": "f445547400906497f044b3fefc3bd4dd295d6145bec2fba3af308f6c9a02b462"
+    },
+    {
+      "fixtureMode": "release",
+      "case": "dev-only",
+      "baseline": "77fcd83adee0a33b94bc7bb15fe6671d2f15e2ef",
+      "policy": "77fcd83adee0a33b94bc7bb15fe6671d2f15e2ef",
+      "source": "6f826cb29b0528a6bb3ef867d5d463d6b90229b2",
+      "exit": 0,
+      "eligibleForProduction": false,
+      "portableReportSha256": "9a4b43633b54d351000486cdb6831b7b2c55083ef0d7cff61c05e69ac7fcdaab"
+    },
+    {
+      "fixtureMode": "release",
+      "case": "receipt-outside",
+      "baseline": "77fcd83adee0a33b94bc7bb15fe6671d2f15e2ef",
+      "policy": "77fcd83adee0a33b94bc7bb15fe6671d2f15e2ef",
+      "source": "6f826cb29b0528a6bb3ef867d5d463d6b90229b2",
+      "exit": 0,
+      "eligibleForProduction": false,
+      "portableReportSha256": "3bcdc90b4ad6216580e4d79c2bfd67dac04b691baf73354c321fd8d28a1a37da"
+    },
+    {
+      "fixtureMode": "release",
+      "case": "bootstrap",
+      "baseline": "77fcd83adee0a33b94bc7bb15fe6671d2f15e2ef",
+      "policy": "77fcd83adee0a33b94bc7bb15fe6671d2f15e2ef",
+      "source": "77fcd83adee0a33b94bc7bb15fe6671d2f15e2ef",
+      "exit": 0,
+      "eligibleForProduction": true,
+      "portableReportSha256": "d11bff2d7808e1ece9f23f6a67614d14d958b5c17faf5a6c4d7a1b72ba76b09b"
+    },
+    {
+      "fixtureMode": "release",
+      "case": "empty-divergent",
+      "baseline": "77fcd83adee0a33b94bc7bb15fe6671d2f15e2ef",
+      "policy": "77fcd83adee0a33b94bc7bb15fe6671d2f15e2ef",
+      "source": "23af74aba1a26de4ad88d59eb711796592f24b0d",
+      "exit": 2,
+      "eligibleForProduction": false,
+      "portableReportSha256": "348c4d423db85e7f344bd082af0634d7c9254ee4231efa6ee62ed59a9323bc27"
+    },
+    {
+      "fixtureMode": "release",
+      "case": "next",
+      "baseline": "23af74aba1a26de4ad88d59eb711796592f24b0d",
+      "policy": "77fcd83adee0a33b94bc7bb15fe6671d2f15e2ef",
+      "source": "c634b3fecd4a20a1190f307183b8cfae6b1b0684",
+      "exit": 0,
+      "eligibleForProduction": true,
+      "portableReportSha256": "4f42a515c9d5b5c14da74116ebdd510269d4c8e94535c4125112933869dbde92"
+    },
+    {
+      "fixtureMode": "release",
+      "case": "next-collision",
+      "baseline": "23af74aba1a26de4ad88d59eb711796592f24b0d",
+      "policy": "77fcd83adee0a33b94bc7bb15fe6671d2f15e2ef",
+      "source": "9142a36679044ea95fb5289ab8110d3eb33e4751",
+      "exit": 2,
+      "eligibleForProduction": false,
+      "portableReportSha256": "f66a0b85330c93f814e2aebb03f3b7fbd0147f187cea701e0fac7b0c46457ecf"
+    },
+    {
+      "fixtureMode": "release",
+      "case": "first-opt-in",
+      "baseline": "b3e991c708a858243c90f3d7a422676d1aa311c8",
+      "policy": "77fcd83adee0a33b94bc7bb15fe6671d2f15e2ef",
+      "source": "77fcd83adee0a33b94bc7bb15fe6671d2f15e2ef",
+      "exit": 0,
+      "eligibleForProduction": true,
+      "portableReportSha256": "76ab7ace22e31d93356f50c737ab602ecc19898cf75a95616e013dde65cfbc22"
+    },
+    {
+      "fixtureMode": "release",
+      "case": "archived-b",
+      "baseline": "77fcd83adee0a33b94bc7bb15fe6671d2f15e2ef",
+      "policy": "77fcd83adee0a33b94bc7bb15fe6671d2f15e2ef",
+      "source": "afb42cf817db3a7bfda6fd7e35313ff1996a4b0a",
+      "exit": 0,
+      "eligibleForProduction": true,
+      "portableReportSha256": "7c5b89beb2c766efa02d38236416ad1f91b3c4919325963c5e2c4094795669d3"
+    },
+    {
+      "fixtureMode": "release",
+      "case": "mode-forward",
+      "baseline": "77fcd83adee0a33b94bc7bb15fe6671d2f15e2ef",
+      "policy": "eb7fe124275393f65fc730be8acd27047fb92e34",
+      "source": "eb7fe124275393f65fc730be8acd27047fb92e34",
+      "exit": 0,
+      "eligibleForProduction": true,
+      "portableReportSha256": "d4b3af91a35ae811c5cf5803c06384faa1cecdaa638a0f2c4baaecb84d677942"
+    },
+    {
+      "fixtureMode": "release",
+      "case": "switched-a",
+      "baseline": "77fcd83adee0a33b94bc7bb15fe6671d2f15e2ef",
+      "policy": "eb7fe124275393f65fc730be8acd27047fb92e34",
+      "source": "1f28dcb6cc867989a8dd91753920cc0489e499e2",
+      "exit": 0,
+      "eligibleForProduction": true,
+      "portableReportSha256": "9eba552769268340e9872ca4d9d106a797958aecbb0aa7c07b03ee1b653639ae"
+    },
+    {
+      "fixtureMode": "release",
+      "case": "mode-back",
+      "baseline": "eb7fe124275393f65fc730be8acd27047fb92e34",
+      "policy": "62691bb5d372ea1da640d7452a6a9bbf3c08f67c",
+      "source": "62691bb5d372ea1da640d7452a6a9bbf3c08f67c",
+      "exit": 0,
+      "eligibleForProduction": true,
+      "portableReportSha256": "7909e6bd875f8787dd598848ce58acf75dc66ce7606843f006c0a6bed62ec105"
+    },
+    {
+      "fixtureMode": "release",
+      "case": "mode-again",
+      "baseline": "62691bb5d372ea1da640d7452a6a9bbf3c08f67c",
+      "policy": "64ad3cdc93c2f8f03807d985f5f612ae8661a390",
+      "source": "64ad3cdc93c2f8f03807d985f5f612ae8661a390",
+      "exit": 0,
+      "eligibleForProduction": true,
+      "portableReportSha256": "7c5067a0c5292e476ea92ef756cb4b416e0c1231553984952015c376207bb563"
+    },
+    {
+      "fixtureMode": "release",
+      "case": "foreign",
+      "baseline": "77fcd83adee0a33b94bc7bb15fe6671d2f15e2ef",
+      "policy": "77fcd83adee0a33b94bc7bb15fe6671d2f15e2ef",
+      "source": "ad5f7213293f4db121a348448228d384b6c5c10c",
+      "exit": 1,
+      "eligibleForProduction": false,
+      "portableReportSha256": "e0dbd22b038f70770be0be11ba9a6427c5d1228145c404131389636065335988"
+    },
+    {
+      "fixtureMode": "release",
+      "case": "unknown",
+      "baseline": "77fcd83adee0a33b94bc7bb15fe6671d2f15e2ef",
+      "policy": "77fcd83adee0a33b94bc7bb15fe6671d2f15e2ef",
+      "source": "7352546649d0bbbab5577e104819d42d76592c33",
+      "exit": 2,
+      "eligibleForProduction": false,
+      "portableReportSha256": "a97d07d4c3ca4eee671b6540e79899ea775ff0bed7836025e706bfd37ce0642c"
+    },
+    {
+      "fixtureMode": "release",
+      "case": "settings",
+      "baseline": "77fcd83adee0a33b94bc7bb15fe6671d2f15e2ef",
+      "policy": "77fcd83adee0a33b94bc7bb15fe6671d2f15e2ef",
+      "source": "e7dca498d03ec9c56ce38739b42f102c67eed2e1",
+      "exit": 1,
+      "eligibleForProduction": false,
+      "portableReportSha256": "0678d1c37331fb921ace4bf9f9678420204b94386e88752c54503c1e16c738a3"
+    },
+    {
+      "fixtureMode": "release",
+      "case": "unaccounted",
+      "baseline": "77fcd83adee0a33b94bc7bb15fe6671d2f15e2ef",
+      "policy": "77fcd83adee0a33b94bc7bb15fe6671d2f15e2ef",
+      "source": "33e723bb3cb14e444e68cea982e58043ba58b5db",
+      "exit": 1,
+      "eligibleForProduction": false,
+      "portableReportSha256": "71359093f03b6f5d1bf4f026838fd48b260ec47670ae27f71d7014a79b3e74fe"
+    },
+    {
+      "fixtureMode": "release",
+      "case": "first-with-code",
+      "baseline": "b3e991c708a858243c90f3d7a422676d1aa311c8",
+      "policy": "23af74aba1a26de4ad88d59eb711796592f24b0d",
+      "source": "23af74aba1a26de4ad88d59eb711796592f24b0d",
+      "exit": 2,
+      "eligibleForProduction": false,
+      "portableReportSha256": "d889a554976f8428839787744dc44792c1ec773935a60f9ead093991e2d12809"
+    },
+    {
+      "fixtureMode": "release",
+      "case": "stale",
+      "baseline": "77fcd83adee0a33b94bc7bb15fe6671d2f15e2ef",
+      "policy": "77fcd83adee0a33b94bc7bb15fe6671d2f15e2ef",
+      "source": "23af74aba1a26de4ad88d59eb711796592f24b0d",
+      "exit": 2,
+      "eligibleForProduction": false,
+      "portableReportSha256": "630d651c6632bb0030a4ac6905a4b94cd6640383b028eaa3866c233027c7b027"
+    },
+    {
+      "fixtureMode": "release",
+      "case": "pruned",
+      "baseline": "77fcd83adee0a33b94bc7bb15fe6671d2f15e2ef",
+      "policy": "77fcd83adee0a33b94bc7bb15fe6671d2f15e2ef",
+      "source": "b9243d213c19485d4550bce7d49dd72618f872f4",
+      "exit": 1,
+      "eligibleForProduction": false,
+      "portableReportSha256": "cbaab46c998eb2309196578b7f7e2175730ed7f55d3527c89652f6c6126a2aa3"
+    },
+    {
+      "fixtureMode": "simple",
+      "case": "bootstrap",
+      "baseline": "ee4463c7489cbc2f9b02deda20627e8e2207a65c",
+      "policy": "ee4463c7489cbc2f9b02deda20627e8e2207a65c",
+      "source": "ee4463c7489cbc2f9b02deda20627e8e2207a65c",
+      "exit": 0,
+      "eligibleForProduction": true,
+      "portableReportSha256": "71949a78b199be6a3432fa05cd024f785671a9bd58534a0f43cfd934a8e1c5da"
+    },
+    {
+      "fixtureMode": "simple",
+      "case": "a",
+      "baseline": "ee4463c7489cbc2f9b02deda20627e8e2207a65c",
+      "policy": "ee4463c7489cbc2f9b02deda20627e8e2207a65c",
+      "source": "22755a48779a32f8e609bb82ec7ac5eede69dc97",
+      "exit": 0,
+      "eligibleForProduction": true,
+      "portableReportSha256": "e00f3ccf291782467296cd0bf2d0618cdd3e63fe7c77eaedff2cfccf79786582"
+    },
+    {
+      "fixtureMode": "simple",
+      "case": "ab",
+      "baseline": "ee4463c7489cbc2f9b02deda20627e8e2207a65c",
+      "policy": "ee4463c7489cbc2f9b02deda20627e8e2207a65c",
+      "source": "05421cc4518e9f353a082ba62ca083936ef693bc",
+      "exit": 0,
+      "eligibleForProduction": true,
+      "portableReportSha256": "fa6a65f5bf009daccea579812144d67f6cd2fd64ab60180f571babb63159d47c"
+    },
+    {
+      "fixtureMode": "simple",
+      "case": "b",
+      "baseline": "ee4463c7489cbc2f9b02deda20627e8e2207a65c",
+      "policy": "ee4463c7489cbc2f9b02deda20627e8e2207a65c",
+      "source": "708dc948c9ac3ed5ce7ac273f6ca3bcc053140e6",
+      "exit": 0,
+      "eligibleForProduction": true,
+      "portableReportSha256": "aff8af4f9623480a4bf774a2cd96bd834b1ea142153a6712738f1246af690a50"
+    },
+    {
+      "fixtureMode": "simple",
+      "case": "mode-forward",
+      "baseline": "ee4463c7489cbc2f9b02deda20627e8e2207a65c",
+      "policy": "c0237cedd22663a5c3c5f59a40a86ad0d32699cd",
+      "source": "c0237cedd22663a5c3c5f59a40a86ad0d32699cd",
+      "exit": 0,
+      "eligibleForProduction": true,
+      "portableReportSha256": "49bdf2e6e413b855069a46c5457e207a078468d397629d931ab8dd9975ad851f"
+    },
+    {
+      "fixtureMode": "simple",
+      "case": "mode-back",
+      "baseline": "c0237cedd22663a5c3c5f59a40a86ad0d32699cd",
+      "policy": "230da94a46e9c11aa624f52198da0b6cd01b69d7",
+      "source": "230da94a46e9c11aa624f52198da0b6cd01b69d7",
+      "exit": 0,
+      "eligibleForProduction": true,
+      "portableReportSha256": "fc5bba5e809143af3f741632693e7fe6961fe5837fc3dd51fd58214ebfd63cbd"
+    },
+    {
+      "fixtureMode": "simple",
+      "case": "first-opt-in",
+      "baseline": "b3e991c708a858243c90f3d7a422676d1aa311c8",
+      "policy": "ee4463c7489cbc2f9b02deda20627e8e2207a65c",
+      "source": "ee4463c7489cbc2f9b02deda20627e8e2207a65c",
+      "exit": 0,
+      "eligibleForProduction": true,
+      "portableReportSha256": "320076214d9d41870819b7584ae5c6ea89de97f958290bb6c58e69562efbd54e"
+    }
+  ],
+  "independentlyReproduced": {
+    "first-opt-in": "76ab7ace22e31d93356f50c737ab602ecc19898cf75a95616e013dde65cfbc22",
+    "switched-a": "9eba552769268340e9872ca4d9d106a797958aecbb0aa7c07b03ee1b653639ae",
+    "receipt-outside": "3bcdc90b4ad6216580e4d79c2bfd67dac04b691baf73354c321fd8d28a1a37da",
+    "next-collision": "f66a0b85330c93f814e2aebb03f3b7fbd0147f187cea701e0fac7b0c46457ecf",
+    "archived-b": "7c5b89beb2c766efa02d38236416ad1f91b3c4919325963c5e2c4094795669d3"
+  },
+  "applicationOnOwnershipControls": {
+    "foreign": {
+      "base": "77fcd83adee0a33b94bc7bb15fe6671d2f15e2ef",
+      "head": "ad5f7213293f4db121a348448228d384b6c5c10c",
+      "mode": "full",
+      "exit": 0,
+      "tasks": [
+        {
+          "id": "workshop-checks:contract",
+          "exit": 0
+        },
+        {
+          "id": "workshop-checks:desk-types",
+          "exit": 0
+        },
+        {
+          "id": "workshop-checks:desk-build",
+          "exit": 0
+        },
+        {
+          "id": "workshop-checks:intake-tests",
+          "exit": 0
+        },
+        {
+          "id": "workshop-checks:service-types",
+          "exit": 0
+        }
+      ]
+    },
+    "unknown": {
+      "base": "77fcd83adee0a33b94bc7bb15fe6671d2f15e2ef",
+      "head": "7352546649d0bbbab5577e104819d42d76592c33",
+      "mode": "full",
+      "exit": 0,
+      "tasks": [
+        {
+          "id": "workshop-checks:contract",
+          "exit": 0
+        },
+        {
+          "id": "workshop-checks:desk-types",
+          "exit": 0
+        },
+        {
+          "id": "workshop-checks:desk-build",
+          "exit": 0
+        },
+        {
+          "id": "workshop-checks:intake-tests",
+          "exit": 0
+        },
+        {
+          "id": "workshop-checks:service-types",
+          "exit": 0
+        }
+      ]
+    }
+  }
+}

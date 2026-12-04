@@ -102,13 +102,21 @@ export async function build({ out, checker, mode, qualification }) {
   const delivery = '.architecture/delivery.json',
     qualified = '.architecture/composition-qualification.json';
   const pin = JSON.parse(run(process.execPath, [join(here, 'verify.mjs'), '--pin']));
-  write(qualified, {
-    version: pin.version,
-    sha256: pin.sha256,
-    decision: 'qualified',
-    reviewer: 'workshop-fixture-qualifier',
-    evidence: qualification,
-  });
+  if (typeof qualification === 'string') {
+    write(qualified, {
+      version: pin.version,
+      sha256: pin.sha256,
+      decision: 'qualified',
+      reviewer: 'workshop-fixture-qualifier',
+      evidence: qualification,
+    });
+  } else {
+    assert.equal(qualification.version, pin.version);
+    assert.equal(qualification.sha256, pin.sha256);
+    assert.equal(qualification.decision, 'qualified');
+    assert(qualification.reviewer?.trim() && qualification.evidence?.trim());
+    write(qualified, qualification);
+  }
   write(delivery, {
     schemaVersion: 1,
     taskRunner: 'nx',
@@ -431,6 +439,11 @@ export async function build({ out, checker, mode, qualification }) {
     ),
   );
   mutation('settings', delivery, (s) => s.replace(pin.sha256, '0'.repeat(64)));
+  mutation('pruned', '.architecture/project.json', (bytes) => {
+    const proposed = JSON.parse(bytes);
+    delete proposed.required['OWN-01'];
+    return JSON.stringify(proposed, null, 2) + '\n';
+  });
   mutation('unaccounted', 'README.md', (s) => s + '\nUnaccounted candidate-only edit.\n');
   policies['first-with-code'] = manifests.a.source;
   manifests['first-with-code'] = {
