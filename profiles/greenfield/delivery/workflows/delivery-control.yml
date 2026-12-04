@@ -43,7 +43,9 @@ jobs:
           CANDIDATE: ${{ inputs.candidate }}
           PENDING: ${{ inputs.pending }}
           REF: ${{ inputs.ref }}
-          HARNESS_RELEASE_ACTOR: ${{ github.triggering_actor || github.actor }}
+          HARNESS_RELEASE_ACTOR: ${{ github.actor }}
+          RETRY_ACTOR: ${{ github.triggering_actor }}
+          EVENT: ${{ github.event_name }}
           HARNESS_RELEASE_OWNERS: ${{ vars.HARNESS_RELEASE_OWNERS }}
           PROVIDER_SHA: ${{ vars.HARNESS_PROVIDER_REVISION }}
           HARNESS_PROVIDER_IMAGE: ${{ vars.HARNESS_PROVIDER_IMAGE }}
@@ -52,6 +54,10 @@ jobs:
           HARNESS_DEPLOY_CREDENTIAL: ${{ secrets.HARNESS_DEPLOY_CREDENTIAL }}
         run: |
           set -euo pipefail
+          if [[ "$EVENT" == workflow_dispatch && "$OP" != status && "$RETRY_ACTOR" != "$HARNESS_RELEASE_ACTOR" ]]; then
+            echo "Submit a new dispatch for this owner decision." >&2
+            exit 2
+          fi
           [[ "$PROVIDER_SHA" =~ ^[0-9a-f]{40}$ && "$(git -C provider rev-parse HEAD)" == "$PROVIDER_SHA" ]]
           export HARNESS_DEPLOY_PROVIDER="$PWD/provider/.delivery/provider"
           test -n "$HARNESS_PROVIDER_IMAGE"

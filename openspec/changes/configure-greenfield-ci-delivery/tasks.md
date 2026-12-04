@@ -2,8 +2,8 @@
 
 ## 1. Adopt the settings and expose a local entry point
 
-- [ ] 1.1 Add validation and examples for the two modes and the pinned Nx runner in the protected delivery binding. Exercise fresh dev bootstrap, existing main-based adoption, a candidate-only policy edit and a reviewed mode change in both directions. An abandoned release with an unknown live rollout must stay blocked until the old operation is fenced or finished and the live version is healthy.
-- [ ] 1.2 Update the starter and tool guide with first push/default branch setup, hosted status requirements, environment names and the command to display the live version. Verify the previously accepted consumer replay with the legacy configuration.
+- [x] 1.1 Add validation and examples for the two modes and the pinned Nx runner in the protected delivery binding. Exercise fresh dev bootstrap, existing main-based adoption, a candidate-only policy edit and a reviewed mode change in both directions. An abandoned release with an unknown live rollout must stay blocked until the old operation is fenced or finished and the live version is healthy.
+- [x] 1.2 Update the starter and tool guide with first push/default branch setup, hosted status requirements, environment names and the command to display the live version. Verify the previously accepted consumer replay with the legacy configuration.
 
 ## 2. Make affected CI observable
 
