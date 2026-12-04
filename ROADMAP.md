@@ -50,6 +50,8 @@ The [startup guide](profiles/greenfield/start/README.md) links the [tool selecti
 
 The scoped preparation was accepted at `f21d506`. An independent consumer completed the route from an empty repository through a working baseline, approved settings, first feature, review, model sync and archive. Subsequent projects can begin with the [entry guide](profiles/greenfield/start/README.md). The [rehearsal and two negative CI controls](examples/workshop-history/README.md) remain reproducible. The comparative benchmark is a separate milestone for the maintainer to start when ready.
 
+The maintainer accepted affected CI and configurable delivery at `249ada7` on 2026-12-05. A new consumer can start on dev and adopt either dev-to-prod promotion or selective releases through test. Its first real project chooses its own deployment adapter and environment permissions. [Maintainer decision](https://github.com/alta7700/architecture-harness/blob/c2b8670621574bfe826db4548d8d40b727b82304/openspec/changes/configure-greenfield-ci-delivery/acceptance.md) · [Delivery setup](profiles/greenfield/delivery/README.md)
+
 ## After the greenfield reference works
 
 Brownfield adoption starts with read-only discovery, a reviewed baseline of existing debt and a ratchet against new violations. Later profiles may cover Rust for justified specialist use and Python or Go for existing systems. External profile extensions, stronger separation of authority, distributed-system checks and delivery infrastructure each need their own evidence and design. A database or web interface for the Harness would require a demonstrated need. Sequence these items after validation.
