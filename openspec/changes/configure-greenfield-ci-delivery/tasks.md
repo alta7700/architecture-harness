@@ -14,13 +14,13 @@
 ## 3. Compose and promote the tested build
 
 - [x] 3.1 Bind immutable feature admissions, source trees, artifact digests, environments and owner release decisions. Implement, independently qualify and explicitly adopt a pinned composition verifier. Exercise divergent branches, two individually passing features that break an obligation only when combined, an unaccounted diff and a stale candidate. Verify the approved contracts and mandatory properties on the actual assembled tree and retain each original approval pair.
-- [ ] 3.2 Implement simple dev/prod workflow generation, checked post-merge deployment, ordinary owner promotion and one scoped authorization for both targets. In hosted Actions prove that extraneous dev contents block, the healthy approved artifact reaches prod unchanged and direct unauthorized promotion cannot deploy. Race two digests for a single advance authorization and retry the winning digest.
-- [ ] 3.3 Implement shared dev, production-based feature branches and a selected release on test. With A and B on dev, ship B alone to a disposable prod. Assert the live artifact and feature contents in each environment. Exercise switching modes while idle and rejection during an active or unresolved release.
-- [ ] 3.4 Document the provider contract and worked Compose/Kubernetes mappings. Exercise the common steps against a disposable running service. Observe migration, readiness, live release identity, one public smoke operation and a compatible recovery. Inject smoke failure, lost acknowledgement and stale concurrent promotion. Verify safe retries and the reported last healthy release.
+- [x] 3.2 Implement simple dev/prod workflow generation, checked post-merge deployment, ordinary owner promotion and one scoped authorization for both targets. In hosted Actions prove that extraneous dev contents block, the healthy approved artifact reaches prod unchanged and direct unauthorized promotion cannot deploy. Race two digests for a single advance authorization and retry the winning digest.
+- [x] 3.3 Implement shared dev, production-based feature branches and a selected release on test. With A and B on dev, ship B alone to a disposable prod. Assert the live artifact and feature contents in each environment. Exercise switching modes while idle and rejection during an active or unresolved release.
+- [x] 3.4 Document the provider contract and worked Compose/Kubernetes mappings. Exercise the common steps against a disposable running service. Observe migration, readiness, live release identity, one public smoke operation and a compatible recovery. Inject smoke failure, lost acknowledgement and stale concurrent promotion. Verify safe retries and the reported last healthy release.
 
 ## 4. Deliver reproducible evidence
 
-- [ ] 4.1 Publish a clean-start rehearsal, exact local and hosted revisions, task plans, raw Harness results, deployment receipts and public reproduction commands. Include the brief for the owner and the runbook for an agent performing a task-specific check on dev.
+- [x] 4.1 Publish a clean-start rehearsal, exact local and hosted revisions, task plans, raw Harness results, deployment receipts and public reproduction commands. Include the brief for the owner and the runbook for an agent performing a task-specific check on dev.
 
 ## Workflow follow-up
 

@@ -93,5 +93,66 @@
       "deliver": "skipped",
       "promote": "skipped"
     }
+  },
+  "finalBuild": {
+    "kit": "bce6da34a006227c48f22a945094d1eb87917a0a",
+    "source": "28e8fd3c1c8e5fcf5cc2c24dacf695dd40c2d8c9",
+    "tree": "d29660bb24103876f8086d3dd6242127e6bbe2bc",
+    "digest": "sha256:aefd48e88f43e3b9ce6d74e8056920c7242da39b0f230a4d4e24843af90e20a3",
+    "archiveBytes": 2058240,
+    "exit": 0,
+    "cacheHits": 189,
+    "cacheMisses": 0
+  },
+  "hostedConsumer": {
+    "newPin": "0bdf8d87e8d91178638153c16c747e8b5611cb3f",
+    "dev-to-prod": {
+      "source": "f3b300b16a7326129dba10a1d05df90c2cd134d2",
+      "prodRef": "f3b300b16a7326129dba10a1d05df90c2cd134d2",
+      "mode": "simple",
+      "digest": "sha256:89341d097b802193dcae2b3c8f93177fda61696248555a55f663f2b60aff994f",
+      "policy": "f3b300b16a7326129dba10a1d05df90c2cd134d2",
+      "ledgerRevision": "c3582aef6ba946a487cebffe14e9d18086fdea70",
+      "targetRevision": "003d14611a2f4cca21effbab1cceac52ce2e16ce",
+      "registrySize": 2058240,
+      "applicationExit": 0,
+      "architectureExit": 0,
+      "grant": "accept-initial-workshop-v2",
+      "candidate": "dc2208d578cc858deec51324c0662b6c831003e4ca33825ea208e154b5052819"
+    },
+    "test-to-prod": {
+      "source": "4eb924ddca780b42f1b55f34e517cd990307212a",
+      "prodRef": "4eb924ddca780b42f1b55f34e517cd990307212a",
+      "mode": "release",
+      "digest": "sha256:1e149090bed0da59eacd9780d3dcda81f97a9847f9b0cf359cb4bea9ea10cac3",
+      "policy": "4eb924ddca780b42f1b55f34e517cd990307212a",
+      "ledgerRevision": "9a23d3a208e78092faec1706692696aa2df38700",
+      "targetRevision": "f1a41a4df0caff62eb9679d4d61612efb5043019",
+      "registrySize": 2058240,
+      "applicationExit": 0,
+      "architectureExit": 0,
+      "grant": "accept-mode-forward-workshop-v2",
+      "candidate": "ee447e6a543b592cf9bcac720a1407f68517fdc7c313dc21bf8d0770a35abaa6"
+    },
+    "denialSnapshotIdentical": true,
+    "accessAfterRun": {
+      "temporaryRepositoryWriteKeysRemaining": 0,
+      "temporaryEnvironmentSecretsRemaining": 0,
+      "environments": [
+        "dev",
+        "test",
+        "prod"
+      ]
+    }
+  },
+  "finalPublicRehearsal": {
+    "run": 47433158388,
+    "kit": "bce6da34a006227c48f22a945094d1eb87917a0a",
+    "jobsPassed": 4,
+    "source": "cff4cf71ce0b3bdb66a8bfbc18b45a1784e2a603",
+    "digest": "sha256:355628bf8792202bd4ca918de45416b422d6432da5f773ea8892911107d8a8fe",
+    "duplicateDeviceStatus": 409,
+    "queueInfoStatus": 404,
+    "persistedDeviceStatus": "active"
   }
 }
