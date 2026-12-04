@@ -1,0 +1,141 @@
+name: Verify and deliver the candidate
+on:
+  workflow_run:
+    workflows: ['Delivery application CI']
+    types: [completed]
+permissions: {}
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions: {contents: read, actions: read, pull-requests: read}
+    outputs:
+      source: ${{ steps.event.outputs.source }}
+      ref: ${{ steps.event.outputs.ref }}
+      target: ${{ steps.event.outputs.target }}
+      type: ${{ steps.event.outputs.type }}
+      base: ${{ steps.event.outputs.base }}
+      number: ${{ steps.event.outputs.number }}
+    services:
+      db:
+        image: postgres@sha256:194e55feb2597b1465dbee81cc9fd8d204566cd2eb42c8d22fd6c931a38781b1
+        env: {POSTGRES_PASSWORD: fixture, POSTGRES_DB: composition_test}
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      HARNESS_POSTGRES_URL: postgresql://postgres:fixture@127.0.0.1:5432/composition_test
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {repository: alta7700/architecture-harness, ref: HARNESS_KIT_REVISION, path: kit, fetch-depth: 0, persist-credentials: false}
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {ref: dev, path: project, fetch-depth: 0, persist-credentials: false}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with: {node-version: 24.18.0}
+      - id: event
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GIT_CONFIG_COUNT: 1
+          GIT_CONFIG_KEY_0: credential.helper
+          GIT_CONFIG_VALUE_0: '!gh auth git-credential'
+        run: |
+          set -euo pipefail
+          node kit/profiles/greenfield/delivery/event.mjs project
+          git -C project fetch origin refs/heads/harness-delivery-inputs:refs/remotes/origin/harness-delivery-inputs
+      - name: Verify the admitted inputs and the actual combined tree
+        env:
+          RESULT: ${{ github.event.workflow_run.conclusion }}
+          UPSTREAM_RUN: ${{ github.event.workflow_run.id }}
+          BASE: ${{ steps.event.outputs.base }}
+          SOURCE: ${{ steps.event.outputs.source }}
+          POLICY: ${{ steps.event.outputs.policy }}
+          BASELINE: ${{ steps.event.outputs.baseline }}
+          PR: ${{ steps.event.outputs.number }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/verification"
+          if [[ -n "$PR" ]]; then git -C project -c 'credential.helper=!gh auth git-credential' fetch origin "refs/pull/$PR/head"; fi
+          gh run download "$UPSTREAM_RUN" -R "$GITHUB_REPOSITORY" -n delivery-application -D "$RUNNER_TEMP/upstream"
+          unset GH_TOKEN
+          kit="$PWD/kit/profiles/greenfield"
+          node "$kit/delivery/guard.mjs" project "$POLICY" "$SOURCE"
+          git -C project checkout --quiet --detach "$POLICY"
+          git -C project show "refs/remotes/origin/harness-delivery-inputs:candidates/$SOURCE.json" > "$RUNNER_TEMP/manifest.json"
+          node "$kit/start/setup.mjs" install "$RUNNER_TEMP/checker"
+          (cd project && npm ci --ignore-scripts && node "$kit/start/migrate.mjs")
+          node "$kit/delivery/composition/verify.mjs" --project project --checker "$RUNNER_TEMP/checker" --baseline "$BASELINE" --policy "$POLICY" --source "$SOURCE" --manifest "$RUNNER_TEMP/manifest.json" --output "$RUNNER_TEMP/verification/composition.json"
+          test "$RESULT" = success
+          tree=$(git -C project rev-parse "$SOURCE^{tree}")
+          jq -e --arg b "$BASE" --arg s "$SOURCE" --arg t "$tree" '(.base == $b and .head == $s and .tree == $t and .verdict.exit == 0)' "$RUNNER_TEMP/upstream/application.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with: {name: delivery-verification, path: '${{ runner.temp }}/verification/', if-no-files-found: warn}
+  head-status:
+    if: always() && github.event.workflow_run.event == 'pull_request'
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions: {statuses: write, pull-requests: read}
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE: ${{ github.event.workflow_run.head_sha }}
+          PR: ${{ needs.verify.outputs.number }}
+          BASE: ${{ needs.verify.outputs.base }}
+          RESULT: ${{ needs.verify.result }}
+        run: |
+          set -euo pipefail
+          state=failure
+          if [[ "$RESULT" == success && -n "$PR" ]]; then
+            current=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '[.base.sha,.head.sha]|join(" ")')
+            if [[ "$current" != "$BASE $SOURCE" ]]; then exit 0; fi
+            state=success
+          fi
+          gh api --method POST "repos/$GITHUB_REPOSITORY/statuses/$SOURCE" -f state="$state" -f context=architecture-harness/project -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --silent
+  deliver:
+    if: needs.verify.outputs.type == 'push'
+    needs: verify
+    runs-on: ubuntu-latest
+    environment: ${{ needs.verify.outputs.target }}
+    permissions: {actions: read, contents: read}
+    outputs: {candidate: '${{ steps.candidate.outputs.key }}', promote: '${{ steps.candidate.outputs.promote }}'}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {repository: alta7700/architecture-harness, ref: HARNESS_KIT_REVISION, path: kit, persist-credentials: false}
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {ref: dev, path: project, fetch-depth: 0, persist-credentials: false}
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {ref: '${{ vars.HARNESS_PROVIDER_REVISION }}', path: provider, persist-credentials: false}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with: {node-version: 24.18.0}
+      - id: candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UPSTREAM_RUN: ${{ github.event.workflow_run.id }}
+          REF: ${{ needs.verify.outputs.ref }}
+          TARGET: ${{ needs.verify.outputs.target }}
+          PROVIDER_SHA: ${{ vars.HARNESS_PROVIDER_REVISION }}
+          HARNESS_PROVIDER_IMAGE: ${{ vars.HARNESS_PROVIDER_IMAGE }}
+          HARNESS_STATE_TOKEN: ${{ secrets.HARNESS_STATE_TOKEN }}
+          HARNESS_DEPLOY_CREDENTIAL: ${{ secrets.HARNESS_DEPLOY_CREDENTIAL }}
+        run: |
+          set -euo pipefail
+          [[ "$PROVIDER_SHA" =~ ^[0-9a-f]{40}$ && "$(git -C provider rev-parse HEAD)" == "$PROVIDER_SHA" ]]
+          export HARNESS_DEPLOY_PROVIDER="$PWD/provider/.delivery/provider"
+          gh run download "$UPSTREAM_RUN" -R "$GITHUB_REPOSITORY" -n delivery-application -D "$RUNNER_TEMP/application"
+          gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n delivery-verification -D "$RUNNER_TEMP/verification"
+          test -n "$HARNESS_PROVIDER_IMAGE" && test -n "$HARNESS_STATE_TOKEN"
+          export GH_TOKEN="$HARNESS_STATE_TOKEN" GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=credential.helper GIT_CONFIG_VALUE_0='!gh auth git-credential'
+          release=kit/profiles/greenfield/delivery/release.mjs
+          node "$release" register --project project --ref "$REF" --application "$RUNNER_TEMP/application/application.json" --composition "$RUNNER_TEMP/verification/composition.json" --artifact "$RUNNER_TEMP/application/candidate.tar" > "$RUNNER_TEMP/certified.json"
+          key=$(jq -er .key "$RUNNER_TEMP/certified.json")
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+          node "$release" deploy --project project --target "$TARGET" --candidate "$key"
+          eligible=$(node "$release" eligible --project project --candidate "$key" | jq -r .eligible)
+          echo "promote=$eligible" >> "$GITHUB_OUTPUT"
+  promote:
+    if: needs.deliver.outputs.promote == 'true'
+    needs: [verify, deliver]
+    uses: ./.github/workflows/delivery-control.yml
+    permissions: {contents: read}
+    with: {operation: auto, target: prod, candidate: '${{ needs.deliver.outputs.candidate }}'}
+    secrets: inherit

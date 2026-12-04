@@ -1,0 +1,70 @@
+name: Delivery control
+on:
+  workflow_call:
+    inputs:
+      operation: {type: string, required: true}
+      target: {type: string, required: true}
+      candidate: {type: string, required: true}
+  workflow_dispatch:
+    inputs:
+      operation: {type: choice, options: [status, adopt, authorize, deploy, reconcile, resume, recover, abandon], required: true}
+      target: {type: choice, options: [prod, dev, test], default: prod}
+      policy: {type: string, description: 'Full project adoption SHA'}
+      baseline: {type: string, description: 'Initial baseline SHA for first adoption'}
+      intent: {type: string, description: 'Owner grant JSON, including exact feature revisions'}
+      grant: {type: string, description: 'Previously issued production authorization ID'}
+      candidate: {type: string, description: 'Certified candidate key'}
+      ref: {type: string, description: 'Active release branch for abandonment'}
+permissions: {}
+jobs:
+  control:
+    if: github.ref == 'refs/heads/dev' && contains(fromJSON('["dev","test","prod"]'), inputs.target) && (inputs.operation != 'auto' || github.event_name == 'workflow_run')
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.target }}
+    permissions: {contents: read}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {repository: alta7700/architecture-harness, ref: HARNESS_KIT_REVISION, path: kit, persist-credentials: false}
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {ref: dev, path: project, fetch-depth: 0, persist-credentials: false}
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {ref: '${{ vars.HARNESS_PROVIDER_REVISION }}', path: provider, persist-credentials: false}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with: {node-version: 24.18.0}
+      - env:
+          OP: ${{ inputs.operation }}
+          TARGET: ${{ inputs.target }}
+          POLICY: ${{ inputs.policy }}
+          BASELINE: ${{ inputs.baseline }}
+          INTENT: ${{ inputs.intent }}
+          GRANT: ${{ inputs.grant }}
+          CANDIDATE: ${{ inputs.candidate }}
+          REF: ${{ inputs.ref }}
+          HARNESS_RELEASE_ACTOR: ${{ github.actor }}
+          HARNESS_RELEASE_OWNERS: ${{ vars.HARNESS_RELEASE_OWNERS }}
+          PROVIDER_SHA: ${{ vars.HARNESS_PROVIDER_REVISION }}
+          HARNESS_PROVIDER_IMAGE: ${{ vars.HARNESS_PROVIDER_IMAGE }}
+          HARNESS_STATE_TOKEN: ${{ secrets.HARNESS_STATE_TOKEN }}
+          HARNESS_DEPLOY_CREDENTIAL: ${{ secrets.HARNESS_DEPLOY_CREDENTIAL }}
+        run: |
+          set -euo pipefail
+          [[ "$PROVIDER_SHA" =~ ^[0-9a-f]{40}$ && "$(git -C provider rev-parse HEAD)" == "$PROVIDER_SHA" ]]
+          export HARNESS_DEPLOY_PROVIDER="$PWD/provider/.delivery/provider"
+          test -n "$HARNESS_PROVIDER_IMAGE" && test -n "$HARNESS_STATE_TOKEN"
+          export GH_TOKEN="$HARNESS_STATE_TOKEN" GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=credential.helper GIT_CONFIG_VALUE_0='!gh auth git-credential'
+          release=(node kit/profiles/greenfield/delivery/release.mjs)
+          case "$OP" in
+            status) "${release[@]}" status --project project ;;
+            adopt) test "$TARGET" = prod; "${release[@]}" adopt --project project --policy "$POLICY" --baseline "$BASELINE" ;;
+            authorize)
+              test "$TARGET" = prod
+              printf '%s' "$INTENT" > "$RUNNER_TEMP/intent.json"
+              "${release[@]}" authorize --project project --intent "$RUNNER_TEMP/intent.json"
+              key=$(jq -r '.candidate // empty' "$RUNNER_TEMP/intent.json")
+              if [[ -n "$key" ]]; then "${release[@]}" auto --project project --target prod --candidate "$key"; fi ;;
+            auto) "${release[@]}" auto --project project --target prod --candidate "$CANDIDATE" ;;
+            deploy) test "$TARGET" = prod; "${release[@]}" deploy --project project --target prod --candidate "$CANDIDATE" --grant "$GRANT" ;;
+            reconcile|resume|recover) "${release[@]}" "$OP" --project project --target "$TARGET" ;;
+            abandon) test "$TARGET" = test; "${release[@]}" abandon --project project --ref "$REF" ;;
+            *) exit 2 ;;
+          esac
