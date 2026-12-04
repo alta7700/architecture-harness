@@ -1,0 +1,89 @@
+name: Delivery control
+on:
+  push:
+    paths: ['.github/workflows/delivery-control.yml']
+  workflow_call:
+    inputs:
+      operation: {type: string, required: true}
+      target: {type: string, required: true}
+      candidate: {type: string, required: true}
+  workflow_dispatch:
+    inputs:
+      operation: {type: choice, options: [status, adopt, authorize, deploy, reconcile, resume, recover, abandon], required: true}
+      target: {type: choice, options: [prod, dev, test], default: prod}
+      policy: {type: string, description: 'Full project adoption SHA'}
+      baseline: {type: string, description: 'Initial baseline SHA for first adoption'}
+      intent: {type: string, description: 'Owner grant JSON, including exact feature revisions'}
+      grant: {type: string, description: 'Previously issued production authorization ID'}
+      candidate: {type: string, description: 'Certified candidate key'}
+      pending: {type: string, description: 'Exact pending operation ID for reconcile, resume or recover'}
+      ref: {type: string, description: 'Active release branch for abandonment'}
+permissions: {}
+jobs:
+  installed:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - run: echo 'Delivery control installed. Use workflow dispatch from the protected dev branch.'
+  control:
+    if: github.event_name != 'push' && github.ref == 'refs/heads/dev' && contains(fromJSON('["dev","test","prod"]'), inputs.target) && (inputs.operation != 'auto' || github.event_name == 'workflow_run')
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.target }}
+    permissions: {contents: read}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {repository: alta7700/architecture-harness, ref: HARNESS_KIT_REVISION, path: kit, persist-credentials: false}
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {ref: dev, path: project, fetch-depth: 0, persist-credentials: false}
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {ref: '${{ vars.HARNESS_PROVIDER_REVISION }}', path: provider, persist-credentials: false}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with: {node-version: 24.18.0}
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          OP: ${{ inputs.operation }}
+          TARGET: ${{ inputs.target }}
+          POLICY: ${{ inputs.policy }}
+          BASELINE: ${{ inputs.baseline }}
+          INTENT: ${{ inputs.intent }}
+          GRANT: ${{ inputs.grant }}
+          CANDIDATE: ${{ inputs.candidate }}
+          PENDING: ${{ inputs.pending }}
+          REF: ${{ inputs.ref }}
+          HARNESS_RELEASE_ACTOR: ${{ github.actor }}
+          RETRY_ACTOR: ${{ github.triggering_actor }}
+          EVENT: ${{ github.event_name }}
+          HARNESS_RELEASE_OWNERS: ${{ vars.HARNESS_RELEASE_OWNERS }}
+          PROVIDER_SHA: ${{ vars.HARNESS_PROVIDER_REVISION }}
+          HARNESS_PROVIDER_IMAGE: ${{ vars.HARNESS_PROVIDER_IMAGE }}
+          HARNESS_STATE_DEPLOY_KEY: ${{ secrets.HARNESS_STATE_DEPLOY_KEY }}
+          HARNESS_STATE_TOKEN: ${{ secrets.HARNESS_STATE_TOKEN }}
+          HARNESS_DEPLOY_CREDENTIAL: ${{ secrets.HARNESS_DEPLOY_CREDENTIAL }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT" == workflow_dispatch && "$OP" != status && "$RETRY_ACTOR" != "$HARNESS_RELEASE_ACTOR" ]]; then
+            echo "Submit a new dispatch for this owner decision." >&2
+            exit 2
+          fi
+          [[ "$PROVIDER_SHA" =~ ^[0-9a-f]{40}$ && "$(git -C provider rev-parse HEAD)" == "$PROVIDER_SHA" ]]
+          export HARNESS_DEPLOY_PROVIDER="$PWD/provider/.delivery/provider"
+          test -n "$HARNESS_PROVIDER_IMAGE"
+          source kit/profiles/greenfield/delivery/git-identity.sh
+          release=(node kit/profiles/greenfield/delivery/release.mjs)
+          case "$OP" in
+            status) "${release[@]}" status --project project ;;
+            adopt) test "$TARGET" = prod; "${release[@]}" adopt --project project --policy "$POLICY" --baseline "$BASELINE" ;;
+            authorize)
+              test "$TARGET" = prod
+              printf '%s' "$INTENT" > "$RUNNER_TEMP/intent.json"
+              "${release[@]}" authorize --project project --intent "$RUNNER_TEMP/intent.json" > "$RUNNER_TEMP/grant.json"
+              cat "$RUNNER_TEMP/grant.json"
+              key=$(jq -r '.bound // empty' "$RUNNER_TEMP/grant.json")
+              if [[ -n "$key" ]]; then "${release[@]}" auto --project project --target prod --candidate "$key"; fi ;;
+            auto) "${release[@]}" auto --project project --target prod --candidate "$CANDIDATE" ;;
+            deploy) test "$TARGET" = prod; "${release[@]}" deploy --project project --target prod --candidate "$CANDIDATE" --grant "$GRANT" ;;
+            reconcile|resume|recover) test -n "$PENDING"; "${release[@]}" "$OP" --project project --target "$TARGET" --operation "$PENDING" ;;
+            abandon) test "$TARGET" = test; "${release[@]}" abandon --project project --ref "$REF" ;;
+            *) exit 2 ;;
+          esac

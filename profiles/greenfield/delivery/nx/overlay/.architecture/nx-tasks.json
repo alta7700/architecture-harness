@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "project": "library-checks",
+  "nxVersion": "24.1.1",
+  "targets": [
+    "lint",
+    "format-check",
+    "contract",
+    "api-types",
+    "web-types",
+    "web-build",
+    "domain",
+    "application",
+    "postgres",
+    "http",
+    "ui",
+    "architecture",
+    "tooling"
+  ],
+  "requiredFiles": {
+    "domain": [
+      "test/unit/domain/*.test.ts"
+    ],
+    "application": [
+      "test/unit/application/*.test.ts"
+    ],
+    "postgres": [
+      "test/integration/postgres/*.test.ts"
+    ],
+    "http": [
+      "test/contract/http/*.test.ts"
+    ],
+    "ui": [
+      "test/e2e/react/*.test.ts"
+    ],
+    "architecture": [
+      "test/architecture/*.test.ts"
+    ],
+    "tooling": [
+      "test/tooling/*.test.mjs"
+    ]
+  },
+  "protectedInputs": [
+    "scripts/contracts.ts",
+    "scripts/setup.ts",
+    "biome.json"
+  ],
+  "affectedPaths": [
+    "apps/api/src/**/*.ts",
+    "apps/web/src/**/*.ts",
+    "apps/web/src/**/*.tsx",
+    "apps/web/src/**/*.css",
+    "apps/web/index.html",
+    "contracts/openapi.json",
+    "test/unit/**/*.ts",
+    "test/integration/**/*.ts",
+    "test/contract/**/*.ts",
+    "test/e2e/**/*.ts",
+    "test/architecture/**/*.ts",
+    "test/tooling/**/*.mjs"
+  ],
+  "documentation": [
+    "README.md",
+    "docs/**/*.md"
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "decision": "qualified",
+  "version": "1.0.0",
+  "sha256": "e824fe2e2d776d6df1565659351b22071f6bc23c555ade7d61bcc3ef660954c8",
+  "reviewer": "startup_review",
+  "scope": "Documented declarative HTTP-contract obligations on the first TypeScript/PostgreSQL profile.",
+  "codeRevision": "28dcb30fdd49f4da9b6013aa334da44ed6c325e5",
+  "evidence": "https://github.com/alta7700/architecture-harness/blob/1d3a0884df2bdacc8f1fef00fab93463441cbfe2/profiles/greenfield/delivery/composition/qualification-results.json",
+  "independentVerification": "The reviewer used an independent installation of 7cf05a2, a separately migrated PostgreSQL database and a pinned copy of the verifier. Five independently produced portable reports match the qualification run, including the inherited contract collision, archived feature, old-to-new policy transition, initial legacy adoption, and acceptance outside the submitted tree."
+}

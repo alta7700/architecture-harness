@@ -1,0 +1,38 @@
+name: Observe the workshop production handoff
+on:
+  workflow_call:
+    inputs:
+      source: {type: string, required: true}
+      digest: {type: string, required: true}
+      artifact: {type: string, required: true}
+permissions:
+  contents: read
+jobs:
+  observe:
+    name: Serve the exact authorized bytes on a fresh runner
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      db:
+        image: postgres@sha256:194e55feb2597b1465dbee81cc9fd8d204566cd2eb42c8d22fd6c931a38781b1
+        env: {POSTGRES_PASSWORD: fixture, POSTGRES_DB: workshop_prod_test}
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {ref: '${{ github.event.pull_request.head.sha || github.sha }}', persist-credentials: false}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          artifact-ids: ${{ inputs.artifact }}
+          path: ${{ runner.temp }}/handoff
+          merge-multiple: true
+      - name: Migrate a fresh database and probe the authorized service from the transferred archive
+        env:
+          SOURCE: ${{ inputs.source }}
+          DIGEST: ${{ inputs.digest }}
+          PG_CONTAINER: ${{ job.services.db.id }}
+        run: bash profiles/greenfield/delivery/test/handoff.sh "$RUNNER_TEMP/handoff" "$RUNNER_TEMP/production-receipt.json" "$PG_CONTAINER"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: production-handoff-receipt
+          path: ${{ runner.temp }}/production-receipt.json
+          if-no-files-found: error

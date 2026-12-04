@@ -1,0 +1,38 @@
+{
+  "affected": {
+    "legacy": false
+  },
+  "defaultBase": "dev",
+  "neverConnectToCloud": true,
+  "namedInputs": {
+    "service": [
+      "{workspaceRoot}/packages/service/src/**/*"
+    ],
+    "desk": [
+      "{workspaceRoot}/packages/desk/src/**/*",
+      "{workspaceRoot}/packages/desk/index.html"
+    ],
+    "contract": [
+      "{workspaceRoot}/packages/service/src/**/*",
+      "{workspaceRoot}/scripts/contracts.mjs",
+      "{workspaceRoot}/contracts/openapi.json",
+      "{workspaceRoot}/packages/desk/src/api.generated.ts"
+    ],
+    "testInputs": [
+      "{workspaceRoot}/test/**/*",
+      "{workspaceRoot}/db/**/*",
+      "{workspaceRoot}/scripts/migrate.mjs"
+    ],
+    "shared": [
+      "{workspaceRoot}/package.json",
+      "{workspaceRoot}/package-lock.json",
+      "{workspaceRoot}/nx.json",
+      "{workspaceRoot}/project.json",
+      "{workspaceRoot}/.architecture/nx-tasks.json",
+      "{workspaceRoot}/packages/desk/package.json",
+      "{workspaceRoot}/packages/service/package.json",
+      "{workspaceRoot}/packages/desk/tsconfig.json",
+      "{workspaceRoot}/packages/service/tsconfig.json"
+    ]
+  }
+}

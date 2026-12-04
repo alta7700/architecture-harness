@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "project": "workshop-checks",
+  "nxVersion": "24.1.1",
+  "targets": [
+    "contract",
+    "service-types",
+    "desk-types",
+    "desk-build",
+    "intake-tests"
+  ],
+  "requiredFiles": {
+    "intake-tests": [
+      "test/*.test.mjs"
+    ]
+  },
+  "protectedInputs": [
+    "scripts/migrate.mjs",
+    "scripts/contracts.mjs",
+    "scripts/release-build.mjs"
+  ],
+  "affectedPaths": [
+    "packages/service/src/**/*.ts",
+    "packages/desk/src/**/*.ts",
+    "packages/desk/src/**/*.tsx",
+    "packages/desk/index.html",
+    "contracts/openapi.json",
+    "test/**/*.mjs"
+  ],
+  "documentation": [
+    "README.md",
+    "docs/**/*.md"
+  ]
+}

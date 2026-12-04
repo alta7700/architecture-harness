@@ -1,0 +1,59 @@
+name: Delivery application CI
+on:
+  pull_request:
+    branches: [dev, 'release/**']
+  push:
+    branches: [dev, 'release/**']
+permissions:
+  contents: read
+jobs:
+  application:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    services:
+      db:
+        image: postgres@sha256:194e55feb2597b1465dbee81cc9fd8d204566cd2eb42c8d22fd6c931a38781b1
+        env: {POSTGRES_PASSWORD: fixture, POSTGRES_DB: application_test}
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      DATABASE_URL: postgresql://postgres:fixture@127.0.0.1:5432/application_test
+      PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/browser-cache
+      NX_CLOUD_ACCESS_TOKEN: ''
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: alta7700/architecture-harness
+          ref: HARNESS_KIT_REVISION
+          path: kit
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          path: project
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with: {node-version: 24.18.0}
+      - id: event
+        name: Read verified baseline for the branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GIT_CONFIG_COUNT: 1
+          GIT_CONFIG_KEY_0: credential.helper
+          GIT_CONFIG_VALUE_0: '!gh auth git-credential'
+        run: node kit/profiles/greenfield/delivery/event.mjs project
+      - name: Run application on disposable resources
+        env:
+          BASE: ${{ steps.event.outputs.base }}
+          SOURCE: ${{ steps.event.outputs.source }}
+          POLICY: ${{ steps.event.outputs.policy }}
+        run: |
+          set -euo pipefail
+          bash kit/profiles/greenfield/delivery/hosted.sh project "$RUNNER_TEMP/application"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: delivery-application
+          path: ${{ runner.temp }}/application/
+          if-no-files-found: warn

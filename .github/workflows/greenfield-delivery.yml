@@ -1,0 +1,179 @@
+name: Greenfield delivery rehearsal
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'profiles/greenfield/delivery/**'
+      - 'profiles/greenfield/start/**'
+      - 'examples/library-history/**'
+      - 'examples/workshop-history/**'
+      - '.github/workflows/greenfield-delivery*.yml'
+permissions:
+  contents: read
+jobs:
+  library:
+    name: Compare library task plans with a clean local run
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    services:
+      db:
+        image: postgres@sha256:194e55feb2597b1465dbee81cc9fd8d204566cd2eb42c8d22fd6c931a38781b1
+        env: {POSTGRES_PASSWORD: fixture, POSTGRES_DB: library_nx_test}
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      DATABASE_URL: postgresql://postgres:fixture@127.0.0.1:5432/library_nx_test
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {ref: '${{ github.event.pull_request.head.sha || github.sha }}', persist-credentials: false}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with: {node-version: 24.18.0}
+      - name: Install Chromium in the job directory
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/browsers
+        run: |
+          npm install --prefix "$RUNNER_TEMP/browser-tool" --ignore-scripts --no-audit --no-fund playwright@1.63.0
+          "$RUNNER_TEMP/browser-tool/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Run the application matrix and compare the selected tasks and results
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/browsers
+        run: |
+          node profiles/greenfield/delivery/nx/replay.mjs "$RUNNER_TEMP/library-replay"
+          node profiles/greenfield/delivery/nx/compare.mjs "$RUNNER_TEMP/library-replay"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: library-nx-results
+          if-no-files-found: warn
+          path: |
+            ${{ runner.temp }}/library-replay/reports/*.json
+            ${{ runner.temp }}/library-replay/summary.json
+  composition:
+    name: Verify the assembled workshop and authorize its tested artifact
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    outputs:
+      source: ${{ steps.handoff.outputs.source }}
+      digest: ${{ steps.handoff.outputs.digest }}
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+    services:
+      db:
+        image: postgres@sha256:194e55feb2597b1465dbee81cc9fd8d204566cd2eb42c8d22fd6c931a38781b1
+        env: {POSTGRES_PASSWORD: fixture, POSTGRES_DB: workshop_test}
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 12
+      simple-db:
+        image: postgres@sha256:194e55feb2597b1465dbee81cc9fd8d204566cd2eb42c8d22fd6c931a38781b1
+        env: {POSTGRES_PASSWORD: fixture, POSTGRES_DB: workshop_test}
+        ports: ['5433:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      DATABASE_URL: postgresql://postgres:fixture@127.0.0.1:5432/workshop_test
+      HARNESS_POSTGRES_URL: postgresql://postgres:fixture@127.0.0.1:5432/workshop_test
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {ref: '${{ github.event.pull_request.head.sha || github.sha }}', fetch-depth: 0, persist-credentials: false}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with: {node-version: 24.18.0}
+      - name: Install OpenSpec 2.2.0 for the native archive controls
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/openspec-tool"
+          cd "$RUNNER_TEMP/openspec-tool"
+          curl -fsSL --retry 3 -o openspec.tar.gz https://github.com/Fission-AI/OpenSpec/releases/download/v2.2.0/openspec-linux-x64.tar.gz
+          echo 'f91f0bc22ecd51279178bf91aaf6149ceba5b95dae9cc46f80f91fb14633e594  openspec.tar.gz' | sha256sum --check
+          tar -xzf openspec.tar.gz
+          binary=$(find . -type f -name openspec -print -quit)
+          test "$("$binary" --version)" = 2.2.0
+          dirname "$(realpath "$binary")" >> "$GITHUB_PATH"
+      - name: Install the pinned checker and record its distribution identity
+        run: |
+          docker version
+          psql --version
+          git --version
+          node profiles/greenfield/start/setup.mjs install "$RUNNER_TEMP/checker"
+      - name: Prepare the workshop's separate browser cache
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/workshop-browsers
+        run: |
+          npm install --prefix "$RUNNER_TEMP/workshop-browser-tool" --ignore-scripts --no-audit --no-fund playwright@1.63.0
+          "$RUNNER_TEMP/workshop-browser-tool/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Exercise simple delivery against an independent workshop database
+        env:
+          DATABASE_URL: postgresql://postgres:fixture@127.0.0.1:5433/workshop_test
+          HARNESS_POSTGRES_URL: postgresql://postgres:fixture@127.0.0.1:5433/workshop_test
+          HARNESS_CHECKER: ${{ runner.temp }}/checker
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/workshop-browsers
+          WORKSHOP_BROWSER_MODULE: ${{ runner.temp }}/workshop-browser-tool/node_modules/playwright
+        run: |
+          node profiles/greenfield/delivery/composition/replay.mjs --out "$RUNNER_TEMP/simple" --mode simple --cases bootstrap,ab,foreign,unknown,first-opt-in,switched-a,mode-forward,mode-back
+          node profiles/greenfield/delivery/test/integrated.mjs "$RUNNER_TEMP/simple"
+          node profiles/greenfield/delivery/test/switch.mjs "$RUNNER_TEMP/simple"
+      - name: Reproduce admission and composition, then verify the exact candidate end to end
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/workshop-browsers
+          WORKSHOP_BROWSER_MODULE: ${{ runner.temp }}/workshop-browser-tool/node_modules/playwright
+          HARNESS_CHECKER: ${{ runner.temp }}/checker
+        run: |
+          node profiles/greenfield/delivery/composition/replay.mjs --out "$RUNNER_TEMP/compose" --mode release
+          node profiles/greenfield/delivery/test/integrated.mjs "$RUNNER_TEMP/compose"
+      - name: Confirm the authorized handoff identity
+        id: handoff
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib, re
+          handoff = pathlib.Path(os.environ['RUNNER_TEMP']) / 'compose' / 'handoff'
+          receipt = json.loads((handoff / 'authorization.json').read_text())
+          digest = hashlib.sha256((handoff / 'release.tar').read_bytes()).hexdigest()
+          assert receipt['environment'] == 'test' and receipt['productionAuthorized'] is True
+          assert receipt['sha256'] == digest and re.fullmatch('[a-f0-9]{40}', receipt['source'])
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as outputs:
+              print('digest=' + digest, 'source=' + receipt['source'], sep='\n', file=outputs)
+          PY
+      - name: Transfer the tested bytes for the production rehearsal
+        id: upload
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: tested-workshop-artifact
+          retention-days: 3
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/compose/handoff/release.tar
+            ${{ runner.temp }}/compose/handoff/authorization.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: composition-and-promotion-results
+          if-no-files-found: warn
+          path: |
+            ${{ runner.temp }}/compose/checkpoints.json
+            ${{ runner.temp }}/compose/reports/*.json
+            ${{ runner.temp }}/simple/checkpoints.json
+            ${{ runner.temp }}/simple/reports/*.json
+            ${{ runner.temp }}/simple/switch/receipts.json
+            ${{ runner.temp }}/simple/switch/reports/*.json
+            ${{ runner.temp }}/compose/handoff/authorization.json
+  controller:
+    name: Exercise simple and release promotion and recovery
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {ref: '${{ github.event.pull_request.head.sha || github.sha }}', persist-credentials: false}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with: {node-version: 24.18.0}
+      - run: node profiles/greenfield/delivery/test/replay.mjs "$RUNNER_TEMP/controller"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: controller-receipts
+          if-no-files-found: warn
+          path: ${{ runner.temp }}/controller/receipts.json
+  production-rehearsal:
+    name: Run the authorized production handoff
+    needs: [library, composition, controller]
+    uses: ./.github/workflows/greenfield-delivery-proof.yml
+    with:
+      source: ${{ needs.composition.outputs.source }}
+      digest: ${{ needs.composition.outputs.digest }}
+      artifact: ${{ needs.composition.outputs.artifact }}

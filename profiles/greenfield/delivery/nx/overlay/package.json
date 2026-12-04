@@ -1,0 +1,47 @@
+{
+  "name": "harness-reference-library",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/api",
+    "apps/web"
+  ],
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "scripts": {
+    "db:setup": "node --import tsx scripts/setup.ts",
+    "contracts": "node --import tsx scripts/contracts.ts",
+    "typecheck": "tsc -p apps/api && tsc -p apps/web",
+    "build": "npm run typecheck && npm run build -w @library/web",
+    "start": "node --import tsx apps/api/src/app/server.ts",
+    "test": "npm run test:domain && npm run test:application && npm run test:postgres && npm run test:http && npm run test:e2e && npm run test:architecture && npm run test:tooling",
+    "test:domain": "node --import tsx --test test/unit/domain/*.test.ts",
+    "test:application": "node --import tsx --test test/unit/application/*.test.ts",
+    "test:postgres": "node --import tsx --test test/integration/postgres/*.test.ts",
+    "test:http": "node --import tsx --test test/contract/http/*.test.ts",
+    "test:e2e": "node --import tsx --test test/e2e/react/*.test.ts",
+    "test:architecture": "node --import tsx --test test/architecture/*.test.ts",
+    "db:migrate": "node --import tsx scripts/setup.ts",
+    "lint": "biome lint .",
+    "format:check": "biome format .",
+    "format": "biome format --write .",
+    "test:tooling": "node --import tsx --test test/tooling/*.test.mjs"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.9",
+    "@types/node": "24.19.4",
+    "@types/pg": "8.23.1",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "nx": "24.1.1",
+    "openapi-typescript": "7.13.0",
+    "playwright": "1.63.0",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3",
+    "vite": "7.3.8"
+  },
+  "dependencies": {
+    "node-pg-migrate": "9.0.0"
+  }
+}

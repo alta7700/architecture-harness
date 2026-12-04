@@ -6,7 +6,7 @@ Put the reviewed revision of this guide in the new project's `AGENTS.md` at the 
 
 ## Before code
 
-1. Run `git init -b main` in the empty directory. Record the one-sentence user outcome in `architecture/brief.md` and commit it. An unborn branch has no revision to inspect. Running discovery on a brief-only commit returns 2 because the workspace evidence is missing.
+1. Run `git init -b dev` in the empty directory. Record the one-sentence user outcome in `architecture/brief.md` and commit it. An unborn branch has no revision to inspect. Running discovery on a brief-only commit returns 2 because the workspace evidence is missing.
 2. Propose the smallest **working initial application** that can supply actual contract, write and transaction evidence. List the backend and client entry points, each real table, its one owner, each public route and each persistent command. Mark what exists now and what the first feature will introduce. If the owner wants a read-only scaffold first, deliver that stage and report the missing transactional evidence.
 3. Put the owner's decision in one short brief, using the form below. A reviewer challenges the boundary, failure semantics and alternatives. Present the reviewed revision to the owner, then record who authorized what and why before implementing. Handle a material question in the brief, or when it arises later at review. Keep technical evidence one link away.
 
@@ -24,7 +24,7 @@ An edit that changes meaning or leaves doubt returns to the owner. An independen
 
 Create the agreed workspaces and lock, versioned schema and deployment command. Put each policy rule in its owning module and give each persistent command its owner-local Unit of Work. Include a real React caller, registered HTTP operations, generated OpenAPI and client types. Keep enough source and Git history to reproduce every revision.
 
-Use the [installation and CI instructions](consumer.md) to install the pinned driver and tools outside the project. Run discovery on the actual application commit. Compare both workspace candidates and their resolver inputs to the design. Resolve ambiguity with the owner. Independently test the initial user behavior, refusal and database effects, then record acceptance of the initial application SHA.
+Use the [installation and CI instructions](consumer.md) to install the pinned driver and tools outside the project. For a new development and production environment, follow the [delivery setup](../delivery/README.md) for the first push, default branch, protected workflows and promotion. Run discovery on the actual application commit. Compare both workspace candidates and their resolver inputs to the design. Resolve ambiguity with the owner. Independently test the initial user behavior, refusal and database effects, then record acceptance of the initial application SHA.
 
 ### Bind the application that exists
 

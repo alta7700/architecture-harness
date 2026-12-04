@@ -1,0 +1,151 @@
+{
+  "name": "library-checks",
+  "root": ".",
+  "targets": {
+    "lint": {
+      "command": "npm run lint",
+      "inputs": [
+        "quality",
+        "shared"
+      ],
+      "cache": true
+    },
+    "format-check": {
+      "command": "npm run format:check",
+      "inputs": [
+        "quality",
+        "shared"
+      ],
+      "cache": true
+    },
+    "contract": {
+      "command": "npm run contracts -- --check",
+      "inputs": [
+        "contract",
+        "shared"
+      ],
+      "cache": true
+    },
+    "api-types": {
+      "command": "tsc -p apps/api",
+      "inputs": [
+        "server",
+        "scripts",
+        "tests",
+        "contract",
+        "shared"
+      ],
+      "cache": true
+    },
+    "web-types": {
+      "command": "tsc -p apps/web",
+      "inputs": [
+        "web",
+        "contract",
+        "shared"
+      ],
+      "cache": true,
+      "dependsOn": [
+        "contract"
+      ]
+    },
+    "web-build": {
+      "command": "npm run build -w @library/web",
+      "inputs": [
+        "web",
+        "contract",
+        "shared"
+      ],
+      "cache": true,
+      "dependsOn": [
+        "web-types"
+      ],
+      "outputs": [
+        "{workspaceRoot}/apps/web/dist"
+      ]
+    },
+    "domain": {
+      "command": "npm run test:domain",
+      "inputs": [
+        "server",
+        "{workspaceRoot}/test/unit/domain/**/*",
+        "support",
+        "shared"
+      ],
+      "cache": true
+    },
+    "application": {
+      "command": "npm run test:application",
+      "inputs": [
+        "server",
+        "{workspaceRoot}/test/unit/application/**/*",
+        "support",
+        "shared"
+      ],
+      "cache": true
+    },
+    "postgres": {
+      "command": "npm run test:postgres",
+      "inputs": [
+        "server",
+        "db",
+        "support",
+        "{workspaceRoot}/test/integration/**/*",
+        "shared"
+      ],
+      "cache": false
+    },
+    "http": {
+      "command": "npm run test:http",
+      "inputs": [
+        "server",
+        "contract",
+        "db",
+        "support",
+        "{workspaceRoot}/test/contract/**/*",
+        "shared"
+      ],
+      "cache": false
+    },
+    "ui": {
+      "command": "npm run test:e2e",
+      "inputs": [
+        "server",
+        "web",
+        "contract",
+        "db",
+        "support",
+        "{workspaceRoot}/test/e2e/**/*",
+        "shared"
+      ],
+      "cache": false,
+      "dependsOn": [
+        "web-build"
+      ]
+    },
+    "architecture": {
+      "command": "npm run test:architecture",
+      "inputs": [
+        "server",
+        "web",
+        "scripts",
+        "support",
+        "{workspaceRoot}/test/architecture/**/*",
+        "shared"
+      ],
+      "cache": true
+    },
+    "tooling": {
+      "command": "npm run test:tooling",
+      "inputs": [
+        "tooling",
+        "db",
+        "scripts",
+        "server",
+        "support",
+        "shared"
+      ],
+      "cache": false
+    }
+  }
+}
