@@ -55,7 +55,7 @@ const address = join(work, 'url');
 const target = spawn(
   process.execPath,
   [join(kit, 'test/service.mjs'), join(work, 'target.sqlite'), address],
-  { stdio: 'inherit' },
+  { stdio: 'inherit', env },
 );
 
 async function view(lane, source, digest, features) {
@@ -69,14 +69,18 @@ async function view(lane, source, digest, features) {
   return seen;
 }
 function seedLegacy() {
-  // The actual pre-Nx application has no delivery:build script. Use its original build and public contract.
+  // Package the pre-Nx source from its own lock, using an external packager before the project adopts it.
   call('npm', ['ci', '--include=dev', '--ignore-scripts', '--no-audit', '--no-fund'], project);
   call('npm', ['run', 'build'], project);
   const stage = join(work, 'legacy-artifact'),
     archive = join(work, 'legacy.tar');
   mkdirSync(stage);
-  cpSync(join(project, 'packages/desk/dist'), join(stage, 'desk'), { recursive: true });
-  cpSync(join(project, 'contracts/openapi.json'), join(stage, 'openapi.json'));
+  execFileSync(process.execPath, [join(kit, 'nx/workshop-overlay/scripts/release-build.mjs')], {
+    cwd: project,
+    env: { ...env, HARNESS_RELEASE_DIR: stage },
+    stdio: 'inherit',
+  });
+  assert(existsSync(join(stage, 'service.cjs')) && existsSync(join(stage, 'scripts/migrate.mjs')));
   call('tar', ['-cf', archive, '-C', stage, '.']);
   const digest = 'sha256:' + createHash('sha256').update(readFileSync(archive)).digest('hex');
   const op = {
