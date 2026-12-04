@@ -15,7 +15,8 @@
     "build": "tsc -p packages/service && tsc -p packages/desk && vite build packages/desk",
     "start": "node packages/service/src/app/server.ts",
     "desk": "vite --config packages/desk/vite.config.mjs packages/desk",
-    "test": "node --test test/*.test.mjs"
+    "test": "node --test test/*.test.mjs",
+    "delivery:build": "npm run build && node scripts/release-build.mjs"
   },
   "dependencies": {
     "node-pg-migrate": "9.0.0"

@@ -1,0 +1,63 @@
+name: Observe the workshop production handoff
+on:
+  workflow_call:
+    inputs:
+      source: {type: string, required: true}
+      digest: {type: string, required: true}
+      artifact: {type: string, required: true}
+permissions:
+  contents: read
+jobs:
+  observe:
+    name: Serve the exact authorized bytes on a fresh runner
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          artifact-ids: ${{ inputs.artifact }}
+          path: ${{ runner.temp }}/handoff
+          merge-multiple: true
+      - name: Compare source, digest, served desk and approved API operations
+        env:
+          SOURCE: ${{ inputs.source }}
+          DIGEST: ${{ inputs.digest }}
+        run: |
+          python3 - <<'PY'
+          import functools, hashlib, http.server, json, os, pathlib, re, tarfile, threading, urllib.request
+          root = pathlib.Path(os.environ['RUNNER_TEMP'])
+          handoff = root / 'handoff'
+          receipt = json.loads((handoff / 'authorization.json').read_text())
+          source, digest = os.environ['SOURCE'], os.environ['DIGEST']
+          assert re.fullmatch('[a-f0-9]{40}', source) and re.fullmatch('[a-f0-9]{64}', digest)
+          assert receipt['source'] == source and receipt['sha256'] == digest
+          assert receipt['productionAuthorized'] is True and receipt['environment'] == 'test'
+          artifact = handoff / 'release.tar'
+          assert hashlib.sha256(artifact.read_bytes()).hexdigest() == digest
+          target = root / 'rehearsal-prod'
+          target.mkdir()
+          with tarfile.open(artifact, 'r:') as release:
+              for name in ['desk/index.html', 'openapi.json']:
+                  member = release.getmember('./' + name)
+                  assert member.isfile()
+                  dest = target / name
+                  dest.parent.mkdir(parents=True, exist_ok=True)
+                  dest.write_bytes(release.extractfile(member).read())
+          handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=target)
+          with http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler) as server:
+              threading.Thread(target=server.serve_forever, daemon=True).start()
+              address = f'http://127.0.0.1:{server.server_port}'
+              assert b'<main id="desk">' in urllib.request.urlopen(address + '/desk/index.html', timeout=5).read()
+              contract = json.load(urllib.request.urlopen(address + '/openapi.json', timeout=5))
+              assert '409' in contract['paths']['/devices']['post']['responses']
+              assert '/queue-info' not in contract['paths']
+              server.shutdown()
+          result = dict(source=source, sha256=digest, testedEnvironment='test', observedEnvironment='rehearsal-prod', deskStatus=200, servedOpenApiStatus=200, declaredDuplicateRegistrationStatus=409, observedQueueInfo=False)
+          (root / 'production-receipt.json').write_text(json.dumps(result, indent=2) + '\n')
+          print(json.dumps(result))
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: production-handoff-receipt
+          path: ${{ runner.temp }}/production-receipt.json
+          if-no-files-found: error

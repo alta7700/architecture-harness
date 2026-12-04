@@ -1,12 +1,23 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  chownSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, matchesGlob, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 
 const { values } = parseArgs({
   options: {
-    ...Object.fromEntries(['project', 'base', 'head', 'report'].map((name) => [name, { type: 'string' }])),
+    ...Object.fromEntries(
+      ['project', 'base', 'head', 'report', 'policy'].map((name) => [name, { type: 'string' }])
+    ),
     full: { type: 'boolean' }
   }
 });
@@ -16,10 +27,15 @@ const project = resolve(values.project);
 const reportFile = resolve(values.report);
 const scratch = mkdtempSync(join(tmpdir(), 'harness-nx-'));
 const cwd = join(scratch, 'consumer');
+const isolated = process.env.HARNESS_TASK_UID !== undefined;
+const taskHome = isolated ? join(scratch, 'task-home') : scratch;
 const { base, head } = values;
+const acceptedPolicy = values.policy ?? base;
 const report = {
   base,
   head,
+  policy: acceptedPolicy,
+  policyMismatches: [],
   mergeBase: null,
   tree: null,
   mode: 'full',
@@ -41,18 +57,66 @@ const env = {
   GIT_NO_REPLACE_OBJECTS: '1',
   GIT_CONFIG_NOSYSTEM: '1',
   GIT_CONFIG_GLOBAL: '/dev/null',
+  GIT_CONFIG_COUNT: '1',
+  GIT_CONFIG_KEY_0: 'safe.directory',
+  GIT_CONFIG_VALUE_0: project,
   npm_config_cache: process.env.npm_config_cache ?? join(process.env.HOME, '.npm')
 };
 for (const name of [
   'DATABASE_URL',
   'MIGRATION_TEST_ADMIN_URL',
   'PLAYWRIGHT_BROWSERS_PATH',
+  'WORKSHOP_BROWSER_MODULE',
   'TMPDIR',
   'SystemRoot'
 ])
   if (process.env[name]) env[name] = process.env[name];
+const taskEnv = { ...env };
+function writableDirectory(path) {
+  mkdirSync(path, { recursive: true });
+  chownSync(path, 1000, 1000);
+  chmodSync(path, 0o700);
+}
+function setTaskScratch(path) {
+  Object.assign(taskEnv, {
+    HOME: path,
+    TMPDIR: path,
+    npm_config_cache: join(path, 'npm-cache'),
+    NX_CACHE_DIRECTORY: join(path, 'nx-cache'),
+    NX_WORKSPACE_DATA_DIRECTORY: join(path, 'nx-data'),
+    NX_NATIVE_FILE_CACHE_DIRECTORY: join(path, 'nx-native')
+  });
+}
+function configureTaskUser() {
+  if (!isolated) return;
+  if (process.platform !== 'linux' || process.getuid() !== 0 || process.env.HARNESS_TASK_UID !== '1000') {
+    throw Error('HARNESS_TASK_UID requires Linux root orchestration and task uid/gid 1000');
+  }
+  chmodSync(scratch, 0o711);
+  writableDirectory(taskHome);
+  setTaskScratch(taskHome);
+  Object.assign(taskEnv, {
+    PATH: dirname(process.execPath) + ':/usr/local/bin:/usr/bin:/bin',
+    npm_config_userconfig: '/dev/null',
+    GIT_CONFIG_COUNT: '1',
+    GIT_CONFIG_KEY_0: 'safe.directory',
+    GIT_CONFIG_VALUE_0: cwd,
+    NX_CACHE_PROJECT_GRAPH: 'false'
+  });
+}
 function command(file, args, dir = cwd) {
-  const result = spawnSync(file, args, { cwd: dir, env, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
+  const taskProcess = file === 'npm' || file === process.execPath;
+  const asTaskUser = isolated && taskProcess;
+  const executable = asTaskUser ? '/usr/bin/setpriv' : file;
+  const argv = asTaskUser
+    ? ['--reuid=1000', '--regid=1000', '--clear-groups', '--no-new-privs', file, ...args]
+    : args;
+  const result = spawnSync(executable, argv, {
+    cwd: dir,
+    env: taskProcess ? taskEnv : env,
+    encoding: 'utf8',
+    maxBuffer: 32 * 1024 * 1024
+  });
   if (result.error) throw result.error;
   return { code: result.status, out: result.stdout ?? '', err: result.stderr ?? '' };
 }
@@ -98,6 +162,7 @@ function revision(sha) {
     throw Error('Full committed revision unavailable: ' + sha);
 }
 function run() {
+  configureTaskUser();
   if (env.DATABASE_URL) {
     const db = new URL(env.DATABASE_URL);
     if (!['postgres:', 'postgresql:'].includes(db.protocol) || !/^\/[A-Za-z0-9_]+_test$/.test(db.pathname))
@@ -106,7 +171,8 @@ function run() {
   revision(head);
   report.tree = git('rev-parse', `${head}^{tree}`);
   revision(base);
-  const policy = JSON.parse(git('show', `${base}:.architecture/nx-tasks.json`));
+  if (acceptedPolicy !== base) revision(acceptedPolicy);
+  const policy = JSON.parse(git('show', `${acceptedPolicy}:.architecture/nx-tasks.json`));
   if (
     policy.schemaVersion !== 1 ||
     !/^[\w-]+$/.test(policy.project) ||
@@ -121,19 +187,20 @@ function run() {
   report.tasks = ids.map((id) => task(id, 'Full accepted inventory'));
   const merge = command('git', ['merge-base', '--all', base, head], project);
   if (merge.code === 0 && /^[a-f0-9]{40}$/.test(merge.out.trim())) report.mergeBase = merge.out.trim();
-  function paths(a, b) {
-    return nul(commandCheckedDiff(a, b));
-  }
-  function commandCheckedDiff(a, b) {
-    const result = command('git', ['diff', '--no-renames', '--name-only', '-z', a, b], project);
+  function changedPaths(from, to) {
+    const result = command('git', ['diff', '--no-renames', '--name-only', '-z', from, to], project);
     if (result.code !== 0) throw Error('Cannot compare the exact input trees');
-    return result.out;
+    return nul(result.out);
   }
-  report.changedFiles = report.mergeBase ? paths(report.mergeBase, head) : [];
-  report.protectedChanges = paths(base, head).filter((file) => policyPath(file, policy.protectedInputs));
-  if (report.protectedChanges.length)
+  const protectedPaths = (from) =>
+    changedPaths(from, head).filter((file) => policyPath(file, policy.protectedInputs));
+  report.changedFiles = report.mergeBase ? changedPaths(report.mergeBase, head) : [];
+  report.protectedChanges = protectedPaths(base);
+  report.policyMismatches =
+    acceptedPolicy === base ? report.protectedChanges : protectedPaths(acceptedPolicy);
+  if (report.policyMismatches.length)
     throw Error(
-      'Candidate differs from the accepted verification policy: ' + report.protectedChanges.join(', ')
+      'Candidate differs from the accepted verification policy: ' + report.policyMismatches.join(', ')
     );
   const entries = nul(git('ls-tree', '-rz', head));
   if (entries.some((line) => !/^100(?:644|755) blob /.test(line)))
@@ -145,11 +212,13 @@ function run() {
   const inputs = report.changedFiles.filter((file) => !match(file, policy.documentation));
   let fallback = values.full
     ? 'Complete application requested for the candidate tree'
-    : !report.mergeBase
-      ? 'Comparison history has no unique merge base'
-      : unclassified.length
-        ? 'Shared or unclassified inputs: ' + unclassified.join(', ')
-        : '';
+    : report.protectedChanges.length
+      ? 'Protected settings changed since the comparison base and match the accepted policy revision'
+      : !report.mergeBase
+        ? 'Comparison history has no unique merge base'
+        : unclassified.length
+          ? 'Shared or unclassified inputs: ' + unclassified.join(', ')
+          : '';
   if (!fallback && inputs.length === 0) {
     report.mode = 'none';
     report.tasks = [];
@@ -169,7 +238,34 @@ function run() {
   checked('git', ['fetch', '--quiet', '--no-tags', project, head, base]);
   checked('git', ['-c', 'advice.detachedHead=false', 'checkout', '--quiet', '--detach', head]);
   if (checked('git', ['rev-parse', 'HEAD^{tree}']) !== report.tree) throw Error('Checkout tree mismatch');
+  const manifests = files.filter((path) => basename(path) === 'package.json');
+  if (isolated) {
+    for (const manifest of manifests) writableDirectory(join(cwd, dirname(manifest), 'node_modules'));
+  }
   checked('npm', ['ci', '--include=dev', '--ignore-scripts', '--prefer-offline', '--no-fund', '--no-audit']);
+  if (isolated) {
+    // Seal the installed toolchain and source before any project target executes.
+    checked('chown', ['-hR', '0:0', cwd]);
+    checked('chmod', ['-R', 'go-w,a+rX', cwd]);
+    for (const manifest of manifests) {
+      const directory = join(cwd, dirname(manifest));
+      writableDirectory(join(directory, 'node_modules/.vite-temp'));
+      if (manifest !== 'package.json') writableDirectory(join(directory, 'dist'));
+    }
+    checked(process.execPath, [
+      '-e',
+      `
+      const fs=require('node:fs');
+      if(process.getuid()!==1000 || process.getgid()!==1000) process.exit(1);
+      for(const path of process.argv.slice(1)) {
+        try { fs.accessSync(path,fs.constants.W_OK); process.exit(1); } catch(error) { if(error.code!=='EACCES') throw error; }
+      }`,
+      'project.json',
+      'package.json',
+      'node_modules/nx/package.json'
+    ]);
+    report.taskUid = 1000;
+  }
   const nxPackage = JSON.parse(readFileSync(join(cwd, 'node_modules/nx/package.json')));
   const nx = join(cwd, 'node_modules/nx', nxPackage.bin.nx);
   const version = nxPackage.version;
@@ -179,12 +275,12 @@ function run() {
   for (const name of policy.targets)
     if (!Object.hasOwn(definition.targets, name)) throw Error('Required target unavailable: ' + name);
   const targets = ['-t', ...policy.targets, '--projects=' + policy.project];
-  const graphFile = join(scratch, 'task-graph.json');
+  const graphFile = join(taskHome, 'task-graph.json');
   let graph;
   let reasons = {};
   if (!fallback) {
     const range = ['affected', ...targets, '--base=' + report.mergeBase, '--head=' + head];
-    const reasonFile = join(scratch, 'selection.json');
+    const reasonFile = join(taskHome, 'selection.json');
     const selection = command(process.execPath, [nx, ...range, '--graph=' + graphFile]);
     const why = command(process.execPath, [nx, ...range, '--explain=' + reasonFile]);
     if (selection.code === 0 && why.code === 0 && existsSync(graphFile) && existsSync(reasonFile)) {
@@ -234,17 +330,23 @@ function run() {
       t.status = 'blocked';
       continue;
     }
+    if (isolated) {
+      const targetScratch = mkdtempSync(join(scratch, 'target-'));
+      writableDirectory(targetScratch);
+      setTaskScratch(targetScratch);
+    }
     const result = command(process.execPath, [
       nx,
       'run',
       t.id,
       '--excludeTaskDependencies',
-      '--outputStyle=static'
+      '--outputStyle=static',
+      ...(isolated ? ['--skipNxCache'] : [])
     ]);
     t.exit = result.code;
     t.status =
       result.code === 0
-        ? /\[(?:local|existing outputs match the) cache\]/i.test(result.out)
+        ? !isolated && /\[(?:local|existing outputs match the) cache\]/i.test(result.out)
           ? 'cached'
           : 'passed'
         : 'failed';

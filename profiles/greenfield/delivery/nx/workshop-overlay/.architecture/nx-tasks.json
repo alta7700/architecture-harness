@@ -16,7 +16,8 @@
   },
   "protectedInputs": [
     "scripts/migrate.mjs",
-    "scripts/contracts.mjs"
+    "scripts/contracts.mjs",
+    "scripts/release-build.mjs"
   ],
   "affectedPaths": [
     "packages/service/src/**/*.ts",

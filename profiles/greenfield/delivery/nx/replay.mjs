@@ -51,23 +51,36 @@ function edit(path, from, to) {
   assert(original.includes(from), `Missing fixture in ${path}`);
   writeFileSync(file, original.replace(from, to));
 }
-function verify(label, b, h, expected) {
+function verify(label, b, h, expected, policy) {
   if (h !== '0'.repeat(40)) git('update-ref', 'refs/rehearsal/' + label, h);
   const path = join(reports, label + '.json');
   call(
     process.execPath,
-    [join(kit, 'run.mjs'), '--project', project, '--base', b, '--head', h, '--report', path],
+    [
+      join(kit, 'run.mjs'),
+      '--project',
+      project,
+      '--base',
+      b,
+      '--head',
+      h,
+      '--report',
+      path,
+      ...(policy ? ['--policy', policy] : [])
+    ],
     project,
     expected
   );
   const report = JSON.parse(readFileSync(path));
   assert.equal(report.base, b);
   assert.equal(report.head, h);
+  assert.equal(report.policy, policy ?? b);
   assert.equal(report.verdict.exit, expected);
   rows.push({
     label,
     base: b,
     head: h,
+    policy: report.policy,
     mode: report.mode,
     exit: expected,
     tasks: report.tasks.map((t) => [t.id, t.status])
@@ -157,6 +170,14 @@ const disconnected = verify('disconnected-range', base, separateRoot, 0);
 assert.equal(disconnected.mergeBase, null);
 assert.equal(disconnected.mode, 'full');
 assertTask(disconnected, 'postgres', 'passed');
+const adopted = verify('newly-adopted-policy', source, uiHead, 0, base);
+assert.equal(adopted.mode, 'full');
+assert(adopted.protectedChanges.includes('project.json'));
+assert.deepEqual(adopted.policyMismatches, []);
+assertTask(adopted, 'postgres', 'passed');
+assert(
+  verify('mismatched-policy', changedPolicy, changedPolicy, 2, base).policyMismatches.includes('project.json')
+);
 const missing = '0'.repeat(40);
 assert.equal(verify('unavailable-base', missing, uiHead, 2).mode, 'full');
 assert.equal(verify('unavailable-head', base, missing, 2).tree, null);
