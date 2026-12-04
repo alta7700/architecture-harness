@@ -1,0 +1,16 @@
+{
+  "scope": "Fresh synthetic project adoption after the independent qualification. The protected project file resolves the independent verifier decision.",
+  "mode": "release",
+  "legacyHealthy": "b3e991c708a858243c90f3d7a422676d1aa311c8",
+  "origin": "8f6e572341327dec76a036bf2e18ad15c0669710",
+  "adoptedPolicy": "aa9cbb49dd0285900c6f10b679b965177d0f0e00",
+  "source": "aa9cbb49dd0285900c6f10b679b965177d0f0e00",
+  "tree": "4ea4559b96b8bc531843f3e63a87629aed3eeb67",
+  "qualifiedVersion": "1.0.0",
+  "verifierSha256": "e824fe2e2d776d6df1565659351b22071f6bc23c555ade7d61bcc3ef660954c8",
+  "qualificationReceiptSha256": "24c266c57ceff1839b8d76be576dd0dbaca2e2ef56fc2131f8afc5f02d0bbfb3",
+  "legacyBaselineExit": 0,
+  "newBaselineExit": 0,
+  "integratedExit": 0,
+  "eligibleForProduction": true
+}
