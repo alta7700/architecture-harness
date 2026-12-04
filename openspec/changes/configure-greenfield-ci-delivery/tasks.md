@@ -2,7 +2,7 @@
 
 ## 1. Adopt the settings and expose a local entry point
 
-- [ ] 1.1 Add validation and examples for the two modes and the pinned Nx runner in the protected delivery binding. Exercise fresh dev bootstrap, existing main-based adoption, a candidate-only policy edit and a reviewed mode change in both directions.
+- [ ] 1.1 Add validation and examples for the two modes and the pinned Nx runner in the protected delivery binding. Exercise fresh dev bootstrap, existing main-based adoption, a candidate-only policy edit and a reviewed mode change in both directions. An abandoned release with an unknown live rollout must stay blocked until the old operation is fenced or finished and the live version is healthy.
 - [ ] 1.2 Update the starter and tool guide with first push/default branch setup, hosted status requirements, environment names and the command to display the live version. Verify the previously accepted consumer replay with the legacy configuration.
 
 ## 2. Make affected CI observable
@@ -13,8 +13,8 @@
 
 ## 3. Compose and promote the tested build
 
-- [ ] 3.1 Bind immutable feature admissions, source trees, artifact digests, environments and owner release decisions. Prove the combined tree against approved policy and feature contents on the real Git history. Exercise divergent branches, two independently admitted features, an unaccounted diff and a stale candidate. Qualify and separately adopt any new checker distribution before use.
-- [ ] 3.2 Implement simple dev/prod workflow generation, checked post-merge deployment, ordinary owner promotion and one scoped authorization for both targets. In hosted Actions prove that extraneous dev contents block, the healthy approved artifact reaches prod unchanged and direct unauthorized promotion cannot deploy.
+- [ ] 3.1 Bind immutable feature admissions, source trees, artifact digests, environments and owner release decisions. Implement, independently qualify and explicitly adopt a pinned composition verifier. Exercise divergent branches, two individually passing features that break an obligation only when combined, an unaccounted diff and a stale candidate. Verify the approved contracts and mandatory properties on the actual assembled tree and retain each original approval pair.
+- [ ] 3.2 Implement simple dev/prod workflow generation, checked post-merge deployment, ordinary owner promotion and one scoped authorization for both targets. In hosted Actions prove that extraneous dev contents block, the healthy approved artifact reaches prod unchanged and direct unauthorized promotion cannot deploy. Race two digests for a single advance authorization and retry the winning digest.
 - [ ] 3.3 Implement shared dev, production-based feature branches and a selected release on test. With A and B on dev, ship B alone to a disposable prod. Assert the live artifact and feature contents in each environment. Exercise switching modes while idle and rejection during an active or unresolved release.
 - [ ] 3.4 Document the provider contract and worked Compose/Kubernetes mappings. Exercise the common steps against a disposable running service. Observe migration, readiness, live release identity, one public smoke operation and a compatible recovery. Inject smoke failure, lost acknowledgement and stale concurrent promotion. Verify safe retries and the reported last healthy release.
 

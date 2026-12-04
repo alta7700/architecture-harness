@@ -11,7 +11,12 @@ The starter SHALL offer simple and release modes within the project's reviewed s
 #### Scenario: Switch in either direction
 
 - **WHEN** the owner adopts a mode change between completed releases
-- **THEN** the next candidate uses the new branch and environment rules and prior receipts retain their original meaning. An active release or unresolved deployment prevents switching until it is completed, reconciled or explicitly abandoned.
+- **THEN** the next candidate uses the new branch and environment rules and prior receipts retain their original meaning. An undeployed release can be closed explicitly. Once deployment has started, switching requires an observed healthy baseline and proof that the previous in-flight operation can no longer write to the environment. Marking a release abandoned cannot clear an unknown deployment.
+
+#### Scenario: An abandoned rollout can still write
+
+- **WHEN** a prod rollout loses its acknowledgement and the owner marks the candidate abandoned
+- **THEN** the current mode remains in force until the old operation has finished or lost its ability to change that target, and the live version is verified healthy. A subsequent mode change preserves that observation in the deployment history.
 
 ### Requirement: Deploy the authorized contents and tested artifact
 
@@ -31,6 +36,16 @@ A successful integration SHALL publish a dev deployment after green CI. Producti
 
 - **WHEN** A and B started from healthy prod, both are on shared dev and only B is selected
 - **THEN** a release branch assembled from prod with B is verified as a combined revision, its artifact runs on test, and only the authorized artifact containing B can reach prod. A change to that candidate invalidates its prior verification and authorization.
+
+#### Scenario: Individually passing features conflict in the candidate
+
+- **WHEN** two accepted feature heads pass separately and their clean integration introduces a duplicate public operation that breaks an approved API contract
+- **THEN** the composition check fails on the exact combined tree, identifies the affected obligation and blocks release even though both feature reports and the list of included changes are valid.
+
+#### Scenario: Bind one advance decision to one release
+
+- **WHEN** concurrent jobs try to redeem one advance authorization for two different artifact digests
+- **THEN** only the first eligible healthy candidate can bind that authorization. A retry for its exact digest is idempotent and a different digest or production baseline requires a fresh decision.
 
 ### Requirement: Observe deployment outcomes per environment
 
