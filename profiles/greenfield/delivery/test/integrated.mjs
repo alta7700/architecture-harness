@@ -66,7 +66,7 @@ try {
   }
   control('adopt',{baseline:rows.baseline,policy:rows.baseline});
   const firstRef=rows.mode==='simple'?'dev':'release/initial';
-  const first=stage('initial',firstRef,rows.baseline);
+  const first=stage('bootstrap',firstRef,rows.baseline);
   authorize('initial',first);
   await observe('prod',[],first);
   const a=rows.features.a.id, b=rows.features.b.id;
