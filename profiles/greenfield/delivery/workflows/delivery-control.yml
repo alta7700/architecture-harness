@@ -77,8 +77,9 @@ jobs:
             authorize)
               test "$TARGET" = prod
               printf '%s' "$INTENT" > "$RUNNER_TEMP/intent.json"
-              "${release[@]}" authorize --project project --intent "$RUNNER_TEMP/intent.json"
-              key=$(jq -r '.candidate // empty' "$RUNNER_TEMP/intent.json")
+              "${release[@]}" authorize --project project --intent "$RUNNER_TEMP/intent.json" > "$RUNNER_TEMP/grant.json"
+              cat "$RUNNER_TEMP/grant.json"
+              key=$(jq -r '.bound // empty' "$RUNNER_TEMP/grant.json")
               if [[ -n "$key" ]]; then "${release[@]}" auto --project project --target prod --candidate "$key"; fi ;;
             auto) "${release[@]}" auto --project project --target prod --candidate "$CANDIDATE" ;;
             deploy) test "$TARGET" = prod; "${release[@]}" deploy --project project --target prod --candidate "$CANDIDATE" --grant "$GRANT" ;;

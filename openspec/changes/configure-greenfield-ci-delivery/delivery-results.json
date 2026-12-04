@@ -1,0 +1,97 @@
+{
+  "workshopRuntimeRevision": "19cb0ff",
+  "simple": {
+    "dev": {
+      "source": "797e7d601a8c33f2f42e194fd7848263e4ab854f",
+      "digest": "sha256:f4ff25630253254f1543769ac9c7beb1c512d02f91db954b23175c6049c67956",
+      "features": [
+        "expose-equipment-queue",
+        "report-device-conflict"
+      ],
+      "deviceCreatedStatus": 201,
+      "duplicateDeviceStatus": 409,
+      "queueInfoStatus": 200,
+      "persistedDeviceStatus": "active"
+    },
+    "prod": {
+      "source": "797e7d601a8c33f2f42e194fd7848263e4ab854f",
+      "digest": "sha256:f4ff25630253254f1543769ac9c7beb1c512d02f91db954b23175c6049c67956",
+      "features": [
+        "expose-equipment-queue",
+        "report-device-conflict"
+      ],
+      "deviceCreatedStatus": 201,
+      "duplicateDeviceStatus": 409,
+      "queueInfoStatus": 200,
+      "persistedDeviceStatus": "active"
+    }
+  },
+  "release": {
+    "dev": {
+      "source": "53b7f83b1f791495913a59bd69b32a1eeebff7e9",
+      "digest": "sha256:1f2d29b5894e443db54cb982b88ed7d0c3cdd3557b07b4f46e89ffb45ade5362",
+      "features": [
+        "expose-equipment-queue",
+        "report-device-conflict"
+      ],
+      "deviceCreatedStatus": 201,
+      "duplicateDeviceStatus": 409,
+      "queueInfoStatus": 200,
+      "persistedDeviceStatus": "active"
+    },
+    "test": {
+      "source": "cff4cf71ce0b3bdb66a8bfbc18b45a1784e2a603",
+      "digest": "sha256:ec1aa33d5f20acfeef04e46ec61790f5e95980c31013b7a09b8ac0cd534109db",
+      "features": [
+        "report-device-conflict"
+      ],
+      "deviceCreatedStatus": 201,
+      "duplicateDeviceStatus": 409,
+      "queueInfoStatus": 404,
+      "persistedDeviceStatus": "active"
+    },
+    "prod": {
+      "source": "cff4cf71ce0b3bdb66a8bfbc18b45a1784e2a603",
+      "digest": "sha256:ec1aa33d5f20acfeef04e46ec61790f5e95980c31013b7a09b8ac0cd534109db",
+      "features": [
+        "report-device-conflict"
+      ],
+      "deviceCreatedStatus": 201,
+      "duplicateDeviceStatus": 409,
+      "queueInfoStatus": 404,
+      "persistedDeviceStatus": "active"
+    }
+  },
+  "separateProductionWorker": {
+    "source": "cff4cf71ce0b3bdb66a8bfbc18b45a1784e2a603",
+    "sha256": "ec1aa33d5f20acfeef04e46ec61790f5e95980c31013b7a09b8ac0cd534109db",
+    "testedEnvironment": "test",
+    "observedEnvironment": "rehearsal-prod",
+    "deskStatus": 200,
+    "servedOpenApiStatus": 200,
+    "persistedDatabaseStatus": "active",
+    "features": [
+      "report-device-conflict"
+    ],
+    "deviceId": "release-c27be37c-8c93-4beb-a125-d21a0e71aa75",
+    "deviceCreatedStatus": 201,
+    "duplicateDeviceStatus": 409,
+    "persistedDeviceStatus": "active",
+    "queueInfoStatus": 404
+  },
+  "privateConsumerPullRequest": {
+    "applicationExit": 0,
+    "architectureExit": 0,
+    "status": {
+      "context": "architecture-harness/project",
+      "state": "success",
+      "source": "8da1bf76ca8641039ba1eea0a55050bad9d02f8a"
+    },
+    "jobs": {
+      "verify": "success",
+      "head-status": "success",
+      "deliver": "skipped",
+      "promote": "skipped"
+    }
+  }
+}
