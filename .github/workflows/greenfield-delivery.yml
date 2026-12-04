@@ -106,8 +106,9 @@ jobs:
           PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/workshop-browsers
           WORKSHOP_BROWSER_MODULE: ${{ runner.temp }}/workshop-browser-tool/node_modules/playwright
         run: |
-          node profiles/greenfield/delivery/composition/replay.mjs --out "$RUNNER_TEMP/simple" --mode simple --cases bootstrap,ab,foreign,unknown
+          node profiles/greenfield/delivery/composition/replay.mjs --out "$RUNNER_TEMP/simple" --mode simple --cases bootstrap,ab,foreign,unknown,first-opt-in,switched-a,mode-forward,mode-back
           node profiles/greenfield/delivery/test/integrated.mjs "$RUNNER_TEMP/simple"
+          node profiles/greenfield/delivery/test/switch.mjs "$RUNNER_TEMP/simple"
       - name: Reproduce admission and composition, then verify the exact candidate end to end
         env:
           PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/workshop-browsers
@@ -149,6 +150,8 @@ jobs:
             ${{ runner.temp }}/compose/reports/*.json
             ${{ runner.temp }}/simple/checkpoints.json
             ${{ runner.temp }}/simple/reports/*.json
+            ${{ runner.temp }}/simple/switch/receipts.json
+            ${{ runner.temp }}/simple/switch/reports/*.json
             ${{ runner.temp }}/compose/handoff/authorization.json
   controller:
     name: Exercise simple and release promotion and recovery
