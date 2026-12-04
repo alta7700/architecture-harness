@@ -11,13 +11,14 @@ chown 1000:1000 /tmp/application-home /tmp/build
 run_application=(setpriv --reuid=1000 --regid=1000 --clear-groups --no-new-privs env -i
   "PATH=$PATH" HOME=/tmp/application-home CI=true)
 if [[ "$STAGE" == build ]]; then
+  tree=$(GIT_NO_REPLACE_OBJECTS=1 git --git-dir=/tmp/project.git rev-parse "$SOURCE^{tree}")
   # The worker owns this disposable copy. The event repository remains mounted read-only.
   chown -R 1000:1000 /tmp/project.git
   "${run_application[@]}" GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe.directory 'GIT_CONFIG_VALUE_0=*' \
     node /kit/package.mjs /tmp/project.git "$SOURCE" /tmp/build/candidate.tar
   test -f /tmp/build/candidate.tar && test ! -L /tmp/build/candidate.tar
   install -m 0644 /tmp/build/candidate.tar /result/candidate.tar
-  node /kit/build-receipt.mjs /result "$SOURCE" "$(git --git-dir=/tmp/project.git rev-parse "$SOURCE^{tree}")"
+  node /kit/build-receipt.mjs /result "$SOURCE" "$tree"
   exit 0
 fi
 run_application+=("DATABASE_URL=$DATABASE_URL" "HARNESS_POSTGRES_URL=$DATABASE_URL")
