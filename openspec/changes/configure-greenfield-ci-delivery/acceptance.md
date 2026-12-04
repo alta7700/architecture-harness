@@ -1,0 +1,5 @@
+# Maintainer acceptance
+
+On 2026-12-05 the maintainer accepted [revision 249ada7 in PR 10](https://github.com/alta7700/architecture-harness/pull/10/commits/249ada73ddb4822b0d774f50997a2a65027c3297). The decision covers the implementation reviewed at `bce6da34a006227c48f22a945094d1eb87917a0a` and the accompanying verification records. The maintainer had approved the design at `06bae83ca50b8bac9c36a855b5868131c81f64fe` before implementation.
+
+The accepted TypeScript profile uses Nx for affected application checks alongside mandatory architecture verification. Its two delivery modes promote the tested artifact under an owner authorization bound to the included changes, baseline and digest. The protected consumer exercised both GitHub release paths. The executable workshop verified selective release, HTTP behavior and committed data on PostgreSQL. [Independent implementation review](implementation-review.md) · [Verification record](verification.md) · [Final CI run](https://github.com/alta7700/architecture-harness/actions/runs/47433158388)
