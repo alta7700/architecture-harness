@@ -1,11 +1,11 @@
 import { parseArgs } from 'node:util';
-import { realpathSync, readFileSync, statSync } from 'node:fs';
-import { randomUUID } from 'node:crypto';
+import { createReadStream, realpathSync, readFileSync, statSync } from 'node:fs';
+import { createHash, randomUUID } from 'node:crypto';
 import { adoptedSettings, git, hash, owner, readJson, requireThat as must, sha } from './policy.mjs';
 import { loadLedger, remoteTip, saveLedger } from './ledger.mjs';
 import { observation, provider } from './provider.mjs';
 
-const strings = ['project','policy','baseline','source','ref','application','composition','artifact','build','candidate','intent','target','grant'];
+const strings = ['project','policy','baseline','source','ref','operation','application','composition','artifact','build','candidate','intent','target','grant'];
 const {positionals:[action],values:v} = parseArgs({allowPositionals:true,options:Object.fromEntries(strings.map(k=>[k,{type:'string'}]))});
 const project = realpathSync(v.project ?? '.');
 const environmentNames = ['dev','test','prod'];
@@ -130,7 +130,9 @@ async function main() {
     const features = composition.features.map(({id,revision})=>({id,revision}));
     featureSet(features);
     must(statSync(v.artifact).isFile() && statSync(v.artifact).size > 0,'Missing immutable build output');
-    const digest = 'sha256:' + hash(readFileSync(v.artifact));
+    const artifactHash = createHash('sha256');
+    for await (const chunk of createReadStream(v.artifact)) artifactHash.update(chunk);
+    const digest = 'sha256:' + artifactHash.digest('hex');
     if (v.build) {
       const build = readJson(v.build);
       must(build.source === source && build.tree === tree && build.digest === digest,'Build receipt differs from the verified tree or artifact');
@@ -193,6 +195,7 @@ async function main() {
     const actor = owner();
     const pending = env.pending;
     must(pending,'No unresolved deployment for this environment');
+    if (v.operation !== undefined) must(v.operation === pending.operation,'The requested operation is no longer pending');
     const healthy = env.healthy;
     if (action === 'recover') must(healthy,'No prior healthy artifact to recover');
     const chosen = action === 'recover' ? healthy : pending;

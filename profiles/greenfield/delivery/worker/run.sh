@@ -7,11 +7,11 @@ export HARNESS_TASK_UID=1000
 cp -R --no-preserve=ownership /input /tmp/project.git
 git --git-dir=/tmp/project.git rev-parse --verify "$SOURCE^{commit}"
 mkdir -p /tmp/migration /tmp/application-home /tmp/build
-git --git-dir=/tmp/project.git archive "$SOURCE" | tar -xf - -C /tmp/migration
+git --git-dir=/tmp/project.git archive "$SOURCE" | tar --warning=no-timestamp -xf - -C /tmp/migration
 chown -R 1000:1000 /tmp/migration /tmp/application-home /tmp/build
 run_application=(setpriv --reuid=1000 --regid=1000 --clear-groups --no-new-privs env -i
-  "PATH=$PATH" HOME=/tmp/application-home CI=true "DATABASE_URL=$DATABASE_URL")
-(cd /tmp/migration && "${run_application[@]}" npm ci --include=dev --ignore-scripts --no-audit --no-fund && "${run_application[@]}" npm run db:migrate)
+  "PATH=$PATH" HOME=/tmp/application-home CI=true "DATABASE_URL=$DATABASE_URL" "HARNESS_POSTGRES_URL=$DATABASE_URL")
+(cd /tmp/migration && "${run_application[@]}" npm ci --include=dev --ignore-scripts --no-audit --no-fund && "${run_application[@]}" node /kit-start/migrate.mjs)
 extra=()
 if [[ "$BASE" == "$SOURCE" && "$EVENT" == push ]]; then extra=(--full); fi
 node /kit/nx/run.mjs --project /tmp/project.git --base "$BASE" --head "$SOURCE" --policy "$POLICY" \

@@ -12,6 +12,6 @@ git -C "$work/input" fetch -q --no-tags "$source_project" \
 node "$kit/guard.mjs" "$source_project" "$POLICY" "$SOURCE"
 docker build --quiet -t harness-application-worker "$kit/worker"
 docker run --rm --init --network host --shm-size=1g \
-  -v "$kit:/kit:ro" -v "$work/input:/input:ro" -v "$result:/result:rw" \
+  -v "$kit:/kit:ro" -v "$kit/../start:/kit-start:ro" -v "$work/input:/input:ro" -v "$result:/result:rw" \
   -e BASE -e SOURCE -e POLICY -e DATABASE_URL -e "EVENT=$GITHUB_EVENT_NAME" \
   harness-application-worker /bin/bash /kit/worker/run.sh

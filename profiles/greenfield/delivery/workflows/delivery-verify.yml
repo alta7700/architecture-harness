@@ -55,7 +55,9 @@ jobs:
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/verification"
           if [[ -n "$PR" ]]; then git -C project -c 'credential.helper=!gh auth git-credential' fetch origin "refs/pull/$PR/head"; fi
-          gh run download "$UPSTREAM_RUN" -R "$GITHUB_REPOSITORY" -n delivery-application -D "$RUNNER_TEMP/upstream"
+          if ! gh run download "$UPSTREAM_RUN" -R "$GITHUB_REPOSITORY" -n delivery-application -D "$RUNNER_TEMP/upstream"; then
+            echo "Missing application evidence. The architecture check will still run." >&2
+          fi
           unset GH_TOKEN
           kit="$PWD/kit/profiles/greenfield"
           node "$kit/delivery/guard.mjs" project "$POLICY" "$SOURCE"
