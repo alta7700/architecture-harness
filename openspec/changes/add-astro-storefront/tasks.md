@@ -1,0 +1,29 @@
+# Tasks
+
+## 1. Adopt the storefront profile
+
+- [ ] 1.1 Extend the versioned project bindings, validation and onboarding evidence. Exercise a Hono/Astro project, a mixed project, a renamed root, a dependency-only false positive and ambiguous sites through the public CLI. Keep the existing library discovery result.
+- [ ] 1.2 Include Astro page and browser sources, imported assets and the pinned tsconfig preset in isolated input discovery. Show the real source location for an Astro import of backend internals and incomplete coverage for an unresolved entry.
+- [ ] 1.3 Package the opted-in driver and analyzer, document setup and reviewable settings in the starter and tool guide. Perform a clean installation from the two pinned archives and demonstrate that editing settings on the candidate alone cannot activate the profile.
+
+## 2. Verify the generated client and callers
+
+- [ ] 2.1 Render the actual registry, generate named Fetch operations with a locked Hey API toolchain and add a local generation command and a read-only comparison command. Compare two clean runs and separate stale schema, changed, missing and orphan SDK file controls, including a removed operation.
+- [ ] 2.2 Extend the installed contract worker to typecheck against the freshly generated tree and traverse bound callers. Fail real stale field access in a page and an island separately, a handwritten request alongside a genuine SDK call and a duplicate operation ID or colliding SDK export name. Record incomplete evidence for an unresolved caller.
+- [ ] 2.3 In the mixed consumer verify the legacy and Hey API pipelines against the same registry. Independently break an unused guaranteed response and each caller. Document command, paths, observed result and tool identity.
+
+## 3. Exercise a production-built storefront
+
+- [ ] 3.1 Seed a versioned public catalog in a disposable backend. Generate the list and product pages through the SDK. Verify changed seed data reaches raw HTML. Fail the build on an unavailable or mismatched edition and include the verified edition in the release evidence.
+- [ ] 3.2 Implement one filter using the public browser adapter. Exercise it through a browser and the running API for matches, an empty result, service failure and retry. Observe the actual operation and confirm the build credential marker stays out of served files and browser traffic.
+- [ ] 3.3 Test the served production build with and without JavaScript. Check metadata, canonical origin, sitemap links, HTTP 404, hero discovery/dimensions and initial JS transfer. Exercise a broken canonical, a soft 404, a hydration-only product and the same artifact behind preview and production indexing headers. Document how to reproduce and interpret the report.
+
+## 4. Qualify affected CI and hand off
+
+- [ ] 4.1 Add protected task inputs and document the Nx targets in the consumer. Compare selected tasks and reasons for CSS-only, catalog-edition and API changes, including a shared contract in a mixed project, an unknown input and an attempted policy reduction.
+- [ ] 4.2 Run the actual application and installed Harness jobs on exact base/head pairs in a clean checkout and GitHub CI. Retain the successful baseline, a confirmed violation, an incomplete result, adverse rendering/SDK controls and the legacy library regression results. Link commands, pinned versions, reports, digests and run IDs.
+- [ ] 4.3 Submit the implementation diff, obligation versions, local and hosted evidence and any limitations for independent conformance review. Resolve findings and present the reviewed revision for maintainer acceptance.
+
+## Workflow follow-up
+
+- Record maintainer acceptance, sync the architecture model and capability specs, then archive the accepted change.
