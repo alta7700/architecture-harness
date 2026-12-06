@@ -1,11 +1,17 @@
 import { createHash } from 'node:crypto';
+import ts from 'typescript';
+import { differences } from './storefront-sdk.mjs';
+import { staticRoutes } from './storefront-routes.mjs';
+import { inspectStorefront } from './storefront-source.mjs';
 import { routeInventory } from './route-inventory.mjs';
 import { compareContracts } from './contracts.mjs';
 import { contractWorker, dependencyImage, materialize, nodeImage, scratch } from './container.mjs';
 
 export function checkPublicApi({ files, sources, manifests, binding, baseline, feature }) {
   const sha = (text) => createHash('sha256').update(text).digest('hex');
-  const inventory = routeInventory(sources, binding);
+  const site = binding.storefront;
+  const apiSources = site ? Object.fromEntries(Object.entries(sources).filter(([p]) => !p.startsWith(site.root+'/'))) : sources;
+  const inventory = routeInventory(apiSources, binding);
   const blocking = [],
     gaps = [];
   const observed = { inventory, nodeImage };
@@ -28,20 +34,47 @@ export function checkPublicApi({ files, sources, manifests, binding, baseline, f
       gaps.push(...compared.gaps);
       if (files[binding.schema] !== document)
         blocking.push({ location: binding.schema, reason: 'Stale generated OpenAPI' });
-      const { types } = contractWorker(image, dir, { mode: 'types', binding, document: rendered });
-      if (typeof types !== 'string') throw Error('Missing generated TypeScript output');
-      observed.clientSha256 = sha(types);
-      if (files[binding.clientTypes] !== types)
-        blocking.push({ location: binding.clientTypes, reason: 'Stale generated client' });
-      const compile = contractWorker(image, dir, { mode: 'compile', binding, types });
-      observed.compiler = compile;
-      if (compile.exit === null || !Number.isInteger(compile.exit))
-        throw Error('Missing real client compiler result');
-      if (compile.exit !== 0)
-        blocking.push({
-          location: binding.clientConfig,
-          reason: 'Client fails against fresh types: ' + compile.diagnostic
-        });
+      if (site) {
+        const routes=staticRoutes(site, files);
+        observed.staticRoutes=routes.routes;
+        gaps.push(...routes.gaps);
+        const {generated}=contractWorker(image,dir,{mode:'storefront-sdk',binding,document:rendered});
+        const expectedPrefix=site.sdk+'/';
+        const actual=Object.fromEntries(Object.entries(files).filter(([p])=>p.startsWith(expectedPrefix)).map(([p,v])=>[p.slice(expectedPrefix.length),v]));
+        for(const file of differences(generated,actual)) blocking.push({location:expectedPrefix+file,reason:'Stale generated SDK output'});
+        observed.sdkSha256=sha(JSON.stringify(Object.entries(generated).sort(([a],[b])=>a.localeCompare(b))));
+        const ids=inventory.routes.map(r=>r.operationId);
+        const exports=ts.createSourceFile('sdk.gen.ts',generated['sdk.gen.ts'],ts.ScriptTarget.Latest,true).statements.flatMap(s=>
+          ts.isVariableStatement(s) && s.modifiers?.some(m=>m.kind===ts.SyntaxKind.ExportKeyword) ? s.declarationList.declarations.map(d=>d.name.getText()) : []);
+        if(ids.some(id=>!id||!exports.includes(id)) || new Set(ids).size!==ids.length || new Set(exports).size!==exports.length)
+          blocking.push({location:binding.registry,reason:'Missing or colliding operation identity in the public SDK'});
+        const manifest=JSON.parse(manifests[site.root+'/package.json']);
+        const checked=inspectStorefront({files,root:site.root+'/src',sdk:site.sdk,assets:Object.keys(files).filter(p=>p.endsWith('.css')),
+          dependencies:Object.keys({...manifest.dependencies,...manifest.devDependencies}),callers:site.callers,buildAdapter:site.buildAdapter,browserAdapter:site.browserAdapter,apiPath:site.apiPath});
+        gaps.push(...checked.gaps);
+        blocking.push(...checked.blocking);
+        observed.callers=checked.operations;
+        const compile=contractWorker(image,dir,{mode:'storefront-compile',binding,generated});
+        observed.storefrontCompiler=compile;
+        if(!compile.checked || !Number.isInteger(compile.exit)) gaps.push({location:site.root,reason:'Missing real Astro compiler result: '+compile.diagnostic});
+        else if(compile.exit) blocking.push({location:site.root,reason:'Storefront fails against fresh SDK: '+compile.diagnostic});
+      }
+      if (binding.clientTypes) {
+        const { types } = contractWorker(image, dir, { mode: 'types', binding, document: rendered });
+        if (typeof types !== 'string') throw Error('Missing generated TypeScript output');
+        observed.clientSha256 = sha(types);
+        if (files[binding.clientTypes] !== types)
+          blocking.push({ location: binding.clientTypes, reason: 'Stale generated client' });
+        const compile = contractWorker(image, dir, { mode: 'compile', binding, types });
+        observed.compiler = compile;
+        if (compile.exit === null || !Number.isInteger(compile.exit))
+          throw Error('Missing real client compiler result');
+        if (compile.exit !== 0)
+          blocking.push({
+            location: binding.clientConfig,
+            reason: 'Client fails against fresh types: ' + compile.diagnostic
+          });
+      }
     });
   } catch (error) {
     gaps.push({ location: 'isolated contract worker', reason: error.message });

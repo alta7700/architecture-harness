@@ -2,7 +2,7 @@
 import { mkdtempSync, realpathSync, mkdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { finish, greenfieldProfile, requirements } from '../core/public.js';
+import { finish, isGreenfield, requirements } from '../core/public.js';
 import type { Finding, Input, Required, Result } from '../core/public.js';
 import { analyze } from '../profile/public.js';
 import { Snapshot } from './git.js';
@@ -11,7 +11,7 @@ import { resolvePolicy } from './policy.js';
 import { onboard } from './onboard.js';
 import { approvalEvidence, changeDirectory } from './obligations.js';
 import { lifecycleResult, reviewEvidence } from './lifecycle.js';
-import { projectContracts, projectOwnership, projectTransactions } from './greenfield.js';
+import { greenfieldToolchain, projectContracts, projectOwnership, projectTransactions } from './greenfield.js';
 
 if (process.argv[2] === 'onboard') onboard(process.argv.slice(3));
 else check();
@@ -70,10 +70,10 @@ function check() {
       lockBlob: effective.lockBlob,
       profile: effective.policy.profile
     };
-    if (gate && effective.policy.profile !== greenfieldProfile)
+    if (gate && !isGreenfield(effective.policy.profile))
       throw Error('Lifecycle gates require an adopted greenfield profile');
     required = requirements(effective.policy, [...head.entries.keys()]);
-    if (effective.policy.profile === greenfieldProfile) {
+    if (isGreenfield(effective.policy.profile)) {
       evidence.installation = verifyInstallation(effective.overrides.get('.architecture/runner.json')!);
       const record = (key: string, operation: () => { result: Result; raw: unknown }) => {
         try {
@@ -123,19 +123,24 @@ function check() {
       effective.overrides,
       problems,
       effective.policy.roots,
-      effective.policy.profile === greenfieldProfile ? effective.policy.greenfield!.assets : []
+      isGreenfield(effective.policy.profile) ? [...effective.policy.greenfield!.assets, ...required.flatMap(row => row.expected.filter(p => p.endsWith('.astro')))] : []
     );
     for (const file of head.entries.keys())
       if (
         file.includes('/') &&
         file.endsWith('/package.json') &&
         !(
-          effective.policy.profile === greenfieldProfile &&
+          isGreenfield(effective.policy.profile) &&
           effective.policy.greenfield?.workspaces.some((w) => w.manifest === file)
         ) &&
         effective.policy.roots.some((r) => file.startsWith(r + '/') || r.startsWith(file.slice(0, -12) + '/'))
       )
         problems.push('Unsupported nested resolver manifest: ' + file);
+    if (effective.policy.greenfield?.workspaces.some(w => w.role === 'astro')) {
+      const toolchain = greenfieldToolchain(process.env.HARNESS_GREENFIELD_TOOLS!);
+      if (toolchain.contentSha256 !== effective.policy.greenfield.toolchain.contentSha256 ||
+          toolchain.lockSha256 !== effective.policy.greenfield.toolchain.lockSha256) throw Error('Unadopted Astro analyzer');
+    }
     const analyzed = analyze(dir, scratch, input, effective.policy, required, effective.exception);
     Object.assign(evidence, analyzed.evidence);
     results.push(...analyzed.results);

@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 const nodeImage = 'node@sha256:6f7b03f7c2c8e2e784dcf9295400527b9b1270fd37b7e9a7285cf83b6951452d';
 const safe = (p) =>
   typeof p === 'string' &&
-  p.split('/').every((s) => /^[\w.@+-]+$/.test(s) && !['.', '..', '.git', 'node_modules'].includes(s));
+  p.split('/').every((s) => /^[\w.@+\[\]-]+$/.test(s) && !['.', '..', '.git', 'node_modules'].includes(s));
 export function scratch(prefix, fn) {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), prefix)));
   try {
@@ -22,7 +22,7 @@ export function materialize(dir, files) {
     if (!safe(file)) throw Error('Unsupported snapshot path ' + file);
     const target = join(dir, file);
     mkdirSync(dirname(target), { recursive: true });
-    writeFileSync(target, bytes);
+    writeFileSync(target, typeof bytes === 'string' ? bytes : Buffer.from(bytes.base64, 'base64'));
   }
 }
 function docker(args, input, timeout) {
@@ -77,10 +77,13 @@ export function contractWorker(image, dir, request) {
     '--security-opt=no-new-privileges',
     '--user=65534:65534',
     '--pids-limit=64',
-    '--memory=768m',
+    '--memory=1536m',
     '--cpus=1',
     '--tmpfs',
-    '/scratch:rw,nosuid,nodev,size=160m,mode=1777',
+    '/scratch:rw,nosuid,nodev,size=256m,mode=1777',
+    '--tmpfs', '/tmp:rw,nosuid,nodev,size=128m,mode=1777',
+    '--env', 'HOME=/scratch', '--env', 'ASTRO_TELEMETRY_DISABLED=1',
+    '--mount', 'type=bind,src=' + fileURLToPath(new URL('./storefront-sdk.mjs', import.meta.url)) + ',dst=/storefront-sdk.mjs,readonly',
     '--mount',
     'type=bind,src=' + resolve(dir) + ',dst=/source,readonly',
     '--mount',

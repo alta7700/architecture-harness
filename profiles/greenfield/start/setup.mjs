@@ -38,7 +38,8 @@ function doctor() {
   if (checks.some(check => !check.ready)) process.exitCode = 2;
 }
 
-async function install(destination) {
+async function install(destination, releasePin = { producer, archives }, packOnly = false) {
+  const { producer: revision, archives: expectedArchives, version } = releasePin;
   const target = resolve(destination);
   if (existsSync(target)) throw Error('Choose a new checker directory: ' + target);
   mkdirSync(dirname(target), { recursive: true });
@@ -49,12 +50,31 @@ async function install(destination) {
     const source = join(work, 'producer');
     mkdirSync(source);
     const tar = join(work, 'producer.tar');
-    run('git', ['archive', '--format=tar', '--output', tar, producer], harness);
+    run('git', ['archive', '--format=tar', '--output', tar, revision], harness);
     run('tar', ['-xf', tar, '-C', source]);
+    if (version) for (const dir of [source, join(source,'profiles/greenfield/toolchain')]) {
+      for (const file of ['package.json','npm-shrinkwrap.json']) {
+        const path=join(dir,file);
+        const manifest=JSON.parse(readFileSync(path));
+        manifest.version=version;
+        if(manifest.packages) manifest.packages[''].version=version;
+        writeFileSync(path,JSON.stringify(manifest,null,2)+'\n');
+      }
+    }
     run('npm', ['ci', '--ignore-scripts', '--no-audit', '--no-fund'], source);
     for (const cwd of [source, join(source, 'profiles/greenfield/toolchain')])
       run('npm', ['pack', '--pack-destination', staging], cwd);
-    const packages = Object.entries(archives).map(([name, expected]) => {
+    if (packOnly) {
+      const names=['architecture-harness','architecture-harness-greenfield-tools'];
+      const hashes=Object.fromEntries(names.map(name=>{
+        const file=name+'-'+version+'.tgz';
+        return [file,createHash('sha256').update(readFileSync(join(staging,file))).digest('hex')];
+      }));
+      writeFileSync(join(staging,'release.json'),JSON.stringify({producer:revision,version,archives:hashes},null,2)+'\n');
+      renameSync(staging,target);
+      return;
+    }
+    const packages = Object.entries(expectedArchives).map(([name, expected]) => {
       const file = join(staging, name);
       if (createHash('sha256').update(readFileSync(file)).digest('hex') !== expected)
         throw Error('Archive SHA-256 mismatch: ' + name);
@@ -65,8 +85,8 @@ async function install(destination) {
     const tools = join(staging, 'node_modules/architecture-harness-greenfield-tools');
     const { installedRunner } = await import(pathToFileURL(join(driver, 'dist/driver/installation.js')));
     const { greenfieldToolchain } = await import(pathToFileURL(join(driver, 'dist/driver/greenfield.js')));
-    const [packageSha256, toolPackageSha256] = Object.values(archives);
-    const release = { producer: { repository: 'alta7700/architecture-harness', revision: producer },
+    const [packageSha256, toolPackageSha256] = Object.values(expectedArchives);
+    const release = { producer: { repository: 'alta7700/architecture-harness', revision },
       packageSha256, toolPackageSha256, installedSha256: installedRunner() };
     writeFileSync(join(staging, 'runner.json'), JSON.stringify(release, null, 2) + '\n');
     writeFileSync(join(staging, 'toolchain.json'), JSON.stringify(greenfieldToolchain(tools), null, 2) + '\n');
@@ -82,12 +102,16 @@ try {
   const [command, arg, ...extra] = process.argv.slice(2);
   if (command === 'doctor' && !arg) doctor();
   else if (command === 'install' && arg && !extra.length) await install(arg);
+  else if (command === 'install-astro' && arg && !extra.length)
+    await install(arg, JSON.parse(readFileSync(join(kit,'../astro/release.json'))));
+  else if (command === 'pack-astro' && arg && extra.length===1 && /^[a-f0-9]{40}$/.test(extra[0]))
+    await install(arg,{producer:extra[0],version:'0.2.0',archives:{}},true);
   else if (command === 'workflow' && !arg) {
     const revision = run('git', ['rev-parse', 'HEAD'], harness);
     const source = run('git', ['show', revision + ':profiles/greenfield/start/consumer.yml'], harness);
     if (!source.includes('HARNESS_KIT_REVISION')) throw Error('Missing workflow source pin');
     console.log(source.replaceAll('HARNESS_KIT_REVISION', revision));
-  } else throw Error('Usage: node setup.mjs doctor | install NEW_DIRECTORY | workflow');
+  } else throw Error('Usage: node setup.mjs doctor | install NEW_DIRECTORY | install-astro NEW_DIRECTORY | pack-astro NEW_DIRECTORY PRODUCER_SHA | workflow');
 } catch (error) {
   console.error(error.message);
   process.exitCode = 2;

@@ -1,6 +1,6 @@
 // Each mode runs in a separate disposable container. Only the renderer imports project code.
-import { readFileSync, writeFileSync, cpSync, symlinkSync } from 'node:fs';
-import { join } from 'node:path';
+import { readFileSync, writeFileSync, cpSync, symlinkSync, rmSync, mkdtempSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
 import { spawnSync } from 'node:child_process';
@@ -29,6 +29,23 @@ if (request.mode === 'render') {
   const app = registry[name](operations);
   const doc = app.getOpenAPI31Document(request.binding.document);
   process.stdout.write(JSON.stringify(doc));
+} else if (request.mode === 'storefront-sdk') {
+  const { generateSdk } = await import('./storefront-sdk.mjs');
+  const generated = await generateSdk(request.document, join(root,request.binding.storefront.root));
+  process.stdout.write(JSON.stringify({generated}));
+} else if (request.mode === 'storefront-compile') {
+  const { writeTree } = await import('./storefront-sdk.mjs');
+  const binding=request.binding.storefront;
+  const destination=join(root,binding.sdk);
+  rmSync(destination,{recursive:true,force:true});
+  writeTree(destination,request.generated);
+  const pkg=requireTool.resolve('astro/package.json');
+  const manifest=JSON.parse(readFileSync(pkg,'utf8'));
+  const r=spawnSync(process.execPath,[join(dirname(pkg),manifest.bin.astro ?? manifest.bin),'check'],
+    {cwd:join(root,binding.root),encoding:'utf8',timeout:65000,maxBuffer:4*1024*1024});
+  const diagnostic=(r.stdout??'')+(r.stderr??'');
+  const checked=/Result \(\d+ files?\):/.test(diagnostic.replace(/\x1b\[[0-9;]*m/g,''));
+  process.stdout.write(JSON.stringify({exit:r.status,diagnostic,checked}));
 } else if (request.mode === 'types') {
   const { default: generator, astToString } = requireTool('openapi-typescript');
   const types = request.binding.preamble + astToString(await generator(request.document));

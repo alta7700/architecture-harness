@@ -8,7 +8,7 @@ export interface ProjectFiles {
   read(path: string): string;
 }
 
-type Role = 'backend' | 'react';
+type Role = 'backend' | 'react' | 'astro';
 interface Witness {
   file: string;
   line: number;
@@ -134,12 +134,23 @@ export function discoverWorkspaces(files: ProjectFiles) {
       gaps.push('Workspace pattern matched no committed manifest: ' + pattern);
   }
   const host = configHost(files);
+  const lock = files.paths.includes('npm-shrinkwrap.json') ? 'npm-shrinkwrap.json' : 'package-lock.json';
+  const packages = files.paths.includes(lock) ? JSON.parse(files.read(lock)).packages : undefined;
   const workspaces = paths.map((path) => {
     const manifest = path + '/package.json';
     const pkg = JSON.parse(files.read(manifest));
     const config = path + '/tsconfig.json';
     const sourceRoot = path + '/src';
     const witnesses: Witness[] = [];
+    const astro = pkg.dependencies?.astro ?? pkg.devDependencies?.astro;
+    const astroConfig = path + '/astro.config.mjs';
+    const pages = files.paths.filter((p) => inside(p, sourceRoot + '/pages') && p.endsWith('.astro'));
+    const lockedAstro = packages?.[path + '/node_modules/astro'] ?? packages?.['node_modules/astro'];
+    if (astro || pages.length || files.paths.includes(astroConfig)) {
+      if (!files.paths.includes(astroConfig) || !pages.length || !lockedAstro?.integrity || lockedAstro.version !== astro)
+        gaps.push('Resolve Astro config, included pages and pinned package for ' + path);
+      else witnesses.push({ role: 'astro', file: astroConfig, line: 1, imported: 'astro@' + lockedAstro.version });
+    }
     let sources: string[] = [];
     const configPresent = files.paths.includes(config);
     let resolver: { module?: string; moduleResolution?: string; jsx?: string; include?: string[] } | null =
@@ -155,10 +166,12 @@ export function discoverWorkspaces(files: ProjectFiles) {
         jsx: options.jsx,
         include: parsed.config.include
       };
-      if (parsed.config.extends || parsed.config.references) {
+      const astroPreset = astro && ['astro/tsconfigs/base', 'astro/tsconfigs/strict', 'astro/tsconfigs/strictest'].includes(parsed.config.extends);
+      if ((parsed.config.extends && !astroPreset) || parsed.config.references) {
         gaps.push('Resolve inherited or referenced compiler inputs for ' + config);
       } else {
-        const selected = ts.parseJsonConfigFileContent(parsed.config, host, '/' + path);
+        const selected = ts.parseJsonConfigFileContent(astroPreset ? { ...parsed.config, extends: undefined } : parsed.config, host, '/' + path, undefined, undefined, undefined, [{ extension: '.astro', isMixedContent: true, scriptKind: ts.ScriptKind.Deferred }]);
+        if (pages.some((p) => !selected.fileNames.includes('/' + p))) gaps.push('Astro page excluded from project configuration: ' + config);
         for (const diagnostic of selected.errors) {
           gaps.push(config + ': ' + ts.flattenDiagnosticMessageText(diagnostic.messageText, ' '));
         }
@@ -185,25 +198,22 @@ export function discoverWorkspaces(files: ProjectFiles) {
       manifest,
       config: configPresent ? config : null,
       resolver,
-      sourceRoot: sources.length ? sourceRoot : null,
+      sourceRoot: sources.length || pages.length ? sourceRoot : null,
+      ...(pages.length ? { pages } : {}),
       witnesses
     };
   });
-  function candidates(role: Role) {
+  function candidates(role: Role, optional = false) {
     const found = workspaces.flatMap((w) => w.witnesses.filter((row) => row.role === role));
-    if (found.length !== 1)
+    if (found.length !== 1 && !(optional && found.length === 0))
       gaps.push('Resolve ' + role + ' entry from ' + found.length + ' candidate call sites');
     return found;
   }
-  const backend = candidates('backend'),
-    react = candidates('react');
-  if (
-    backend.length === 1 &&
-    react.length === 1 &&
-    workspaces.some((w) => w.witnesses.includes(backend[0]) && w.witnesses.includes(react[0]))
-  )
+  const astro = candidates('astro', true);
+  const backend = candidates('backend');
+  const react = candidates('react', astro.length > 0);
+  if (workspaces.some((w) => new Set(w.witnesses.map((entry) => entry.role)).size > 1))
     gaps.push('Confirm distinct backend and client workspaces');
-  const lock = files.paths.includes('npm-shrinkwrap.json') ? 'npm-shrinkwrap.json' : 'package-lock.json';
   if (!files.paths.includes(lock)) gaps.push('Select a committed package lock');
-  return { workspaces, candidates: { backend, react }, lock, gaps };
+  return { workspaces, candidates: { backend, react, ...(astro.length ? { astro } : {}) }, lock, gaps };
 }
