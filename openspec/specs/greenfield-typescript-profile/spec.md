@@ -203,7 +203,7 @@ The checker SHALL inventory write-capable paths in the adopted scope, resolve th
 
 ### Requirement: Verify public contracts and actual consumers
 
-The profile SHALL derive versioned OpenAPI and client types from backend operation definitions and verify registered-operation coverage, artifact freshness, compatibility with accepted guarantees and a real React caller compiled against fresh output. Public behavior tests SHALL exercise success and refusal against the running application.
+The profile SHALL derive versioned OpenAPI and each adopted frontend’s client artifacts from backend operation definitions. It SHALL verify registered-operation coverage, artifact freshness, compatibility with accepted guarantees and the real callers of each adopted frontend compiled against fresh output. Public behavior tests SHALL exercise success and refusal against the running application.
 
 #### Scenario: Generated files hide a renamed field
 
@@ -224,6 +224,11 @@ The profile SHALL derive versioned OpenAPI and client types from backend operati
 
 - **WHEN** the implemented transfer route keeps its success response but drops the agreed 409 response or widens its guaranteed refusal code
 - **THEN** complete evidence of the broken obligation yields exit 1. An unresolved schema reference or missing required comparison yields exit 2 and identifies the unmet evidence.
+
+#### Scenario: An adopted storefront shares a backend contract
+
+- **WHEN** a project binds an Astro storefront, with or without a separate React frontend
+- **THEN** the installed checker verifies the full storefront SDK and actual page and browser callers. In a mixed project it also verifies the real React caller against its fresh output. Failure or incomplete coverage in either frontend blocks the combined verdict.
 
 ### Requirement: Complete one traceable feature cycle
 

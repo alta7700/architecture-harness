@@ -2,7 +2,7 @@
 
 Architecture Harness helps a maintainer direct AI-assisted software development through architectural decisions. For each feature, the maintainer should be able to answer four questions in a short conversation. Which boundaries change? Who owns the data? Why choose this design? What evidence will show that the code follows it?
 
-Starting with an idea and an empty Git repository? [Start a new TypeScript and React project](profiles/greenfield/start/README.md).
+Starting with an idea and an empty Git repository? The TypeScript starter supports a React application, a public Astro storefront, or both. [Start a new project](profiles/greenfield/start/README.md).
 
 The maintainer has [accepted the Research results and set the scope for a Constitution proposal](docs/adr/0002-research-acceptance.md). The [research evidence](docs/research/phase-1/README.md) and [archived change](openspec/changes/archive/2026-12-01-research-engineering-harness/proposal.md) preserve the findings and their protocol.
 
