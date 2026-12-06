@@ -118,6 +118,39 @@ jobs:
             ${{ runner.temp }}/trial/app-*.json
             ${{ runner.temp }}/trial/*.site.tar
           if-no-files-found: error
+  consumer-workflow:
+    needs: fixtures
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      db:
+        image: postgres@sha256:194e55feb2597b1465dbee81cc9fd8d204566cd2eb42c8d22fd6c931a38781b1
+        env: { POSTGRES_PASSWORD: profile_fixture, POSTGRES_DB: astro_test }
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      HARNESS_POSTGRES_URL: postgresql://postgres:profile_fixture@127.0.0.1:5432/astro_test
+      DATABASE_URL: postgresql://postgres:profile_fixture@127.0.0.1:5432/astro_test
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: { fetch-depth: 0, persist-credentials: false, ref: '${{ github.event.pull_request.head.sha }}' }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with: { node-version: 24.18.0 }
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with: { name: inputs-astro, path: inputs }
+      - name: Run both portable consumer entry points and verify the transferred bytes
+        run: |
+          export BASE="$(jq -r .base inputs/history.json)" HEAD="$(jq -r .states.style inputs/history.json)"
+          git clone -q inputs/consumer.bundle "$RUNNER_TEMP/consumer"
+          git -C "$RUNNER_TEMP/consumer" checkout -q --detach "$BASE"
+          node profiles/greenfield/start/setup.mjs workflow-astro > "$RUNNER_TEMP/workflow.yml"
+          bash profiles/greenfield/start/ci.sh "$RUNNER_TEMP/consumer" "$RUNNER_TEMP/checker" "$RUNNER_TEMP/architecture.json"
+          bash profiles/greenfield/astro/application-ci.sh "$RUNNER_TEMP/consumer" "$RUNNER_TEMP/application"
+          mkdir served
+          tar -xf "$RUNNER_TEMP/application/site.tar" -C served
+          node profiles/greenfield/astro/join.mjs "$RUNNER_TEMP/consumer" "$BASE" "$HEAD" "$RUNNER_TEMP/application/application.json" "$RUNNER_TEMP/architecture.json" served > joined.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with: { name: portable-storefront, path: joined.json }
   join:
     needs: [architecture, application]
     runs-on: ubuntu-latest

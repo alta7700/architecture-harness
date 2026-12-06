@@ -92,6 +92,7 @@ function setup() {
     },
     obligations: [{ id: 'browse', version: 1 }]
   });
+  put(project, '.architecture/active-change', change + '\n');
   const base = commit(project, 'Record synthetic feature approval');
   const states = {};
   function variant(name, edit) {

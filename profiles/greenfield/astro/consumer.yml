@@ -1,0 +1,149 @@
+name: Astro project verification
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize, edited]
+permissions: {}
+jobs:
+  architecture:
+    if: github.event.pull_request.base.ref == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      BASE: ${{ github.event.pull_request.base.sha }}
+      HEAD: ${{ github.event.pull_request.head.sha }}
+      HARNESS_POSTGRES_URL: postgresql://postgres:fixture@127.0.0.1:5432/consumer_test
+    services:
+      db:
+        image: postgres@sha256:194e55feb2597b1465dbee81cc9fd8d204566cd2eb42c8d22fd6c931a38781b1
+        env:
+          POSTGRES_PASSWORD: fixture
+          POSTGRES_DB: consumer_test
+        ports:
+          - 5432:5432
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 12
+    steps:
+      - name: Initialize incomplete evidence
+        run: |
+          echo '{"stage":"checkout or environment setup","verdict":{"exit":2,"status":"incomplete"}}' > "$RUNNER_TEMP/report.json"
+      - &input0
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: alta7700/architecture-harness
+          ref: HARNESS_KIT_REVISION
+          path: kit
+          fetch-depth: 0
+          persist-credentials: false
+      - &input1
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: project
+          fetch-depth: 0
+          persist-credentials: false
+      - &input2
+        name: Fetch event head as Git objects
+        working-directory: project
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          git -c credential.helper= -c 'credential.helper=!gh auth git-credential' fetch --no-tags origin "refs/pull/$PR/head"
+          test "$(git rev-parse FETCH_HEAD)" = "$HEAD"
+      - &input3
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24.18.0
+      - name: Check the project from the accepted base
+        run: bash kit/profiles/greenfield/start/ci.sh project "$RUNNER_TEMP/checker" "$RUNNER_TEMP/report.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: architecture-report
+          path: ${{ runner.temp }}/report.json
+          if-no-files-found: error
+
+  application:
+    if: github.event.pull_request.base.ref == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    permissions: { contents: read }
+    env:
+      BASE: ${{ github.event.pull_request.base.sha }}
+      HEAD: ${{ github.event.pull_request.head.sha }}
+      DATABASE_URL: postgresql://postgres:fixture@127.0.0.1:5432/application_test
+    services:
+      db:
+        image: postgres@sha256:194e55feb2597b1465dbee81cc9fd8d204566cd2eb42c8d22fd6c931a38781b1
+        env: { POSTGRES_PASSWORD: fixture, POSTGRES_DB: application_test }
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 12
+    steps:
+      - *input0
+      - *input1
+      - *input2
+      - *input3
+      - name: Run the affected tasks in the disposable worker
+        run: bash kit/profiles/greenfield/astro/application-ci.sh project "$RUNNER_TEMP/application"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: application-report
+          path: |
+            ${{ runner.temp }}/application/application.json
+            ${{ runner.temp }}/application/site.tar
+          if-no-files-found: error
+  verify:
+    needs: [architecture, application]
+    runs-on: ubuntu-latest
+    permissions: { contents: read }
+    env:
+      BASE: ${{ github.event.pull_request.base.sha }}
+      HEAD: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - *input0
+      - *input1
+      - *input2
+      - *input3
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with: { name: architecture-report, path: architecture }
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with: { name: application-report, path: application }
+      - name: Compare job receipts and downloaded artifact
+        run: |
+          site=()
+          if [[ -f application/site.tar ]]; then
+            mkdir served
+            tar -C served -xf application/site.tar
+            site=(served)
+          fi
+          node kit/profiles/greenfield/astro/join.mjs project "$BASE" "$HEAD" application/application.json architecture/report.json "${site[@]}" | tee joined.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with: { name: joined-report, path: joined.json }
+  head-status:
+    if: always() && github.event.pull_request.base.ref == github.event.repository.default_branch
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      statuses: write
+      pull-requests: read
+    steps:
+      - name: Publish the trusted verification result on the event head
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          RESULT: ${{ needs.verify.result }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          state=failure
+          if [[ "$RESULT" == success ]]; then state=success; fi
+          current=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '[.base.sha,.head.sha]|join(" ")')
+          if [[ "$current" != "$BASE $HEAD" ]]; then exit 0; fi
+          gh api --method POST "repos/$GITHUB_REPOSITORY/statuses/$HEAD" \
+            -f state="$state" -f context=architecture-harness/project \
+            -f description="Project verification $RESULT on base ${BASE:0:12}" \
+            -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --silent

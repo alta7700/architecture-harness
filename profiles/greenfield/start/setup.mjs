@@ -132,14 +132,19 @@ try {
     await install(arg, JSON.parse(readFileSync(join(kit, '../astro/release.json'))));
   else if (command === 'pack-astro' && arg && extra.length === 1 && /^[a-f0-9]{40}$/.test(extra[0]))
     await install(arg, { producer: extra[0], version: '0.2.0', archives: {} }, true);
-  else if (command === 'workflow' && !arg) {
+  else if (['workflow', 'workflow-astro'].includes(command) && !arg) {
     const revision = run('git', ['rev-parse', 'HEAD'], harness);
-    const source = run('git', ['show', revision + ':profiles/greenfield/start/consumer.yml'], harness);
+    const template = command === 'workflow-astro' ? 'astro' : 'start';
+    const source = run(
+      'git',
+      ['show', revision + ':profiles/greenfield/' + template + '/consumer.yml'],
+      harness
+    );
     if (!source.includes('HARNESS_KIT_REVISION')) throw Error('Missing workflow source pin');
     console.log(source.replaceAll('HARNESS_KIT_REVISION', revision));
   } else
     throw Error(
-      'Usage: node setup.mjs doctor | install NEW_DIRECTORY | install-astro NEW_DIRECTORY | pack-astro NEW_DIRECTORY PRODUCER_SHA | workflow'
+      'Usage: node setup.mjs doctor | install NEW_DIRECTORY | install-astro NEW_DIRECTORY | pack-astro NEW_DIRECTORY PRODUCER_SHA | workflow | workflow-astro'
     );
 } catch (error) {
   console.error(error.message);

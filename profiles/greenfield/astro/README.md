@@ -34,6 +34,8 @@ The first command renders the mounted Hono registry, regenerates the OpenAPI and
 
 ## Exercise both CI reports
 
+From the reviewed kit run `node "$KIT/setup.mjs" workflow-astro` and commit its output to the consumer's `.github/workflows/architecture.yml` at settings adoption. The template checks proposed features against the repository default branch (normally `dev`). It downloads the two job reports and verifies the served files before publishing the required project status. Production promotion is a separate delivery decision.
+
 Use separate disposable environments for the installed driver and application. Select a dedicated PostgreSQL database ending in `_test`. From the clean project base install the accepted npm lock and run the [migration wrapper](../start/migrate.mjs). Set `BASE` to the admitted feature checkpoint and `HEAD` to the candidate commit. The actor checking out the project supplies these IDs. Keep generated evidence outside the checkout.
 
 ```sh

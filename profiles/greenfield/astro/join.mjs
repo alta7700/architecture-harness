@@ -33,6 +33,30 @@ export function verifyPair(project, base, head, application, harness, site) {
     throw Error('Installed policy or distribution mismatch');
   if (application.verdict?.exit !== 0 || harness.verdict?.exit !== 0 || harness.verdict.status !== 'pass')
     throw Error('Required verification failed');
+  if (!site) {
+    const policy = JSON.parse(git('show', base + ':.architecture/nx-tasks.json'));
+    if (
+      !policy.storefrontEvidenceTarget ||
+      !policy.targets.includes(policy.storefrontEvidenceTarget) ||
+      !Array.isArray(application.tasks) ||
+      application.storefront ||
+      !['none', 'affected'].includes(application.mode) ||
+      application.tasks.some(
+        (t) =>
+          t.id === policy.project + ':' + policy.storefrontEvidenceTarget ||
+          !['passed', 'cached'].includes(t.status)
+      )
+    )
+      throw Error('Missing required storefront artifact');
+    return {
+      base,
+      head,
+      policyOrigin: adoption.origin,
+      mode: application.mode,
+      targets: application.tasks.map((t) => t.id),
+      exit: 0
+    };
+  }
   if (!application.storefront || application.storefront.artifactSha256 !== artifactDigest(site))
     throw Error('Served storefront artifact mismatch');
   const first = application.storefront.firstScreen;
