@@ -147,9 +147,20 @@ export function discoverWorkspaces(files: ProjectFiles) {
     const pages = files.paths.filter((p) => inside(p, sourceRoot + '/pages') && p.endsWith('.astro'));
     const lockedAstro = packages?.[path + '/node_modules/astro'] ?? packages?.['node_modules/astro'];
     if (astro || pages.length || files.paths.includes(astroConfig)) {
-      if (!files.paths.includes(astroConfig) || !pages.length || !lockedAstro?.integrity || lockedAstro.version !== astro)
+      if (
+        !files.paths.includes(astroConfig) ||
+        !pages.length ||
+        !lockedAstro?.integrity ||
+        lockedAstro.version !== astro
+      )
         gaps.push('Resolve Astro config, included pages and pinned package for ' + path);
-      else witnesses.push({ role: 'astro', file: astroConfig, line: 1, imported: 'astro@' + lockedAstro.version });
+      else
+        witnesses.push({
+          role: 'astro',
+          file: astroConfig,
+          line: 1,
+          imported: 'astro@' + lockedAstro.version
+        });
     }
     let sources: string[] = [];
     const configPresent = files.paths.includes(config);
@@ -166,12 +177,25 @@ export function discoverWorkspaces(files: ProjectFiles) {
         jsx: options.jsx,
         include: parsed.config.include
       };
-      const astroPreset = astro && ['astro/tsconfigs/base', 'astro/tsconfigs/strict', 'astro/tsconfigs/strictest'].includes(parsed.config.extends);
+      const astroPreset =
+        astro &&
+        ['astro/tsconfigs/base', 'astro/tsconfigs/strict', 'astro/tsconfigs/strictest'].includes(
+          parsed.config.extends
+        );
       if ((parsed.config.extends && !astroPreset) || parsed.config.references) {
         gaps.push('Resolve inherited or referenced compiler inputs for ' + config);
       } else {
-        const selected = ts.parseJsonConfigFileContent(astroPreset ? { ...parsed.config, extends: undefined } : parsed.config, host, '/' + path, undefined, undefined, undefined, [{ extension: '.astro', isMixedContent: true, scriptKind: ts.ScriptKind.Deferred }]);
-        if (pages.some((p) => !selected.fileNames.includes('/' + p))) gaps.push('Astro page excluded from project configuration: ' + config);
+        const selected = ts.parseJsonConfigFileContent(
+          astroPreset ? { ...parsed.config, extends: undefined } : parsed.config,
+          host,
+          '/' + path,
+          undefined,
+          undefined,
+          undefined,
+          [{ extension: '.astro', isMixedContent: true, scriptKind: ts.ScriptKind.Deferred }]
+        );
+        if (pages.some((p) => !selected.fileNames.includes('/' + p)))
+          gaps.push('Astro page excluded from project configuration: ' + config);
         for (const diagnostic of selected.errors) {
           gaps.push(config + ': ' + ts.flattenDiagnosticMessageText(diagnostic.messageText, ' '));
         }

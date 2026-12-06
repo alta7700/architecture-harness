@@ -139,8 +139,9 @@ export function resolvePolicy(
   const lockFile = originPolicy.runnerLock;
   if (!['npm-shrinkwrap.json', '.architecture/runner-shrinkwrap.json'].includes(lockFile))
     throw Error('Unsupported adopted runner lock');
-  const protectedInputs =
-    isGreenfield(originPolicy.profile) ? greenfieldInputs(originPolicy) : protectedFiles;
+  const protectedInputs = isGreenfield(originPolicy.profile)
+    ? greenfieldInputs(originPolicy)
+    : protectedFiles;
   for (const file of new Set([...protectedInputs, lockFile])) {
     const old = base.read(file);
     if (base.entries.get(file)?.oid !== origin.entries.get(file)?.oid)
@@ -188,7 +189,14 @@ export function resolvePolicy(
     policy,
     overrides,
     policyHash: digest(
-      Object.fromEntries([...overrides].map(([p, v]) => [p, policy.profile === storefrontProfile && !p.endsWith('.json') ? digest(v.toString('base64')) : digest(JSON.parse(v.toString()))]))
+      Object.fromEntries(
+        [...overrides].map(([p, v]) => [
+          p,
+          policy.profile === storefrontProfile && !p.endsWith('.json')
+            ? digest(v.toString('base64'))
+            : digest(JSON.parse(v.toString()))
+        ])
+      )
     ),
     lockBlob: lock.equals(base.read(lockFile))
       ? base.entries.get(lockFile)!.oid
@@ -216,7 +224,10 @@ export function resolvePolicy(
 }
 
 function validWorkspaceRoles(profileId: string, workspaces: NonNullable<Policy['greenfield']>['workspaces']) {
-  const roles = workspaces.map((w) => w.role).sort().join(',');
+  const roles = workspaces
+    .map((w) => w.role)
+    .sort()
+    .join(',');
   return profileId === storefrontProfile
     ? roles === 'astro,backend' || roles === 'astro,backend,react'
     : roles === 'backend,react';
@@ -234,8 +245,12 @@ function greenfieldInputs(policy: Policy): string[] {
     ![config.toolchain?.contentSha256, config.toolchain?.lockSha256].every((v) => /^[a-f0-9]{64}$/.test(v))
   )
     throw Error('Incomplete greenfield workspace, input or toolchain binding');
-  if (policy.profile === storefrontProfile && (!config.generatedRoot || !safePath(config.generatedRoot) ||
-      !inside(config.generatedRoot, config.workspaces.find(w => w.role === 'astro')!.root)))
+  if (
+    policy.profile === storefrontProfile &&
+    (!config.generatedRoot ||
+      !safePath(config.generatedRoot) ||
+      !inside(config.generatedRoot, config.workspaces.find((w) => w.role === 'astro')!.root))
+  )
     throw Error('Bind a dedicated generated SDK directory inside the storefront');
   const mandatory = {
     'OWN-01': 'postgres-write-ownership',
@@ -245,7 +260,15 @@ function greenfieldInputs(policy: Policy): string[] {
   };
   if (!Object.entries(mandatory).every(([rule, name]) => policy.required[rule]?.includes(name)))
     throw Error('Missing mandatory greenfield verification scope');
-  if (!Array.isArray(config.assets) || !config.assets.every((p) => safePath(p) && (p.endsWith('.css') || (policy.profile === storefrontProfile && /\.(?:png|webp|jpe?g|avif|svg)$/.test(p)))))
+  if (
+    !Array.isArray(config.assets) ||
+    !config.assets.every(
+      (p) =>
+        safePath(p) &&
+        (p.endsWith('.css') ||
+          (policy.profile === storefrontProfile && /\.(?:png|webp|jpe?g|avif|svg)$/.test(p)))
+    )
+  )
     throw Error('Invalid static workspace assets');
   const paths = [
     policyFile,

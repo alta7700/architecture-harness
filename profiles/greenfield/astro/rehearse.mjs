@@ -1,0 +1,230 @@
+import { createHash } from 'node:crypto';
+import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdirSync, readFileSync, writeFileSync, existsSync, rmSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { parseArgs } from 'node:util';
+import { prepare } from './prepare.mjs';
+import { bind } from './settings.mjs';
+import { commit, git, json, put, sha } from '../../../scripts/history.mjs';
+
+const { values } = parseArgs({
+  options: {
+    out: { type: 'string' },
+    checker: { type: 'string' },
+    layout: { type: 'string' },
+    cases: { type: 'string' },
+    'prepare-only': { type: 'boolean' }
+  }
+});
+const out = resolve(values.out),
+  checker = resolve(values.checker),
+  layout = values.layout;
+const project = join(out, 'consumer'),
+  change = 'adjust-public-catalog',
+  dir = 'openspec/changes/' + change,
+  decisions = 'architecture/decisions/' + change;
+const args = (program, argv) =>
+  execFileSync(program, argv, {
+    cwd: project,
+    stdio: ['ignore', 'pipe', 'inherit'],
+    maxBuffer: 24 * 1024 * 1024,
+    encoding: 'utf8'
+  });
+const resultFile = join(out, 'history.json');
+mkdirSync(out, { recursive: true });
+function revise(file, before, after) {
+  const full = join(project, file);
+  const old = readFileSync(full, 'utf8');
+  if (!old.includes(before)) throw Error(file + ': expected control input missing');
+  writeFileSync(full, old.replace(before, after));
+}
+function setup() {
+  prepare(project, layout);
+  args('npm', ['ci', '--ignore-scripts', '--no-fund', '--no-audit', '--prefer-offline']);
+  args('npm', ['run', 'contracts']);
+  bind(project, checker, layout);
+  args(join(project, 'node_modules/.bin/biome'), ['format', '--write', '.']);
+  const origin = commit(project, 'Bind actual consumers and independent tools for the synthetic storefront');
+  json(project, '.architecture/adoption.json', {
+    origin,
+    id: 'fixture-astro',
+    maintainer: 'fixture-owner',
+    reviewer: 'fixture-reviewer',
+    deltas: [],
+    exceptions: [],
+    hard: []
+  });
+  const baseline = commit(project, 'Adopt settings in the synthetic history');
+  const spec = 'specs/catalog/spec.md';
+  put(
+    project,
+    dir + '/' + spec,
+    '## ADDED Requirements\n\n### Requirement: Browse the catalog\nThe catalog SHALL serve its public edition.\n\n#### Scenario: Open\n- **WHEN** a reader opens the catalog\n- **THEN** it displays the books.\n'
+  );
+  json(project, dir + '/obligations.json', {
+    change,
+    acceptedApplication: baseline,
+    obligations: [{ id: 'browse', version: 1, selectors: [spec + '#Requirement: Browse the catalog'] }]
+  });
+  const design = commit(project, 'Specify the synthetic catalog feature');
+  json(project, decisions + '/design-review.json', {
+    role: 'independent reviewer',
+    verdict: 'approved',
+    designCommit: design
+  });
+  const reviewed = commit(project, 'Record synthetic design review');
+  json(project, decisions + '/approval.json', {
+    change,
+    authority: 'maintainer',
+    decision: 'approved',
+    designCommit: design,
+    independentReview: { commit: reviewed, path: decisions + '/design-review.json' },
+    inventory: {
+      commit: design,
+      path: dir + '/obligations.json',
+      sha256: createHash('sha256')
+        .update(readFileSync(join(project, dir + '/obligations.json')))
+        .digest('hex')
+    },
+    obligations: [{ id: 'browse', version: 1 }]
+  });
+  const base = commit(project, 'Record synthetic feature approval');
+  const states = {};
+  function variant(name, edit) {
+    git(project, 'switch', '--detach', '--quiet', base);
+    edit();
+    states[name] = commit(project, 'Exercise ' + name);
+    git(project, 'update-ref', 'refs/heads/fixture-' + name, states[name]);
+  }
+  const css = 'apps/site/src/catalog.css';
+  variant('style', () => revise(css, '46rem', '48rem'));
+  variant('sdk-stale', () => revise('apps/site/src/generated/sdk.gen.ts', '// This file', '// Changed file'));
+  const site = 'apps/site/src/',
+    route = 'apps/api/src/modules/catalog/presentation/http/publications.ts';
+  variant('api', () => revise(route, "'Edition catalog'", "'Public edition catalog'"));
+  variant('edition', () =>
+    revise('apps/api/src/modules/catalog/application/editions.ts', 'Robin Hart', 'Robin Hartman')
+  );
+  variant('missing-sdk', () => rmSync(join(project, site + 'generated/index.ts')));
+  variant('orphan-sdk', () =>
+    put(project, site + 'generated/removed.gen.ts', 'export const removed = true;\n')
+  );
+  variant('stale-schema', () =>
+    revise('contracts/openapi.json', 'Edition catalog', 'Superseded description')
+  );
+  variant('fresh-page-error', () =>
+    revise(site + 'pages/products/[slug].astro', '{book.title}</h1>', '{book.obsoleteTitle}</h1>')
+  );
+  variant('fresh-filter-error', () =>
+    revise(
+      site + 'client/filter.ts',
+      'link.textContent = product.title',
+      'link.textContent = product.obsoleteTitle'
+    )
+  );
+  variant('handwritten', () =>
+    revise(
+      site + 'client/filter.ts',
+      'const request = ++sequence;',
+      "void fetch('/v1/books');\n    const request = ++sequence;"
+    )
+  );
+  variant('unknown-dispatch', () =>
+    revise(
+      site + 'client/filter.ts',
+      'const request = ++sequence;',
+      'void fetch(String(form.dataset.api));\n    const request = ++sequence;'
+    )
+  );
+  variant('erased-frontend-boundary', () =>
+    revise(
+      site + 'pages/index.astro',
+      '---\n',
+      "---\nimport type { BookDescription } from '../../../api/src/modules/catalog/application/operations.ts';\n"
+    )
+  );
+  variant('removed-guarantee', () => {
+    const location = join(project, route);
+    const old = readFileSync(location, 'utf8');
+    const changed = old.replace(/410: retired,\s*/, '');
+    assert.notEqual(changed, old);
+    writeFileSync(location, changed);
+    args('npm', ['run', 'contracts']);
+  });
+  variant('duplicate-id', () =>
+    revise(route, "operationId: 'listCategoryProducts'", "operationId: 'listProducts'")
+  );
+  variant('uow-escape', () =>
+    revise(
+      'apps/api/src/modules/storage/infrastructure/postgres-shelf.ts',
+      'return { ...placement, copyId:',
+      "await sql.query('COMMIT');\n      return { ...placement, copyId:"
+    )
+  );
+  if (layout === 'mixed')
+    variant('react-caller', () => revise('apps/web/src/api.ts', "'listBooks'", "'removedOperation'"));
+  variant('unknown', () => put(project, 'unclassified.txt', 'new input\n'));
+  variant('policy', () => revise('project.json', 'npm run check -w', 'npm run build -w'));
+  variant('ssr', () =>
+    revise('apps/site/src/pages/products/[slug].astro', '---\n', '---\nexport const prerender = false;\n')
+  );
+  variant('foreign-write', () =>
+    revise(
+      'apps/api/src/modules/catalog/infrastructure/postgres-catalog.ts',
+      'return {',
+      'void sql.query("UPDATE storage.shelves SET name = name");\n  return {'
+    )
+  );
+  variant('unknown-owner', () =>
+    revise(
+      'apps/api/src/modules/catalog/infrastructure/postgres-catalog.ts',
+      'return {',
+      'void sql.query("UPDATE " + String(process.env.TABLE) + " SET name = name");\n  return {'
+    )
+  );
+  git(project, 'switch', '--detach', '--quiet', base);
+  const history = { origin, baseline, base, states };
+  writeFileSync(resultFile, JSON.stringify(history, null, 2) + '\n');
+  return history;
+}
+const history = existsSync(resultFile) ? JSON.parse(readFileSync(resultFile)) : setup();
+if (!values['prepare-only']) {
+  const cli = join(checker, 'node_modules/architecture-harness/dist/driver/cli.js');
+  const env = {
+    ...process.env,
+    HARNESS_GREENFIELD_TOOLS: join(checker, 'node_modules/architecture-harness-greenfield-tools')
+  };
+  const cases = (values.cases ?? 'baseline,style,sdk-stale,ssr,foreign-write,unknown-owner').split(',');
+  for (const name of cases) {
+    const baseline = name === 'baseline',
+      head = baseline ? history.baseline : history.states[name],
+      base = baseline ? head : history.base;
+    const run = spawnSync(
+      process.execPath,
+      [
+        cli,
+        'check',
+        '--base',
+        base,
+        '--head',
+        head,
+        ...(baseline ? [] : ['--change', change]),
+        '--format',
+        'json'
+      ],
+      { cwd: project, env, encoding: 'utf8', timeout: 850000, maxBuffer: 40 * 1024 * 1024 }
+    );
+    if (run.error) throw run.error;
+    writeFileSync(join(out, name + '.json'), run.stdout);
+    const report = JSON.parse(run.stdout);
+    console.log(name, JSON.stringify(report.verdict));
+    const expected = ['baseline', 'style', 'api', 'edition'].includes(name)
+      ? 0
+      : ['ssr', 'unknown-owner', 'unknown-dispatch'].includes(name)
+        ? 2
+        : 1;
+    assert.equal(run.status, expected);
+    assert.equal(report.verdict.exit, expected);
+  }
+}

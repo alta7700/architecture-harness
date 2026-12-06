@@ -11,7 +11,12 @@ import { resolvePolicy } from './policy.js';
 import { onboard } from './onboard.js';
 import { approvalEvidence, changeDirectory } from './obligations.js';
 import { lifecycleResult, reviewEvidence } from './lifecycle.js';
-import { greenfieldToolchain, projectContracts, projectOwnership, projectTransactions } from './greenfield.js';
+import {
+  greenfieldToolchain,
+  projectContracts,
+  projectOwnership,
+  projectTransactions
+} from './greenfield.js';
 
 if (process.argv[2] === 'onboard') onboard(process.argv.slice(3));
 else check();
@@ -123,7 +128,12 @@ function check() {
       effective.overrides,
       problems,
       effective.policy.roots,
-      isGreenfield(effective.policy.profile) ? [...effective.policy.greenfield!.assets, ...required.flatMap(row => row.expected.filter(p => p.endsWith('.astro')))] : []
+      isGreenfield(effective.policy.profile)
+        ? [
+            ...effective.policy.greenfield!.assets,
+            ...required.flatMap((row) => row.expected.filter((p) => p.endsWith('.astro')))
+          ]
+        : []
     );
     for (const file of head.entries.keys())
       if (
@@ -136,10 +146,13 @@ function check() {
         effective.policy.roots.some((r) => file.startsWith(r + '/') || r.startsWith(file.slice(0, -12) + '/'))
       )
         problems.push('Unsupported nested resolver manifest: ' + file);
-    if (effective.policy.greenfield?.workspaces.some(w => w.role === 'astro')) {
+    if (effective.policy.greenfield?.workspaces.some((w) => w.role === 'astro')) {
       const toolchain = greenfieldToolchain(process.env.HARNESS_GREENFIELD_TOOLS!);
-      if (toolchain.contentSha256 !== effective.policy.greenfield.toolchain.contentSha256 ||
-          toolchain.lockSha256 !== effective.policy.greenfield.toolchain.lockSha256) throw Error('Unadopted Astro analyzer');
+      if (
+        toolchain.contentSha256 !== effective.policy.greenfield.toolchain.contentSha256 ||
+        toolchain.lockSha256 !== effective.policy.greenfield.toolchain.lockSha256
+      )
+        throw Error('Unadopted Astro analyzer');
     }
     const analyzed = analyze(dir, scratch, input, effective.policy, required, effective.exception);
     Object.assign(evidence, analyzed.evidence);

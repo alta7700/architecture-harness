@@ -99,12 +99,20 @@ export interface Required {
   expected: string[];
 }
 export function requirements(policy: Policy, paths: string[]): Required[] {
-  const site = policy.profile === storefrontProfile ? policy.greenfield?.workspaces.find(w => w.role === 'astro') : undefined;
-  const backend = site && policy.greenfield?.workspaces.find(w => w.role === 'backend');
+  const site =
+    policy.profile === storefrontProfile
+      ? policy.greenfield?.workspaces.find((w) => w.role === 'astro')
+      : undefined;
+  const backend = site && policy.greenfield?.workspaces.find((w) => w.role === 'backend');
   const generated = site && policy.greenfield?.generatedRoot;
-  const files = paths.filter(f => policy.roots.some(root => inside(f, root)) &&
-    (/\.[cm]?[jt]sx?$/.test(f) || (site && inside(f, site.root) && f.endsWith('.astro')))).sort();
-  const authored = generated ? files.filter(f => !inside(f, generated)) : files;
+  const files = paths
+    .filter(
+      (f) =>
+        policy.roots.some((root) => inside(f, root)) &&
+        (/\.[cm]?[jt]sx?$/.test(f) || (site && inside(f, site.root) && f.endsWith('.astro')))
+    )
+    .sort();
+  const authored = generated ? files.filter((f) => !inside(f, generated)) : files;
   const rows: Required[] = [];
   for (const [rule, checks] of Object.entries(policy.required))
     for (const check of checks) {
@@ -115,9 +123,14 @@ export function requirements(policy: Policy, paths: string[]): Required[] {
           check,
           rule,
           scope,
-          expected: check === budgets ? authored.filter(f => inside(f, scope)) :
-            backend && ['postgres-write-ownership','transaction-participation'].includes(check) ? files.filter(f => inside(f, backend.root)) :
-            check === graph ? authored : files
+          expected:
+            check === budgets
+              ? authored.filter((f) => inside(f, scope))
+              : backend && ['postgres-write-ownership', 'transaction-participation'].includes(check)
+                ? files.filter((f) => inside(f, backend.root))
+                : check === graph
+                  ? authored
+                  : files
         });
     }
   return rows;

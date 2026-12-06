@@ -140,16 +140,27 @@ export function projectContracts(
   const sources = Object.fromEntries(row.expected.map((p) => [p, head.read(p).toString()]));
   const files: Record<string, string | { base64: string }> = { ...sources, ...manifests };
   if (binding.storefront) {
-    const site = config.workspaces.find(w => w.role === 'astro');
-    if (!site || binding.storefront.sdk !== config.generatedRoot || binding.storefront.root + '/src' !== site.root ||
-        !safePath(binding.storefront.config) || !approved.has(binding.storefront.config))
+    const site = config.workspaces.find((w) => w.role === 'astro');
+    if (
+      !site ||
+      binding.storefront.sdk !== config.generatedRoot ||
+      binding.storefront.root + '/src' !== site.root ||
+      !safePath(binding.storefront.config) ||
+      !approved.has(binding.storefront.config)
+    )
       throw Error('Missing adopted storefront binding');
     files[binding.storefront.config] = approved.get(binding.storefront.config)!.toString();
-    for (const p of head.entries.keys()) if (p.startsWith(binding.storefront.sdk + '/') || p.startsWith(site.root+'/pages/'))
-      files[p] = head.read(p).toString();
+    if (!safePath(binding.storefront.audit) || !approved.has(binding.storefront.audit))
+      throw Error('Missing adopted route inventory hook');
+    files[binding.storefront.audit] = approved.get(binding.storefront.audit)!.toString();
+    for (const p of head.entries.keys())
+      if (p.startsWith(binding.storefront.sdk + '/') || p.startsWith(site.root + '/pages/'))
+        files[p] = head.read(p).toString();
   }
   for (const p of [...paths, ...config.assets, ...config.workspaces.map((w) => w.config)])
-    files[p] = /\.(?:png|webp|jpe?g|avif)$/.test(p) ? { base64: head.read(p).toString('base64') } : head.read(p).toString();
+    files[p] = /\.(?:png|webp|jpe?g|avif)$/.test(p)
+      ? { base64: head.read(p).toString('base64') }
+      : head.read(p).toString();
   const raw = runWorker(
     'contracts',
     { binding, files, sources, manifests, baseline: base.json(binding.schema), feature },

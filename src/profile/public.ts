@@ -24,7 +24,7 @@ export function analyze(
   const selected = greenfield?.workspaces ?? [
     { root: '', config: 'tsconfig.json', manifest: 'package.json' }
   ];
-  const templateCode = new Map<string,{text:string;line:number}[]>();
+  const templateCode = new Map<string, { text: string; line: number }[]>();
   const storefrontFindings: Finding[] = [];
   const parts = selected.map((w) => {
     const roots = w.root ? [w.root] : policy.roots;
@@ -32,20 +32,45 @@ export function analyze(
     const config = JSON.parse(readFileSync(join(dir, w.config), 'utf8'));
     if ('role' in w && w.role === 'astro') {
       const tools = process.env.HARNESS_GREENFIELD_TOOLS!;
-      const { inspectStorefront } = createRequire(import.meta.url)(join(tools,'storefront-source.mjs'));
-      const inputs = required.find(r => r.check === 'public-contracts')!.expected;
-      const all = Object.fromEntries([...new Set([...inputs,...greenfield!.assets])].map(p =>
-        [p, /\.(?:astro|[cm]?[jt]sx?)$/.test(p) ? readFileSync(join(dir,p),'utf8') : '']));
-      const observed = inspectStorefront({files:all,root:w.root,sdk:greenfield!.generatedRoot,assets:greenfield!.assets,
-        dependencies:Object.keys({...manifest.dependencies,...manifest.devDependencies})});
-      for (const [file, parts] of Object.entries(observed.code)) templateCode.set(file, parts as {text:string;line:number}[]);
-      for (const finding of observed.blocking) storefrontFindings.push({rule:'DEP-01',severity:'error',
-        id:'DEP-01:'+finding.location+':'+finding.reason,...finding});
+      const { inspectStorefront } = createRequire(import.meta.url)(join(tools, 'storefront-source.mjs'));
+      const inputs = required.find((r) => r.check === 'public-contracts')!.expected;
+      const all = Object.fromEntries(
+        [...new Set([...inputs, ...greenfield!.assets])].map((p) => [
+          p,
+          /\.(?:astro|[cm]?[jt]sx?)$/.test(p) ? readFileSync(join(dir, p), 'utf8') : ''
+        ])
+      );
+      const observed = inspectStorefront({
+        files: all,
+        root: w.root,
+        sdk: greenfield!.generatedRoot,
+        assets: greenfield!.assets,
+        dependencies: Object.keys({ ...manifest.dependencies, ...manifest.devDependencies })
+      });
+      for (const [file, parts] of Object.entries(observed.code))
+        templateCode.set(file, parts as { text: string; line: number }[]);
+      for (const finding of observed.blocking)
+        storefrontFindings.push({
+          rule: 'DEP-01',
+          severity: 'error',
+          id: 'DEP-01:' + finding.location + ':' + finding.reason,
+          ...finding
+        });
       return {
-        native:{command:['astro-compiler','inspect'],rawExit:0,raw:{files:observed.covered},unresolved:[] as string[],
-          modules:observed.covered.map((source:string)=>({source,dependencies:[]}))},
-        source:{edges:observed.edges as Edge[],unresolved:observed.gaps.map((g:{location:string;reason:string})=>g.location+': '+g.reason)},
-        config:w.config
+        native: {
+          command: ['astro-compiler', 'inspect'],
+          rawExit: 0,
+          raw: { files: observed.covered },
+          unresolved: [] as string[],
+          modules: observed.covered.map((source: string) => ({ source, dependencies: [] }))
+        },
+        source: {
+          edges: observed.edges as Edge[],
+          unresolved: observed.gaps.map(
+            (g: { location: string; reason: string }) => g.location + ': ' + g.reason
+          )
+        },
+        config: w.config
       };
     }
     if (config.extends || config.references || config.compilerOptions?.plugins)
@@ -79,13 +104,15 @@ export function analyze(
     ...parts.flatMap((p) => [...p.native.unresolved, ...p.source.unresolved]),
     ...analysis.unresolved
   ];
-  const nativeFiles = new Set(parts.flatMap((p) => p.native.modules.map((m: { source: string }) => m.source)));
+  const nativeFiles = new Set(
+    parts.flatMap((p) => p.native.modules.map((m: { source: string }) => m.source))
+  );
   const lint = new Map<string, ReturnType<typeof complexity>>();
   for (const row of required) {
     if (row.check !== graph && row.check !== budgets) continue;
     const isGraph = row.check === graph;
     const key = isGraph ? 'graph' : 'budget-' + results.length;
-    const findings: Finding[] = isGraph ? [...analysis.findings,...storefrontFindings] : [];
+    const findings: Finding[] = isGraph ? [...analysis.findings, ...storefrontFindings] : [];
     const unresolved = isGraph ? [...graphProblems] : [];
     const result: Result = {
       schemaVersion: 1,
@@ -137,9 +164,16 @@ export function analyze(
               if (file.endsWith('.astro')) {
                 const pieces = templateCode.get(file);
                 if (!pieces) throw Error('Missing template source');
-                const values = pieces.map(part => complexity(file+'.ts', '\n'.repeat(part.line-1)+part.text));
-                lint.set(file,{points:values.flatMap(v=>v.points.map(p=>({...p,location:p.location.replace('.astro.ts:', '.astro:')}))),
-                  messages:values.flatMap(v=>v.messages), unresolved:values.flatMap(v=>v.unresolved)});
+                const values = pieces.map((part) =>
+                  complexity(file + '.ts', '\n'.repeat(part.line - 1) + part.text)
+                );
+                lint.set(file, {
+                  points: values.flatMap((v) =>
+                    v.points.map((p) => ({ ...p, location: p.location.replace('.astro.ts:', '.astro:') }))
+                  ),
+                  messages: values.flatMap((v) => v.messages),
+                  unresolved: values.flatMap((v) => v.unresolved)
+                });
               } else lint.set(file, complexity(file, readFileSync(join(dir, file), 'utf8')));
             } catch {
               unresolved.push('Missing or unreadable complexity input: ' + file);

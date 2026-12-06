@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import {
+  cpSync,
   chmodSync,
   chownSync,
   existsSync,
@@ -161,7 +162,7 @@ function revision(sha) {
   if (!/^[a-f0-9]{40}$/.test(sha ?? '') || git('cat-file', '-t', sha) !== 'commit')
     throw Error('Full committed revision unavailable: ' + sha);
 }
-function run() {
+async function run() {
   configureTaskUser();
   if (env.DATABASE_URL) {
     const db = new URL(env.DATABASE_URL);
@@ -335,6 +336,15 @@ function run() {
       writableDirectory(targetScratch);
       setTaskScratch(targetScratch);
     }
+    const publicPage =
+      policy.storefrontEvidenceTarget && t.id === policy.project + ':' + policy.storefrontEvidenceTarget;
+    let proofDir;
+    if (publicPage) {
+      proofDir = mkdtempSync(join(scratch, 'storefront-'));
+      if (isolated) writableDirectory(proofDir);
+      taskEnv.ASTRO_REPORT = join(proofDir, 'receipt.json');
+      taskEnv.ASTRO_ARTIFACT = join(proofDir, 'site');
+    }
     const result = command(process.execPath, [
       nx,
       'run',
@@ -343,6 +353,20 @@ function run() {
       '--outputStyle=static',
       ...(isolated ? ['--skipNxCache'] : [])
     ]);
+    if (publicPage) {
+      delete taskEnv.ASTRO_REPORT;
+      delete taskEnv.ASTRO_ARTIFACT;
+      if (result.code === 0) {
+        const receipt = JSON.parse(readFileSync(join(proofDir, 'receipt.json')));
+        const { artifactDigest } = await import('../../astro/artifact.mjs');
+        if (receipt.artifactSha256 !== artifactDigest(join(proofDir, 'site')))
+          throw Error('Served storefront artifact digest mismatch');
+        const output = reportFile + '.site';
+        if (existsSync(output)) throw Error('Choose a new storefront artifact output');
+        cpSync(join(proofDir, 'site'), output, { recursive: true });
+        report.storefront = receipt;
+      }
+    }
     t.exit = result.code;
     t.status =
       result.code === 0
@@ -356,7 +380,7 @@ function run() {
   report.verdict.exit = report.tasks.every((t) => ['passed', 'cached'].includes(t.status)) ? 0 : 1;
 }
 try {
-  run();
+  await run();
 } catch (error) {
   report.verdict.diagnostic = error.message;
 } finally {

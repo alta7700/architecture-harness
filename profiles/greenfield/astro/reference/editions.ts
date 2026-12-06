@@ -12,12 +12,16 @@ export interface CatalogEdition {
 }
 
 export function createEdition(products: Product[]): CatalogEdition {
-  const ordered = products.map(({ slug, title, author, category }) => ({ slug, title, author, category }))
-    .sort((a, b) => a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0);
-  if (new Set(ordered.map(p => p.slug)).size !== ordered.length || ordered.some(p => !/^[a-z0-9-]+$/.test(p.slug)))
+  const ordered = products
+    .map(({ slug, title, author, category }) => ({ slug, title, author, category }))
+    .sort((a, b) => (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0));
+  if (
+    new Set(ordered.map((p) => p.slug)).size !== ordered.length ||
+    ordered.some((p) => !/^[a-z0-9-]+$/.test(p.slug))
+  )
     throw Error('A public edition requires unique URL-safe product slugs');
   const edition = createHash('sha256').update(JSON.stringify(ordered)).digest('hex');
-  return { edition, products: Object.freeze(ordered.map(p => Object.freeze(p))) };
+  return { edition, products: Object.freeze(ordered.map((p) => Object.freeze(p))) };
 }
 
 export const editions = [
@@ -32,16 +36,16 @@ export const editions = [
 ];
 
 export function editionCatalog(available: readonly CatalogEdition[] = editions) {
-  const byId = new Map(available.map(item => [item.edition, item]));
+  const byId = new Map(available.map((item) => [item.edition, item]));
   return {
     listProducts: (edition: string) => byId.get(edition),
     getProduct: (edition: string, slug: string) => {
       const current = byId.get(edition);
-      return current && { edition, product: current.products.find(p => p.slug === slug) };
+      return current && { edition, product: current.products.find((p) => p.slug === slug) };
     },
     listCategoryProducts: (edition: string, category: string) => {
       const current = byId.get(edition);
-      return current && { edition, products: current.products.filter(p => p.category === category) };
+      return current && { edition, products: current.products.filter((p) => p.category === category) };
     }
   };
 }

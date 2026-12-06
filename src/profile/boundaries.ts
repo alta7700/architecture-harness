@@ -17,10 +17,7 @@ export function boundaries(policy: Policy, files: string[], edges: Edge[]) {
     else if (matched.length) layers.set(file, matched[0][0]);
   }
   for (const c of Object.values(policy.contexts))
-    for (const entry of [
-      c.publicEntry,
-      ...(isGreenfield(policy.profile) ? (c.publicEntries ?? []) : [])
-    ])
+    for (const entry of [c.publicEntry, ...(isGreenfield(policy.profile) ? (c.publicEntries ?? []) : [])])
       if (!files.includes(entry)) unresolved.push('Missing public entry: ' + entry);
   const links = new Map<string, Map<string, Edge>>();
   const report = (e: Edge, code: string, reason: string) =>
