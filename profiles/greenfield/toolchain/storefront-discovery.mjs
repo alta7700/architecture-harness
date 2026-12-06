@@ -30,9 +30,12 @@ export function discoverSite(root, paths, read, manifest) {
   });
   gaps.push(...observed.gaps.map((g) => g.location + ': ' + g.reason));
   const links = observed.links;
-  const realms = Object.fromEntries(['browser','build'].map(realm => [
-    realm, [...new Set(observed.witnesses.filter(w=>w.realm===realm).map(w=>w.file))].sort()
-  ]));
+  const realms = Object.fromEntries(
+    ['browser', 'build'].map((realm) => [
+      realm,
+      [...new Set(observed.witnesses.filter((w) => w.realm === realm).map((w) => w.file))].sort()
+    ])
+  );
   if (!realms.build.length || !realms.browser.length)
     gaps.push('Resolve build and browser SDK caller entries for ' + root);
   const sdkSource = ts.createSourceFile('sdk.ts', files[sdkFiles[0]] ?? '', ts.ScriptTarget.Latest, true);
@@ -48,9 +51,12 @@ export function discoverSite(root, paths, read, manifest) {
   }
   visit(sdkSource);
   const apiPaths = [...routesUsed].sort();
-  const origins = realms.browser.flatMap((p) =>
-    files[p].includes('window.location.origin') ? [{ file: p, origin: 'same-origin' }] : []
-  );
+  const browserCalls = observed.witnesses.filter((w) => w.realm === 'browser');
+  const origins = browserCalls
+    .filter((w) => w.origin === 'same-origin')
+    .map(({ file, origin }) => ({ file, origin }));
+  if (browserCalls.some((w) => w.origin !== 'same-origin'))
+    gaps.push('Unresolved origin on a reachable browser SDK operation');
   if (!apiPaths.length || !origins.length)
     gaps.push('Resolve public SDK request paths and browser API origin for ' + root);
   return {

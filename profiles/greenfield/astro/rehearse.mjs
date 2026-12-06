@@ -125,7 +125,11 @@ function setup() {
       'export const editions = [',
       "export const editions = [\n  createEdition([{ slug: 'public-gardens', title: 'Public Gardens', author: 'J. Lee', category: 'nature' }]),"
     );
-    args(join(project,'node_modules/.bin/biome'),['format','--write','apps/api/src/modules/catalog/application/editions.ts']);
+    args(join(project, 'node_modules/.bin/biome'), [
+      'format',
+      '--write',
+      'apps/api/src/modules/catalog/application/editions.ts'
+    ]);
   });
   variant('missing-sdk', () => rmSync(join(project, site + 'generated/index.ts')));
   variant('orphan-sdk', () =>
@@ -299,6 +303,14 @@ if (!values['prepare-only']) {
     writeFileSync(join(out, name + '.json'), run.stdout);
     const report = JSON.parse(run.stdout);
     console.log(name, JSON.stringify(report.verdict));
+    if (name === 'baseline')
+      for (const path of ['apps/site/public/books.png', 'apps/site/src/pages/products/[slug].astro']) {
+        const expected = createHash('sha256')
+          .update(readFileSync(join(project, path)))
+          .digest('hex');
+        assert.equal(report.evidence.materialized[path], expected);
+        assert.equal(report.evidence.contracts.observed.materialized[path], expected);
+      }
     const expected = ['baseline', 'style', 'api', 'edition'].includes(name)
       ? 0
       : [
@@ -314,7 +326,7 @@ if (!values['prepare-only']) {
     const required = {
       ssr: /On-demand or unproved/,
       'foreign-write': /Storage writes catalog.books owned by Catalog/,
-      'unknown-owner': /[Dd]ynamic|[Uu]nresolved SQL/,
+      'unknown-owner': /Unbounded SQL at query call/,
       'uow-escape': /changed the active PostgreSQL transaction/,
       'sdk-stale': /sdk.gen.ts.*Stale generated SDK output/,
       'orphan-sdk': /removed.gen.ts.*Stale generated SDK output/,

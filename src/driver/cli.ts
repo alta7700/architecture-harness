@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-import { mkdtempSync, realpathSync, mkdirSync, rmSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { mkdtempSync, realpathSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { finish, isGreenfield, requirements } from '../core/public.js';
@@ -135,6 +136,19 @@ function check() {
           ]
         : []
     );
+    if (effective.policy.profile === 'greenfield-astro@0.1.0') {
+      const inventory = [
+        ...effective.policy.greenfield!.assets,
+        ...required.flatMap((r) => r.expected.filter((p) => p.endsWith('.astro')))
+      ];
+      evidence.materialized = Object.fromEntries(
+        [...new Set(inventory)].map((p) => {
+          const bytes = readFileSync(join(dir, p));
+          if (!bytes.equals(head.read(p))) problems.push('Snapshot bytes differ for ' + p);
+          return [p, createHash('sha256').update(bytes).digest('hex')];
+        })
+      );
+    }
     for (const file of head.entries.keys())
       if (
         file.includes('/') &&

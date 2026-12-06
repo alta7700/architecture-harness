@@ -125,8 +125,9 @@ test('Astro can be the sole frontend or share the backend with a separate React 
     );
     write(
       root + '/src/browser.ts',
-      "import {books} from './generated/sdk.gen'; export function mount(){ return books(window.location.origin) }"
+      "import {books} from './generated/sdk.gen'; import {createClient} from './generated/client'; const client=createClient({baseUrl:window.location.origin}); export function mount(){ return books({client}) }"
     );
+    write(root + '/src/generated/client.ts', 'export function createClient(config:object){return config}');
     write(root + '/src/generated/sdk.gen.ts', "export const books=(origin?: string)=>({url:'/v1/books'});");
   }
   site('components/screen');

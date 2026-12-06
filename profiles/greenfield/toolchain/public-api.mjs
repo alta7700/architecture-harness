@@ -1,4 +1,6 @@
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import ts from 'typescript';
 import { differences } from './storefront-sdk.mjs';
 import { staticRoutes } from './storefront-routes.mjs';
@@ -17,7 +19,11 @@ export function checkPublicApi({ files, sources, manifests, binding, baseline, f
   const blocking = [],
     gaps = [];
   const observed = { inventory, nodeImage };
-  const covered = new Set(Object.keys(apiSources));
+  const reactRoot =
+    site && binding.clientConfig
+      ? binding.clientConfig.slice(0, binding.clientConfig.lastIndexOf('/') + 1)
+      : null;
+  const covered = new Set(Object.keys(apiSources).filter((p) => !reactRoot || !p.startsWith(reactRoot)));
   const source = files[binding.server.file];
   if (!source || sha(source) !== binding.server.sha256)
     gaps.push({
@@ -28,6 +34,17 @@ export function checkPublicApi({ files, sources, manifests, binding, baseline, f
     const image = dependencyImage(manifests);
     scratch('architecture-contract-', (dir) => {
       materialize(dir, files);
+      if (site)
+        observed.materialized = Object.fromEntries(
+          Object.entries(files)
+            .filter(([p, v]) => typeof v !== 'string' || p.endsWith('.astro'))
+            .map(([p, v]) => {
+              const contents = readFileSync(join(dir, p));
+              if (!contents.equals(typeof v === 'string' ? Buffer.from(v) : Buffer.from(v.base64, 'base64')))
+                gaps.push({ location: p, reason: 'Materialized bytes differ' });
+              return [p, sha(contents)];
+            })
+        );
       const rendered = contractWorker(image, dir, { mode: 'render', binding });
       if (!rendered?.paths) throw Error('Missing isolated renderer result');
       const document = JSON.stringify(rendered, null, 2) + '\n';
@@ -90,6 +107,11 @@ export function checkPublicApi({ files, sources, manifests, binding, baseline, f
         gaps.push(...checked.gaps);
         blocking.push(...checked.blocking);
         observed.callers = checked.operations;
+        observed.callerWitnesses = checked.witnesses;
+        for (const witness of checked.witnesses.filter((w) => w.realm === 'browser')) {
+          if (witness.origin !== 'same-origin')
+            gaps.push({ location: witness.file, reason: 'Unresolved browser SDK client origin' });
+        }
         const compile = contractWorker(image, dir, { mode: 'storefront-compile', binding, generated });
         observed.storefrontCompiler = compile;
         for (const path of new Set([
@@ -123,6 +145,11 @@ export function checkPublicApi({ files, sources, manifests, binding, baseline, f
           blocking.push({ location: binding.clientTypes, reason: 'Stale generated client' });
         const compile = contractWorker(image, dir, { mode: 'compile', binding, types });
         observed.compiler = compile;
+        if (reactRoot)
+          for (const path of Object.keys(sources).filter((p) => p.startsWith(reactRoot))) {
+            if (compile.covered?.includes(path)) covered.add(path);
+            else gaps.push({ location: path, reason: 'Missing from React compiler inputs' });
+          }
         if (compile.exit === null || !Number.isInteger(compile.exit))
           throw Error('Missing real client compiler result');
         if (compile.exit !== 0)

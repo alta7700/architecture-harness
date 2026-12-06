@@ -149,6 +149,25 @@ export function projectContracts(
       !approved.has(binding.storefront.config)
     )
       throw Error('Missing adopted storefront binding');
+    const storefront = binding.storefront;
+    if (
+      new URL(storefront.apiOrigin).origin !== storefront.apiOrigin ||
+      !/^https?:/.test(storefront.apiOrigin) ||
+      !/^\/[A-Za-z0-9_/-]*\/$/.test(storefront.apiPath) ||
+      ![storefront.buildAdapter, storefront.browserAdapter].every(
+        (p) => safePath(p) && p.startsWith(site.root + '/')
+      ) ||
+      storefront.buildAdapter === storefront.browserAdapter ||
+      !Array.isArray(storefront.pages) ||
+      !storefront.pages.length ||
+      !storefront.callers ||
+      Object.keys(storefront.callers).length !== storefront.pages.length ||
+      !storefront.pages.every(
+        (p: string) =>
+          safePath(p) && p.startsWith(site.root + '/pages/') && Array.isArray(storefront.callers[p])
+      )
+    )
+      throw Error('Incomplete adopted page, caller or owned API binding');
     files[binding.storefront.config] = approved.get(binding.storefront.config)!.toString();
     if (!safePath(binding.storefront.audit) || !approved.has(binding.storefront.audit))
       throw Error('Missing adopted route inventory hook');
@@ -178,7 +197,9 @@ export function projectContracts(
     scope: row.scope,
     observedInputSha256: digest(input),
     adapter: 'greenfield-http@0.1.0',
-    tool: 'Hono OpenAPI + openapi-typescript + TypeScript',
+    tool: binding.storefront
+      ? 'Hono OpenAPI + Hey API Fetch SDK + AstroCheck + TypeScript'
+      : 'Hono OpenAPI + openapi-typescript + TypeScript',
     command: ['greenfield-toolchain', 'contracts'],
     rawExit: raw.exit,
     reporter: 'json',

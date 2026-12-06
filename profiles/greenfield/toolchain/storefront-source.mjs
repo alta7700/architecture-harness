@@ -127,6 +127,42 @@ export function inspectStorefront({
         if (to && !erased) links.push({ from: file, to, realm: part.realm, location: at(n) });
         return to;
       }
+      function clientOrigin(call) {
+        const options = call.arguments[0];
+        if (!options || !ts.isObjectLiteralExpression(options)) return;
+        const field = options.properties.find((p) => p.name?.getText(sf) === 'client');
+        const variable =
+          field &&
+          (ts.isShorthandPropertyAssignment(field)
+            ? checker.getShorthandAssignmentValueSymbol(field)
+            : ts.isPropertyAssignment(field) &&
+              ts.isIdentifier(field.initializer) &&
+              symbol(field.initializer));
+        const init = variable?.valueDeclaration?.initializer;
+        if (!init || !ts.isCallExpression(init)) return;
+        const maker = names.get(symbol(init.expression));
+        if (maker?.name !== 'createClient' || !maker.to?.startsWith(sdk + '/')) return;
+        const config = init.arguments[0];
+        if (
+          !config ||
+          !ts.isObjectLiteralExpression(config) ||
+          !config.properties.every(ts.isPropertyAssignment)
+        )
+          return;
+        const values = config.properties.filter((p) => p.name.getText(sf) === 'baseUrl');
+        if (values.length !== 1) return;
+        const value = values[0].initializer;
+        if (
+          ts.isPropertyAccessExpression(value) &&
+          value.name.text === 'origin' &&
+          ts.isPropertyAccessExpression(value.expression) &&
+          value.expression.name.text === 'location' &&
+          ts.isIdentifier(value.expression.expression) &&
+          value.expression.expression.text === 'window' &&
+          !symbol(value.expression.expression)
+        )
+          return 'same-origin';
+      }
       function visit(n, owner = ':entry') {
         if (ts.isFunctionDeclaration(n) && n.name) {
           owner = symbol(n.name);
@@ -209,10 +245,17 @@ export function inspectStorefront({
                 owner,
                 name: expr.name.text,
                 ref: { to: namespace.to, name: expr.name.text },
+                origin: clientOrigin(n),
                 at: at(n)
               });
           }
-          calls.push({ owner, name, target: ts.isIdentifier(expr) ? symbol(expr) : undefined, at: at(n) });
+          calls.push({
+            owner,
+            name,
+            target: ts.isIdentifier(expr) ? symbol(expr) : undefined,
+            origin: clientOrigin(n),
+            at: at(n)
+          });
         }
         ts.forEachChild(n, (c) => visit(c, owner));
       }
@@ -221,7 +264,7 @@ export function inspectStorefront({
     }
     units.set(file, records);
   }
-  const witnesses=[];
+  const witnesses = [];
   const browserReached = new Set();
   function checkRealm(file, location) {
     if (browserReached.has(file)) return;
@@ -252,11 +295,12 @@ export function inspectStorefront({
         trace(file, unit, target, unit.realm === 'browser' || unit.realm === 'island' ? 'browser' : realm);
       }
     }
-    function followRef(file, ref, realm) {
-      const key = [file, ref.to, ref.name, realm].join('#');
+    function followRef(file, ref, realm, origin) {
+      const key = [file, ref.to, ref.name, realm, origin].join('#');
       if (visited.has(key)) return;
       visited.add(key);
-      if(ref.to===sdk+'/sdk.gen.ts') witnesses.push({page:entry,file,realm,operation:ref.name});
+      if (ref.to === sdk + '/sdk.gen.ts')
+        witnesses.push({ page: entry, file, realm, operation: ref.name, origin });
       follow(ref.to, ref.name, realm);
     }
     function trace(file, unit, target, realm) {
@@ -273,7 +317,7 @@ export function inspectStorefront({
         }
         if (ref?.to) {
           if (realm === 'browser') checkRealm(ref.to, call.at);
-          followRef(file, ref, realm);
+          followRef(file, ref, realm, call.origin);
         } else if (call.target && unit.calls.some((c) => c.owner === call.target))
           trace(file, unit, call.target, realm);
       }

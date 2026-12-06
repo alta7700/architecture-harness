@@ -89,11 +89,15 @@ if (request.mode === 'render') {
       request.binding.clientConfig,
       '--noEmit',
       '--pretty',
-      'false'
+      'false',
+      ...(request.binding.storefront ? ['--listFiles'] : [])
     ],
     { cwd: root, encoding: 'utf8', timeout: 45000, maxBuffer: 4 * 1024 * 1024 }
   );
-  process.stdout.write(
-    JSON.stringify({ exit: result.status, diagnostic: (result.stdout ?? '') + (result.stderr ?? '') })
-  );
+  const lines = (result.stdout ?? '').split('\n');
+  const covered = lines.filter((line) => line.startsWith(root + '/')).map((file) => relative(root, file));
+  const diagnostic =
+    lines.filter((line) => !line.startsWith('/') || /error TS\d+/.test(line)).join('\n') +
+    (result.stderr ?? '');
+  process.stdout.write(JSON.stringify({ exit: result.status, covered, diagnostic }));
 } else throw Error('Unsupported contract worker');
