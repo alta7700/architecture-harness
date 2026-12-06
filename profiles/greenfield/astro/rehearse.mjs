@@ -119,13 +119,14 @@ function setup() {
     args(join(project, 'node_modules/.bin/biome'), ['format', '--write', route]);
     args('npm', ['run', 'contracts']);
   });
-  variant('edition', () =>
+  variant('edition', () => {
     revise(
       'apps/api/src/modules/catalog/application/editions.ts',
       'export const editions = [',
       "export const editions = [\n  createEdition([{ slug: 'public-gardens', title: 'Public Gardens', author: 'J. Lee', category: 'nature' }]),"
-    )
-  );
+    );
+    args(join(project,'node_modules/.bin/biome'),['format','--write','apps/api/src/modules/catalog/application/editions.ts']);
+  });
   variant('missing-sdk', () => rmSync(join(project, site + 'generated/index.ts')));
   variant('orphan-sdk', () =>
     put(project, site + 'generated/removed.gen.ts', 'export const removed = true;\n')

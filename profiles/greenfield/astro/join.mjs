@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { artifactDigest } from './artifact.mjs';
+import { artifactDigest } from '../delivery/nx/artifact.mjs';
 
 export function verifyPair(project, base, head, application, harness, site) {
   const git = (...args) => execFileSync('git', args, { cwd: project, encoding: 'utf8' }).trim();

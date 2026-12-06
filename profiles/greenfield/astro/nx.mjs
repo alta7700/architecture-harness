@@ -34,7 +34,7 @@ export function nxSettings(project, layout) {
     cache: true
   };
   targets['site-pages'] = {
-    command: 'node scripts/exercise.mjs',
+    command: 'node scripts/exercise.mjs --controls',
     inputs: ['site', 'contract', 'edition', 'shared'],
     cache: false
   };

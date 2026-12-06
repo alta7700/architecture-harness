@@ -252,6 +252,10 @@ async function run() {
       const directory = join(cwd, dirname(manifest));
       writableDirectory(join(directory, 'node_modules/.vite-temp'));
       if (manifest !== 'package.json') writableDirectory(join(directory, 'dist'));
+      const pkg = JSON.parse(readFileSync(join(cwd,manifest),'utf8'));
+      if (policy.storefrontEvidenceTarget && (pkg.dependencies?.astro || pkg.devDependencies?.astro)) {
+        for(const cache of ['.astro','node_modules/.astro','node_modules/.vite']) writableDirectory(join(directory,cache));
+      }
     }
     checked(process.execPath, [
       '-e',
@@ -358,7 +362,7 @@ async function run() {
       delete taskEnv.ASTRO_ARTIFACT;
       if (result.code === 0) {
         const receipt = JSON.parse(readFileSync(join(proofDir, 'receipt.json')));
-        const { artifactDigest } = await import('../../astro/artifact.mjs');
+        const { artifactDigest } = await import('./artifact.mjs');
         if (receipt.artifactSha256 !== artifactDigest(join(proofDir, 'site')))
           throw Error('Served storefront artifact digest mismatch');
         const output = reportFile + '.site';

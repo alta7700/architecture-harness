@@ -171,7 +171,7 @@ export function inspectStorefront({
           ts.isIdentifier(n) &&
           n.text === 'fetch' &&
           (!symbol(n) || (ts.isPropertyAccessExpression(n.parent) && n.parent.name === n));
-        if (fetchRef) {
+        if (fetchRef && apiOrigin) {
           const ref = ts.isPropertyAccessExpression(n.parent) ? n.parent : n;
           const call = ref.parent;
           if (!ts.isCallExpression(call) || call.expression !== ref)
@@ -221,6 +221,7 @@ export function inspectStorefront({
     }
     units.set(file, records);
   }
+  const witnesses=[];
   const browserReached = new Set();
   function checkRealm(file, location) {
     if (browserReached.has(file)) return;
@@ -255,6 +256,7 @@ export function inspectStorefront({
       const key = [file, ref.to, ref.name, realm].join('#');
       if (visited.has(key)) return;
       visited.add(key);
+      if(ref.to===sdk+'/sdk.gen.ts') witnesses.push({page:entry,file,realm,operation:ref.name});
       follow(ref.to, ref.name, realm);
     }
     function trace(file, unit, target, realm) {
@@ -282,5 +284,5 @@ export function inspectStorefront({
         gaps.push({ location: entry, reason: 'Missing actual generated caller for ' + op });
     imports.set(entry, [...observed].sort());
   }
-  return { edges, links, gaps, blocking, covered, code, operations: Object.fromEntries(imports) };
+  return { edges, links, witnesses, gaps, blocking, covered, code, operations: Object.fromEntries(imports) };
 }

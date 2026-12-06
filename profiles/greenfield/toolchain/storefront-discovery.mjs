@@ -30,21 +30,9 @@ export function discoverSite(root, paths, read, manifest) {
   });
   gaps.push(...observed.gaps.map((g) => g.location + ': ' + g.reason));
   const links = observed.links;
-  const adapters = links.filter((e) => sdk && e.to.startsWith(sdk + '/') && !e.from.startsWith(sdk + '/'));
-  const realms = {};
-  for (const name of ['build', 'browser']) {
-    const queue = links
-      .filter((e) => e.realm === name || (name === 'build' && pages.includes(e.from) && e.realm === 'module'))
-      .map((e) => e.to);
-    const reached = new Set(queue);
-    for (const entry of queue)
-      for (const edge of links.filter((e) => e.from === entry))
-        if (!reached.has(edge.to)) {
-          reached.add(edge.to);
-          queue.push(edge.to);
-        }
-    realms[name] = [...new Set(adapters.filter((e) => reached.has(e.from)).map((e) => e.from))].sort();
-  }
+  const realms = Object.fromEntries(['browser','build'].map(realm => [
+    realm, [...new Set(observed.witnesses.filter(w=>w.realm===realm).map(w=>w.file))].sort()
+  ]));
   if (!realms.build.length || !realms.browser.length)
     gaps.push('Resolve build and browser SDK caller entries for ' + root);
   const sdkSource = ts.createSourceFile('sdk.ts', files[sdkFiles[0]] ?? '', ts.ScriptTarget.Latest, true);
