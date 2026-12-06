@@ -177,6 +177,18 @@ jobs:
           git clone --mirror inputs/consumer.bundle consumer.git
           mkdir served
           tar -xf "app/app-$case_name.json.site.tar" -C served
-          node profiles/greenfield/astro/join.mjs consumer.git "$(jq -r .base inputs/history.json)" "$(jq -r --arg name "$case_name" '.states[$name]' inputs/history.json)" "app/app-$case_name.json" "installed/$case_name.json" served | tee joined.json
+          node profiles/greenfield/astro/join.mjs consumer.git "$(jq -r .base inputs/history.json)" "$(jq -r --arg name "$case_name" '.states[$name]' inputs/history.json)" "app/app-$case_name.json" "installed/$case_name.json" served > joined.json
+          cat joined.json
+          if node profiles/greenfield/astro/join.mjs consumer.git "$(jq -r .base inputs/history.json)" "$(jq -r .states.unknown inputs/history.json)" "app/app-$case_name.json" "installed/$case_name.json" served > invalid.json 2>diagnostic.txt; then
+            echo 'Mismatched Git pair was admitted'; exit 1
+          fi
+          grep -q 'revision or policy mismatch' diagnostic.txt
+          test ! -s invalid.json
+          jq 'del(.tasks)' "app/app-$case_name.json" > truncated.json
+          if node profiles/greenfield/astro/join.mjs consumer.git "$(jq -r .base inputs/history.json)" "$(jq -r --arg name "$case_name" '.states[$name]' inputs/history.json)" truncated.json "installed/$case_name.json" served > invalid.json 2>diagnostic.txt; then
+            echo 'Incomplete application receipt was admitted'; exit 1
+          fi
+          grep -q 'Incomplete application task evidence' diagnostic.txt
+          test ! -s invalid.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with: { name: 'joined-${{ matrix.layout }}-${{ matrix.name }}', path: joined.json }

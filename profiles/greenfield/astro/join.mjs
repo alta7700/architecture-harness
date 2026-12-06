@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
-import { resolve } from 'node:path';
+import { matchesGlob, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { artifactDigest } from '../delivery/nx/artifact.mjs';
 
@@ -33,30 +33,41 @@ export function verifyPair(project, base, head, application, harness, site) {
     throw Error('Installed policy or distribution mismatch');
   if (application.verdict?.exit !== 0 || harness.verdict?.exit !== 0 || harness.verdict.status !== 'pass')
     throw Error('Required verification failed');
-  if (!site) {
-    const policy = JSON.parse(git('show', base + ':.architecture/nx-tasks.json'));
+  const policy = JSON.parse(git('show', base + ':.architecture/nx-tasks.json'));
+  const target = policy.project + ':' + policy.storefrontEvidenceTarget;
+  const ids = new Set(policy.targets.map((name) => policy.project + ':' + name));
+  const tasks = application.tasks;
+  if (
+    !ids.has(target) ||
+    !Array.isArray(tasks) ||
+    !['none', 'affected', 'full'].includes(application.mode) ||
+    new Set(tasks.map((t) => t.id)).size !== tasks.length ||
+    tasks.some((t) => !ids.has(t.id) || !['cached', 'passed'].includes(t.status) || t.exit !== 0) ||
+    (application.mode === 'none') !== (tasks.length === 0) ||
+    (application.mode === 'full' && tasks.length !== ids.size)
+  )
+    throw Error('Incomplete application task evidence');
+  if (application.mode === 'none') {
+    const changed = git('diff', '--name-only', '-z', base, head).split('\0').filter(Boolean);
     if (
-      !policy.storefrontEvidenceTarget ||
-      !policy.targets.includes(policy.storefrontEvidenceTarget) ||
-      !Array.isArray(application.tasks) ||
-      application.storefront ||
-      !['none', 'affected'].includes(application.mode) ||
-      application.tasks.some(
-        (t) =>
-          t.id === policy.project + ':' + policy.storefrontEvidenceTarget ||
-          !['passed', 'cached'].includes(t.status)
-      )
+      !application.reason ||
+      changed.some((p) => !policy.documentation.some((glob) => matchesGlob(p, glob)))
     )
-      throw Error('Missing required storefront artifact');
+      throw Error('Unverified empty application plan');
+  }
+  const ranSite = tasks.some((t) => t.id === target);
+  if (!site) {
+    if (ranSite || application.storefront) throw Error('Missing required storefront artifact');
     return {
       base,
       head,
       policyOrigin: adoption.origin,
       mode: application.mode,
-      targets: application.tasks.map((t) => t.id),
+      targets: tasks.map((t) => t.id),
       exit: 0
     };
   }
+  if (!ranSite) throw Error('Missing executed storefront target');
   if (!application.storefront || application.storefront.artifactSha256 !== artifactDigest(site))
     throw Error('Served storefront artifact mismatch');
   const first = application.storefront.firstScreen;
