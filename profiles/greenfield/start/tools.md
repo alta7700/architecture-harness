@@ -13,3 +13,7 @@ Start with the capabilities the project needs. The last column gives the observa
 | A machine must run the full accepted greenfield checker | Node 24, npm, Git, Docker with its daemon, the PostgreSQL client and disposable PostgreSQL 18 support the pinned adapters. OpenSpec 2.2.0 performs the reference native lifecycle. | Run the environment check, both archive digest checks and the installed CLI. Runtime checks require actual database and Docker workers. |
 
 The migration requirement applies to either named database. Full first-run verification in this release exercises PostgreSQL. Each additional mandatory dependency needs its own maintainer decision. Record an example tool as a project choice unless an adopted rule makes it mandatory.
+
+## Public Astro storefront
+
+Use the Astro profile for an indexable public landing page or catalog in a PostgreSQL-backed Hono project. Adopt a static rendering strategy, canonical production origin, edition and public request paths. When the site consumes the owned API, use the locked Hey API Fetch SDK generated from mounted Hono OpenAPI registrations. A separately built React app may retain its existing generator. Lock the SDK generator and plugins with the project dependencies. Pair the compiler with source inventory, generated-tree comparison and a real browser check of the built output. Configure preview indexing at the host. First-screen measurements are observations until a project adopts a hard budget. [Storefront setup and evidence](../astro/README.md)
