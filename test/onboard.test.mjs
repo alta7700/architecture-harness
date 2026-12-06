@@ -117,8 +117,9 @@ test('Astro can be the sole frontend or share the backend with a separate React 
     );
     write(
       root + '/src/pages/index.astro',
-      "---\nimport {read} from '../build'; read();\n---\n<h1>Books</h1><script>import {mount} from '../browser'; mount();</script>"
+      "---\nimport {read} from '../build'; import cover from '../images/cover.png'; read();\n---\n<h1>Books</h1><script>import {mount} from '../browser'; mount();</script>"
     );
+    write(root + '/src/images/cover.png', Buffer.from([137, 80, 78, 71, 255]));
     write(
       root + '/src/build.ts',
       "import {books} from './generated/sdk.gen'; export function read(){ return books() }"

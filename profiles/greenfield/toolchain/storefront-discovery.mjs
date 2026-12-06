@@ -8,10 +8,11 @@ export function discoverSite(root, paths, read, manifest) {
   const config = root + '/astro.config.mjs',
     prefix = root + '/src/';
   const pages = paths.filter((p) => p.startsWith(prefix + 'pages/')).sort();
-  const candidates = paths.filter(
-    (p) => p.startsWith(root + '/') && /(?:sdk\.gen\.ts|\.astro|\.[cm]?[jt]sx?|\.css)$/.test(p)
+  const assets = paths.filter(
+    (p) => p.startsWith(root + '/') && /\.(?:css|png|jpe?g|avif|webp|svg)$/.test(p)
   );
-  const files = Object.fromEntries(candidates.map((p) => [p, read(p)]));
+  const candidates = paths.filter((p) => p.startsWith(root + '/') && /\.(?:astro|[cm]?[jt]sx?)$/.test(p));
+  const files = Object.fromEntries([...candidates.map((p) => [p, read(p)]), ...assets.map((p) => [p, ''])]);
   const gaps = [];
   if (!files[config]) return { pages, gaps: ['Missing Astro config ' + config] };
   const sdkFiles = candidates.filter((p) => p.endsWith('/sdk.gen.ts'));
@@ -19,7 +20,6 @@ export function discoverSite(root, paths, read, manifest) {
   if (!sdk) gaps.push('Resolve the generated SDK directory for ' + root);
   const routes = staticRoutes({ root, config, pages }, files);
   gaps.push(...routes.gaps.map((g) => g.location + ': ' + g.reason));
-  const assets = candidates.filter((p) => p.endsWith('.css'));
   const observed = inspectStorefront({
     files,
     root: root + '/src',

@@ -9,7 +9,7 @@ import { routeInventory } from './route-inventory.mjs';
 import { compareContracts } from './contracts.mjs';
 import { contractWorker, dependencyImage, materialize, nodeImage, scratch } from './container.mjs';
 
-export function checkPublicApi({ files, sources, manifests, binding, baseline, feature }) {
+export function checkPublicApi({ files, sources, manifests, binding, baseline, feature, assets = [] }) {
   const sha = (text) => createHash('sha256').update(text).digest('hex');
   const site = binding.storefront;
   const apiSources = site
@@ -96,7 +96,7 @@ export function checkPublicApi({ files, sources, manifests, binding, baseline, f
           files,
           root: site.root + '/src',
           sdk: site.sdk,
-          assets: Object.keys(files).filter((p) => p.endsWith('.css')),
+          assets,
           dependencies: Object.keys({ ...manifest.dependencies, ...manifest.devDependencies }),
           callers: site.callers,
           buildAdapter: site.buildAdapter,

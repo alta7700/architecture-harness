@@ -193,7 +193,15 @@ export function projectContracts(
       : head.read(p).toString();
   const raw = runWorker(
     'contracts',
-    { binding, files, sources, manifests, baseline: base.json(binding.schema), feature },
+    {
+      binding,
+      files,
+      sources,
+      manifests,
+      baseline: base.json(binding.schema),
+      feature,
+      assets: config.assets
+    },
     config.toolchain
   );
   const findings: Finding[] = raw.blocking.map((b) => ({
