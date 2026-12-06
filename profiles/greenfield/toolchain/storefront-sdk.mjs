@@ -31,7 +31,7 @@ export async function generateSdk(document, createClient) {
     writeFileSync(input, JSON.stringify(document));
     await createClient({
       input,
-      output,
+      output: { path: output, tsConfigPath: null },
       configFile: false,
       logs: { level: 'silent' },
       plugins: [

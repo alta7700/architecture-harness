@@ -23,6 +23,7 @@ jobs:
       - name: Seal the synthetic consumer history
         run: |
           node profiles/greenfield/start/setup.mjs install-astro "$RUNNER_TEMP/checker"
+          HARNESS_CHECKER="$RUNNER_TEMP/checker" node --test profiles/greenfield/astro/onboard.test.mjs
           node profiles/greenfield/astro/rehearse.mjs --out "$RUNNER_TEMP/trial" --checker "$RUNNER_TEMP/checker" --layout "${{ matrix.layout }}" --prepare-only
           git -C "$RUNNER_TEMP/trial/consumer" bundle create "$RUNNER_TEMP/trial/consumer.bundle" --all
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
