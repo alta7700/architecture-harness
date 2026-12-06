@@ -22,8 +22,8 @@
 ## 4. Qualify affected CI and hand off
 
 - [x] 4.1 Add protected task inputs and document the Nx targets in the consumer. Compare selected tasks and reasons for CSS-only, catalog-edition and API changes, including a shared contract in a mixed project, an unknown input and an attempted policy reduction.
-- [ ] 4.2 Run the actual application and installed Harness jobs on exact base/head pairs with matched policy and a digest for the served artifact. Show that a mismatched report cannot pass. Repeat in a clean checkout and GitHub CI. Retain the successful baseline, a confirmed violation, an incomplete result, adverse rendering/SDK controls and the legacy library regression results. Link commands, pinned versions, reports, digests and run IDs.
-- [ ] 4.3 Submit the implementation diff, obligation versions, local and hosted evidence and any limitations for independent conformance review. Resolve findings and present the reviewed revision for maintainer acceptance.
+- [x] 4.2 Run the actual application and installed Harness jobs on exact base/head pairs with matched policy and a digest for the served artifact. Show that a mismatched report cannot pass. Repeat in a clean checkout and GitHub CI. Retain the successful baseline, a confirmed violation, an incomplete result, adverse rendering/SDK controls and the legacy library regression results. Link commands, pinned versions, reports, digests and run IDs.
+- [x] 4.3 Submit the implementation diff, obligation versions, local and hosted evidence and any limitations for independent conformance review. Resolve findings and present the reviewed revision for maintainer acceptance.
 
 ## Workflow follow-up
 
