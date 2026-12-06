@@ -20,7 +20,13 @@ git merge-base --is-ancestor "$BASE" "$HEAD"
 stage="resolve the accepted project adoption"
 git cat-file -e "$BASE:.architecture/adoption.json"
 stage="install the pinned checker"
-node "$kit/setup.mjs" install "$checker"
+profile=$(git show "$BASE:.architecture/project.json" | node -p "JSON.parse(require('node:fs').readFileSync(0)).profile")
+case "$profile" in
+  greenfield-astro@0.1.0) distribution=install-astro ;;
+  greenfield-typescript@0.1.0) distribution=install ;;
+  *) incomplete ;;
+esac
+node "$kit/setup.mjs" "$distribution" "$checker"
 stage="install the accepted application lock"
 npm ci --include=dev --ignore-scripts --no-audit --no-fund
 stage="migrate the disposable verification database"

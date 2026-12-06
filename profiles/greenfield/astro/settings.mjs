@@ -51,6 +51,10 @@ export function bind(project, installation, layout) {
     join(project, policy.runnerLock)
   );
   write('.architecture/project.json', policy);
+  // Only the disposable transaction observer needs this column to witness the foreign-write control.
+  const probes = read('.architecture/transaction-probes.json');
+  probes.grants += ' GRANT USAGE ON SCHEMA catalog TO probe; GRANT UPDATE (title) ON catalog.books TO probe;';
+  write('.architecture/transaction-probes.json', probes);
   const own = read('.architecture/ownership.json');
   if (!own.externals?.includes('node:crypto')) {
     if (Array.isArray(own.externals)) own.externals.push('node:crypto');

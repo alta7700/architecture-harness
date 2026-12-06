@@ -85,6 +85,7 @@ export function prepare(target, layout) {
     },
     buildAdapter: 'apps/site/src/client/build.ts',
     browserAdapter: 'apps/site/src/client/filter.ts',
+    apiOrigin: 'https://catalog.example',
     apiPath: '/v1/'
   };
   if (layout === 'astro') {

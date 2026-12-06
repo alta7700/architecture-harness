@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { isDeepStrictEqual } from 'node:util';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { artifactDigest } from './artifact.mjs';
@@ -22,9 +23,33 @@ export function verifyPair(project, base, head, application, harness, site) {
     harness.input?.profile !== 'greenfield-astro@0.1.0'
   )
     throw Error('Application and Harness revision or policy mismatch');
-  if (application.verdict.exit || harness.verdict.exit) throw Error('Required verification failed');
+  const acceptedRunner = JSON.parse(git('show', base + ':.architecture/runner.json'));
+  if (
+    !isDeepStrictEqual(acceptedRunner, harness.evidence?.installation) ||
+    !/^[0-9a-f]{64}$/.test(harness.input.effectivePolicySha256) ||
+    harness.input.lockBlob !==
+      git('rev-parse', base + ':' + JSON.parse(git('show', base + ':.architecture/project.json')).runnerLock)
+  )
+    throw Error('Installed policy or distribution mismatch');
+  if (application.verdict?.exit !== 0 || harness.verdict?.exit !== 0 || harness.verdict.status !== 'pass')
+    throw Error('Required verification failed');
   if (!application.storefront || application.storefront.artifactSha256 !== artifactDigest(site))
     throw Error('Served storefront artifact mismatch');
+  const first = application.storefront.firstScreen;
+  if (
+    !first?.browser ||
+    !Array.isArray(first.viewport) ||
+    first.viewport.length !== 2 ||
+    !first.viewport.every((n) => Number.isSafeInteger(n) && n > 0) ||
+    !Number.isSafeInteger(first.initialJavaScriptBytes) ||
+    first.initialJavaScriptBytes < 0 ||
+    !first.hero?.url ||
+    first.hero.initiator !== 'img' ||
+    !Number.isFinite(first.hero.start) ||
+    !Number.isSafeInteger(first.hero.bytes) ||
+    first.hero.bytes <= 0
+  )
+    throw Error('Incomplete first-screen evidence');
   return {
     base,
     head,

@@ -154,8 +154,7 @@ export function projectContracts(
       throw Error('Missing adopted route inventory hook');
     files[binding.storefront.audit] = approved.get(binding.storefront.audit)!.toString();
     for (const p of head.entries.keys())
-      if (p.startsWith(binding.storefront.sdk + '/') || p.startsWith(site.root + '/pages/'))
-        files[p] = head.read(p).toString();
+      if (p.startsWith(site.root + '/')) files[p] = head.read(p).toString();
   }
   for (const p of [...paths, ...config.assets, ...config.workspaces.map((w) => w.config)])
     files[p] = /\.(?:png|webp|jpe?g|avif)$/.test(p)

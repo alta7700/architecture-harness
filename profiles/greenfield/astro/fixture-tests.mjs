@@ -14,6 +14,15 @@ export function extendLibraryTests(project, layout) {
         "'GET /v1/books',\n    'GET /v1/editions/:edition/categories/:category/products',\n    'GET /v1/editions/:edition/products',\n    'GET /v1/editions/:edition/products/:slug',"
       )
   );
+  edit('test/integration/postgres/intake.test.ts', (s) =>
+    s.replace(
+      "'get /v1/books',",
+      "'get /v1/books',\n      'get /v1/editions/{edition}/categories/{category}/products',\n      'get /v1/editions/{edition}/products',\n      'get /v1/editions/{edition}/products/{slug}',"
+    )
+  );
+  edit('test/contract/http/offline.test.ts', (s) =>
+    s.replace('scripts/contracts.ts', 'scripts/storefront-contracts.mjs')
+  );
   edit('test/architecture/dependencies.test.ts', (s) => {
     s = s.replace(
       "  'modules/catalog/public': [",

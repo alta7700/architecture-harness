@@ -17,6 +17,7 @@ export function checkPublicApi({ files, sources, manifests, binding, baseline, f
   const blocking = [],
     gaps = [];
   const observed = { inventory, nodeImage };
+  const covered = new Set(Object.keys(apiSources));
   const source = files[binding.server.file];
   if (!source || sha(source) !== binding.server.sha256)
     gaps.push({
@@ -83,14 +84,27 @@ export function checkPublicApi({ files, sources, manifests, binding, baseline, f
           callers: site.callers,
           buildAdapter: site.buildAdapter,
           browserAdapter: site.browserAdapter,
-          apiPath: site.apiPath
+          apiPath: site.apiPath,
+          apiOrigin: site.apiOrigin
         });
         gaps.push(...checked.gaps);
         blocking.push(...checked.blocking);
         observed.callers = checked.operations;
         const compile = contractWorker(image, dir, { mode: 'storefront-compile', binding, generated });
         observed.storefrontCompiler = compile;
-        if (!compile.checked || !Number.isInteger(compile.exit))
+        for (const path of new Set([
+          ...checked.covered,
+          ...site.pages,
+          site.buildAdapter,
+          site.browserAdapter
+        ])) {
+          if (compile.covered?.includes(path)) covered.add(path);
+          else gaps.push({ location: path, reason: 'Missing from Astro compiler inputs' });
+        }
+        for (const path of Object.keys(sources)) {
+          if (path.startsWith(site.sdk + '/')) covered.add(path); // Covered by exact generated-tree comparison above.
+        }
+        if (!Array.isArray(compile.covered) || !Number.isInteger(compile.exit))
           gaps.push({
             location: site.root,
             reason: 'Missing real Astro compiler result: ' + compile.diagnostic
@@ -123,7 +137,7 @@ export function checkPublicApi({ files, sources, manifests, binding, baseline, f
   }
   return {
     exit: gaps.length ? 2 : blocking.length ? 1 : 0,
-    covered: Object.keys(sources),
+    covered: [...covered],
     observed,
     blocking,
     gaps

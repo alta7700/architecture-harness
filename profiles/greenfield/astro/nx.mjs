@@ -14,7 +14,7 @@ export function nxSettings(project, layout) {
     delete policy.requiredFiles.ui;
   }
   inp.contract = [
-    '{workspaceRoot}/apps/api/src/**/presentation/**/*',
+    '{workspaceRoot}/apps/api/src/**/*',
     '{workspaceRoot}/apps/api/src/app/routes.ts',
     '{workspaceRoot}/apps/api/src/app/http.ts',
     '{workspaceRoot}/contracts/openapi.json',

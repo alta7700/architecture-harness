@@ -1,4 +1,5 @@
-import { matchesGlob } from 'node:path';
+import { join, matchesGlob } from 'node:path';
+import { createRequire } from 'node:module';
 import ts from 'typescript';
 import { inside, safePath } from '../core/public.js';
 
@@ -144,7 +145,7 @@ export function discoverWorkspaces(files: ProjectFiles) {
     const witnesses: Witness[] = [];
     const astro = pkg.dependencies?.astro ?? pkg.devDependencies?.astro;
     const astroConfig = path + '/astro.config.mjs';
-    const pages = files.paths.filter((p) => inside(p, sourceRoot + '/pages') && p.endsWith('.astro'));
+    const pages = files.paths.filter((p) => inside(p, sourceRoot + '/pages'));
     const lockedAstro = packages?.[path + '/node_modules/astro'] ?? packages?.['node_modules/astro'];
     if (astro || pages.length || files.paths.includes(astroConfig)) {
       if (
@@ -161,6 +162,16 @@ export function discoverWorkspaces(files: ProjectFiles) {
           line: 1,
           imported: 'astro@' + lockedAstro.version
         });
+    }
+    let storefront: { gaps: string[]; adapters: Record<string, string[]> } | undefined;
+    if (witnesses.some((w) => w.role === 'astro')) {
+      const tools = process.env.HARNESS_GREENFIELD_TOOLS;
+      if (!tools) gaps.push('Select installed greenfield tools to inspect Astro sources');
+      else {
+        const { discoverSite } = createRequire(import.meta.url)(join(tools, 'storefront-discovery.mjs'));
+        storefront = discoverSite(path, files.paths, (p: string) => files.read(p), pkg);
+        gaps.push(...storefront!.gaps);
+      }
     }
     let sources: string[] = [];
     const configPresent = files.paths.includes(config);
@@ -194,7 +205,11 @@ export function discoverWorkspaces(files: ProjectFiles) {
           undefined,
           [{ extension: '.astro', isMixedContent: true, scriptKind: ts.ScriptKind.Deferred }]
         );
-        if (pages.some((p) => !selected.fileNames.includes('/' + p)))
+        if (
+          [...pages, ...Object.values(storefront?.adapters ?? {}).flat()].some(
+            (p) => !selected.fileNames.includes('/' + p)
+          )
+        )
           gaps.push('Astro page excluded from project configuration: ' + config);
         for (const diagnostic of selected.errors) {
           gaps.push(config + ': ' + ts.flattenDiagnosticMessageText(diagnostic.messageText, ' '));
@@ -223,7 +238,7 @@ export function discoverWorkspaces(files: ProjectFiles) {
       config: configPresent ? config : null,
       resolver,
       sourceRoot: sources.length || pages.length ? sourceRoot : null,
-      ...(pages.length ? { pages } : {}),
+      ...(pages.length ? { pages, storefront } : {}),
       witnesses
     };
   });

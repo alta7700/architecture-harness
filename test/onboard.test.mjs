@@ -31,6 +31,10 @@ function fixture(t) {
   function run(sha) {
     const result = spawnSync(process.execPath, [cli, 'onboard', '--revision', sha, '--format', 'json'], {
       cwd,
+      env: {
+        ...process.env,
+        HARNESS_GREENFIELD_TOOLS: fileURLToPath(new URL('../profiles/greenfield/toolchain', import.meta.url))
+      },
       encoding: 'utf8'
     });
     return { exit: result.status, report: JSON.parse(result.stdout) };
@@ -107,8 +111,23 @@ test('Astro can be the sole frontend or share the backend with a separate React 
   function site(root) {
     write(root + '/package.json', JSON.stringify(dependency));
     write(root + '/tsconfig.json', '{"extends":"astro/tsconfigs/strict","include":["src/**/*"]}');
-    write(root + '/astro.config.mjs', "export default { output: 'static' };");
-    write(root + '/src/pages/index.astro', '<h1>Books</h1>');
+    write(
+      root + '/astro.config.mjs',
+      "import {defineConfig} from 'astro/config'; export default defineConfig({output:'static'});"
+    );
+    write(
+      root + '/src/pages/index.astro',
+      "---\nimport {read} from '../build'; read();\n---\n<h1>Books</h1><script>import {mount} from '../browser'; mount();</script>"
+    );
+    write(
+      root + '/src/build.ts',
+      "import {books} from './generated/sdk.gen'; export function read(){ return books() }"
+    );
+    write(
+      root + '/src/browser.ts',
+      "import {books} from './generated/sdk.gen'; export function mount(){ return books(window.location.origin) }"
+    );
+    write(root + '/src/generated/sdk.gen.ts', "export const books=(origin?: string)=>({url:'/v1/books'});");
   }
   site('components/screen');
   let result = run(commit());

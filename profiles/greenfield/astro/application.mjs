@@ -8,7 +8,7 @@ import { verifyPair } from './join.mjs';
 const [directory, names] = process.argv.slice(2);
 const out = resolve(directory),
   project = join(out, 'consumer');
-const { base, states } = JSON.parse(readFileSync(join(out, 'history.json')));
+const { base, states, layout } = JSON.parse(readFileSync(join(out, 'history.json')));
 const runner = fileURLToPath(new URL('../delivery/nx/run.mjs', import.meta.url));
 for (const name of names.split(',')) {
   const head = states[name],
@@ -31,7 +31,7 @@ for (const name of names.split(',')) {
         'contract',
         'site-pages',
         'site-types',
-        ...(app.tasks.some((t) => t.id.endsWith(':ui')) ? ['web-types'] : [])
+        ...(layout === 'mixed' ? ['web-types', 'ui', 'web-build'] : [])
       ].every((t) => tasks.includes(t))
     );
   if (name === 'edition') assert(tasks.includes('site-pages'));
@@ -41,11 +41,15 @@ for (const name of names.split(',')) {
     name === 'policy' ? 2 : 0,
     JSON.stringify(app.tasks.filter((t) => t.status === 'failed'))
   );
-  if (name === 'style') {
-    const installed = JSON.parse(readFileSync(join(out, 'style.json')));
+  if (['style', 'api'].includes(name) && !process.argv.includes('--application-only')) {
+    const installed = JSON.parse(readFileSync(join(out, name + '.json')));
     const artifact = file + '.site';
     const joined = verifyPair(project, base, head, app, installed, artifact);
-    assert.throws(() => verifyPair(project, base, states.api, app, installed, artifact), /mismatch/);
-    writeFileSync(join(out, 'joined.json'), JSON.stringify(joined, null, 2) + '\n');
+    assert.throws(() => verifyPair(project, base, states.unknown, app, installed, artifact), /mismatch/);
+    assert.throws(
+      () => verifyPair(project, base, head, { ...app, verdict: {} }, installed, artifact),
+      /failed/
+    );
+    writeFileSync(join(out, 'joined-' + name + '.json'), JSON.stringify(joined, null, 2) + '\n');
   }
 }

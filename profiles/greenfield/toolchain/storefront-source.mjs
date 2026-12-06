@@ -19,17 +19,22 @@ export function fragments(file, text, gaps) {
       return;
     }
     if (node.type === 'expression') {
-      for (const child of node.children ?? []) {
-        if (child.type === 'text' && /\b(?:import|fetch|require|XMLHttpRequest)\b/.test(child.value))
-          gaps.push({
-            location: file + ':' + child.position?.start.line,
-            reason: 'Unresolved inline template request or import'
-          });
+      const children = node.children ?? [];
+      if (children.length) {
+        const expression = children.map((child) => (child.type === 'text' ? child.value : 'null')).join('');
+        add('(' + expression + ');', children[0].position?.start.line, 'template');
       }
     }
     for (const attr of node.attributes ?? []) {
-      if (attr.kind !== 'quoted' && /\b(?:import|fetch|require|XMLHttpRequest)\b/.test(attr.value ?? ''))
-        gaps.push({ location: file, reason: 'Unresolved request or import in template attribute' });
+      if (['expression', 'shorthand', 'spread'].includes(attr.kind))
+        add('(' + (attr.value || attr.name) + ');', attr.position?.start.line, 'template');
+    }
+    if (node.type === 'component') {
+      add(
+        node.name + '();',
+        node.position?.start.line,
+        node.attributes.some((a) => a.name.startsWith('client:')) ? 'island' : 'template'
+      );
     }
     for (const child of node.children ?? []) walk(child);
   }
@@ -46,7 +51,8 @@ export function inspectStorefront({
   callers = {},
   buildAdapter,
   browserAdapter,
-  apiPath = '/v1/'
+  apiPath = '/v1/',
+  apiOrigin
 }) {
   const edges = [],
     gaps = [],
@@ -58,17 +64,22 @@ export function inspectStorefront({
   const all = new Set(Object.keys(files));
   const resolveLocal = (file, name) => {
     const base = posix.normalize(posix.join(dirname(file), name));
-    return [base, base + '.ts', base + '.tsx', base + '.js', base + '/index.ts'].find(
+    return [base, base + '.ts', base + '.tsx', base + '.astro', base + '.js', base + '/index.ts'].find(
       (p) => all.has(p) || (p.startsWith(sdk + '/') && all.has(p))
     );
   };
+  const links = [];
   const roles = new Map([
     [buildAdapter, 'build'],
     [browserAdapter, 'browser']
   ]);
   for (const [file, text] of Object.entries(files)) {
-    if (!file.startsWith(root + '/') || file.startsWith(sdk + '/') || !/\.(?:astro|[cm]?[jt]sx?)$/.test(file))
+    if (!file.startsWith(root + '/') || file.startsWith(sdk + '/')) continue;
+    if (!/\.(?:astro|[cm]?[jt]sx?)$/.test(file)) {
+      if (!assets.includes(file))
+        gaps.push({ location: file, reason: 'Unsupported authored storefront input' });
       continue;
+    }
     covered.push(file);
     const slices = fragments(file, text, gaps);
     code[file] = slices;
@@ -80,12 +91,18 @@ export function inspectStorefront({
         ts.ScriptTarget.Latest,
         true
       );
+      const options = { noResolve: true, noLib: true, types: [] };
+      const host = ts.createCompilerHost(options);
+      host.getSourceFile = (name) => (name === sf.fileName ? sf : undefined);
+      const checker = ts.createProgram([sf.fileName], options, host).getTypeChecker();
+      const symbol = (n) => checker.getSymbolAtLocation(n);
       const at = (n) => file + ':' + (part.line + sf.getLineAndCharacterOfPosition(n.getStart(sf)).line);
       for (const diag of sf.parseDiagnostics)
         gaps.push({ location: file, reason: ts.flattenDiagnosticMessageText(diag.messageText, ' ') });
       const names = new Map(),
         calls = [],
-        exports = new Map();
+        exports = new Map(),
+        declarations = new Map();
       function reference(n, name, erased) {
         const to = resolveLocal(file, name);
         if (!name.startsWith('.')) {
@@ -107,20 +124,30 @@ export function inspectStorefront({
             kind: erased ? 'erased' : 'runtime',
             symbols: erased ? 'types' : 'value'
           });
+        if (to && !erased) links.push({ from: file, to, realm: part.realm, location: at(n) });
         return to;
       }
       function visit(n, owner = ':entry') {
         if (ts.isFunctionDeclaration(n) && n.name) {
-          owner = n.name.text;
-          if (n.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword)) exports.set(owner, owner);
+          owner = symbol(n.name);
+          declarations.set(n.name.text, owner);
+          if (n.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword))
+            exports.set(
+              n.modifiers.some((m) => m.kind === ts.SyntaxKind.DefaultKeyword) ? 'default' : n.name.text,
+              owner
+            );
         }
         if (
           ts.isVariableDeclaration(n) &&
           ts.isIdentifier(n.name) &&
           n.initializer &&
           (ts.isArrowFunction(n.initializer) || ts.isFunctionExpression(n.initializer))
-        )
-          owner = n.name.text;
+        ) {
+          owner = symbol(n.name);
+          declarations.set(n.name.text, owner);
+          if (n.parent.parent.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword))
+            exports.set(n.name.text, owner);
+        }
         if (
           (ts.isImportDeclaration(n) || ts.isExportDeclaration(n)) &&
           n.moduleSpecifier &&
@@ -130,63 +157,123 @@ export function inspectStorefront({
           const bindings = n.importClause?.namedBindings ?? n.exportClause;
           for (const item of bindings?.elements ?? []) {
             const ref = { to, name: (item.propertyName ?? item.name).text };
-            names.set(item.name.text, ref);
+            if (!item.isTypeOnly && !n.importClause?.isTypeOnly) names.set(symbol(item.name), ref);
             if (ts.isExportDeclaration(n)) exports.set(item.name.text, ref);
           }
-          if (to && n.importClause?.name) names.set(n.importClause.name.text, { to, name: 'default' });
+          if (to && n.importClause?.name) names.set(symbol(n.importClause.name), { to, name: 'default' });
+          if (ts.isImportDeclaration(n) && bindings && ts.isNamespaceImport(bindings))
+            names.set(symbol(bindings.name), { to, namespace: true });
           if (ts.isExportDeclaration(n) && !bindings && to)
             gaps.push({ location: at(n), reason: 'Unsupported wildcard re-export in authored caller' });
         }
-        if (ts.isCallExpression(n)) {
-          const expr = n.expression;
-          const name = ts.isIdentifier(expr)
-            ? expr.text
-            : ts.isPropertyAccessExpression(expr)
-              ? expr.name.text
-              : '';
-          if (name === 'fetch' || (name === 'open' && expr.getText(sf).includes('xhr'))) {
-            const url = n.arguments[0];
+        // Account for indirect network APIs even when a genuine SDK call also exists.
+        const fetchRef =
+          ts.isIdentifier(n) &&
+          n.text === 'fetch' &&
+          (!symbol(n) || (ts.isPropertyAccessExpression(n.parent) && n.parent.name === n));
+        if (fetchRef) {
+          const ref = ts.isPropertyAccessExpression(n.parent) ? n.parent : n;
+          const call = ref.parent;
+          if (!ts.isCallExpression(call) || call.expression !== ref)
+            gaps.push({ location: at(n), reason: 'Unresolved indirect fetch destination' });
+          else {
+            const url = call.arguments[0];
             if (url && ts.isStringLiteralLike(url)) {
-              if (url.text.startsWith(apiPath))
-                blocking.push({ location: at(n), reason: 'Handwritten request to owned API' });
-              else if (!url.text.startsWith('/') && !/^https?:\/\//.test(url.text))
+              let parsed;
+              try {
+                parsed = new URL(url.text, apiOrigin || 'https://storefront.invalid');
+              } catch {}
+              if (!parsed || (!url.text.startsWith('/') && !/^https?:\/\//.test(url.text)))
                 gaps.push({ location: at(n), reason: 'Unresolved request destination' });
+              else if (parsed.pathname.startsWith(apiPath) && (!apiOrigin || parsed.origin === apiOrigin))
+                blocking.push({ location: at(n), reason: 'Handwritten request to owned API' });
             } else gaps.push({ location: at(n), reason: 'Unresolved request destination' });
           }
+        }
+        if (
+          ts.isIdentifier(n) &&
+          ['XMLHttpRequest', 'WebSocket', 'EventSource', 'sendBeacon'].includes(n.text)
+        )
+          gaps.push({ location: at(n), reason: 'Unresolved network API destination' });
+        if (ts.isCallExpression(n)) {
+          const expr = n.expression;
+          const name = ts.isIdentifier(expr) ? expr.text : '';
           if (expr.kind === ts.SyntaxKind.ImportKeyword || name === 'require')
             gaps.push({ location: at(n), reason: 'Unresolved dynamic caller dispatch' });
           if (ts.isElementAccessExpression(expr))
             gaps.push({ location: at(n), reason: 'Unsupported computed operation dispatch' });
-          calls.push({ owner, name, at: at(n) });
+          if (ts.isPropertyAccessExpression(expr) && ts.isIdentifier(expr.expression)) {
+            const namespace = names.get(symbol(expr.expression));
+            if (namespace?.namespace)
+              calls.push({
+                owner,
+                name: expr.name.text,
+                ref: { to: namespace.to, name: expr.name.text },
+                at: at(n)
+              });
+          }
+          calls.push({ owner, name, target: ts.isIdentifier(expr) ? symbol(expr) : undefined, at: at(n) });
         }
         ts.forEachChild(n, (c) => visit(c, owner));
       }
       visit(sf);
-      records.push({ realm: part.realm, names, calls, exports });
+      records.push({ realm: part.realm, names, calls, exports, declarations });
     }
     units.set(file, records);
   }
+  const browserReached = new Set();
+  function checkRealm(file, location) {
+    if (browserReached.has(file)) return;
+    browserReached.add(file);
+    if (roles.get(file) === 'build')
+      blocking.push({ location, reason: 'Browser reaches build-only adapter ' + file });
+    for (const link of links.filter((e) => e.from === file && e.realm !== 'build'))
+      checkRealm(link.to, link.location);
+  }
+  for (const link of links.filter((e) => e.realm === 'browser')) checkRealm(link.to, link.location);
+  if (browserAdapter) checkRealm(browserAdapter, browserAdapter);
   for (const [entry, expected] of Object.entries(callers)) {
     const observed = new Set(),
       visited = new Set();
+    const visits = new Map();
     function follow(file, name, realm) {
-      const key = [file, name, realm].join('#');
-      if (visited.has(key)) return;
-      visited.add(key);
-      if (roles.get(file) === 'build' && realm === 'browser')
-        blocking.push({ location: file, reason: 'Browser reaches build-only adapter' });
       if (file === sdk + '/sdk.gen.ts') {
         observed.add(name);
         return;
       }
       for (const unit of units.get(file) ?? []) {
-        const forwarded = unit.exports.get(name);
-        if (forwarded?.to) follow(forwarded.to, forwarded.name, realm);
-        for (const call of unit.calls.filter((c) => c.owner === name)) {
-          const ref = unit.names.get(call.name);
-          if (ref?.to) follow(ref.to, ref.name, unit.realm === 'browser' ? 'browser' : realm);
-          else if (unit.calls.some((c) => c.owner === call.name)) follow(file, call.name, realm);
+        const target = name === ':entry' ? ':entry' : unit.exports.get(name);
+        if (!target) continue;
+        if (target.to) {
+          followRef(file, target, realm);
+          continue;
         }
+        trace(file, unit, target, unit.realm === 'browser' || unit.realm === 'island' ? 'browser' : realm);
+      }
+    }
+    function followRef(file, ref, realm) {
+      const key = [file, ref.to, ref.name, realm].join('#');
+      if (visited.has(key)) return;
+      visited.add(key);
+      follow(ref.to, ref.name, realm);
+    }
+    function trace(file, unit, target, realm) {
+      if (!visits.has(unit)) visits.set(unit, new Set());
+      if (visits.get(unit).has(target)) return;
+      visits.get(unit).add(target);
+      for (const call of unit.calls.filter((c) => c.owner === target)) {
+        let ref = call.ref ?? (call.target && unit.names.get(call.target));
+        if (!call.target && call.name && ['template', 'island'].includes(unit.realm)) {
+          const front = units.get(file).find((u) => u.realm === 'build');
+          ref = [...(front?.names ?? [])].find(([s]) => s?.name === call.name)?.[1];
+          if (front?.declarations.has(call.name))
+            trace(file, front, front.declarations.get(call.name), realm);
+        }
+        if (ref?.to) {
+          if (realm === 'browser') checkRealm(ref.to, call.at);
+          followRef(file, ref, realm);
+        } else if (call.target && unit.calls.some((c) => c.owner === call.target))
+          trace(file, unit, call.target, realm);
       }
     }
     for (const start of [':entry', 'getStaticPaths', 'GET']) follow(entry, start, 'build');
@@ -195,5 +282,5 @@ export function inspectStorefront({
         gaps.push({ location: entry, reason: 'Missing actual generated caller for ' + op });
     imports.set(entry, [...observed].sort());
   }
-  return { edges, gaps, blocking, covered, code, operations: Object.fromEntries(imports) };
+  return { edges, links, gaps, blocking, covered, code, operations: Object.fromEntries(imports) };
 }

@@ -1,6 +1,6 @@
 // Each mode runs in a separate disposable container. Only the renderer imports project code.
 import { readFileSync, writeFileSync, cpSync, symlinkSync, rmSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
 import { spawnSync } from 'node:child_process';
@@ -44,17 +44,37 @@ if (request.mode === 'render') {
   const destination = join(root, binding.sdk);
   rmSync(destination, { recursive: true, force: true });
   writeTree(destination, request.generated);
+  const workspace = join(root, binding.root);
   const pkg = requireTool.resolve('astro/package.json');
   const manifest = JSON.parse(readFileSync(pkg, 'utf8'));
-  const r = spawnSync(process.execPath, [join(dirname(pkg), manifest.bin.astro ?? manifest.bin), 'check'], {
-    cwd: join(root, binding.root),
+  const sync = spawnSync(process.execPath, [join(dirname(pkg), manifest.bin.astro ?? manifest.bin), 'sync'], {
+    cwd: workspace,
     encoding: 'utf8',
-    timeout: 65000,
-    maxBuffer: 4 * 1024 * 1024
+    timeout: 35000
   });
-  const diagnostic = (r.stdout ?? '') + (r.stderr ?? '');
-  const checked = /Result \(\d+ files?\):/.test(diagnostic.replace(/\x1b\[[0-9;]*m/g, ''));
-  process.stdout.write(JSON.stringify({ exit: r.status, diagnostic, checked }));
+  if (sync.status !== 0) throw Error('Astro sync failed: ' + (sync.stderr || sync.stdout));
+  // Use the same language service as astro check and record each file after its diagnostics complete.
+  const checkRequire = createRequire(requireTool.resolve('@astrojs/check'));
+  const { AstroCheck } = checkRequire('@astrojs/language-server');
+  const checker = new AstroCheck(
+    workspace,
+    checkRequire.resolve('typescript'),
+    join(workspace, 'tsconfig.json')
+  );
+  const roots = checker.linter.getRootFileNames().filter((file) => !/\.(?:vue|svelte)$/.test(file));
+  const covered = [],
+    diagnostics = [];
+  let exit = 0;
+  for (const file of roots) {
+    const result = await checker.lint({ fileNames: [file] });
+    if (result.status !== 'completed' || result.fileChecked !== 1) continue;
+    covered.push(relative(root, file));
+    if (result.errors) {
+      exit = 1;
+      for (const entry of result.fileResult) diagnostics.push(entry.text);
+    }
+  }
+  process.stdout.write(JSON.stringify({ exit, covered, diagnostic: diagnostics.join('\n') }));
 } else if (request.mode === 'types') {
   const { default: generator, astToString } = requireTool('openapi-typescript');
   const types = request.binding.preamble + astToString(await generator(request.document));

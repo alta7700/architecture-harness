@@ -20,10 +20,22 @@ export function staticRoutes(site, files) {
     true,
     ts.ScriptKind.JS
   );
+  const integrations = new Set(
+    config.statements.flatMap((s) => {
+      if (!ts.isImportDeclaration(s)) return [];
+      if (s.moduleSpecifier.text === '@astrojs/react' && s.importClause?.name)
+        return [s.importClause.name.text];
+      if (s.moduleSpecifier.text === './route-inventory.mjs')
+        return (s.importClause?.namedBindings?.elements ?? [])
+          .filter((e) => (e.propertyName ?? e.name).text === 'routeInventory')
+          .map((e) => e.name.text);
+      return [];
+    })
+  );
   const known = config.statements.every(
     (s) =>
       (ts.isImportDeclaration(s) &&
-        ['astro/config', './route-inventory.mjs'].includes(s.moduleSpecifier.text)) ||
+        ['astro/config', './route-inventory.mjs', '@astrojs/react'].includes(s.moduleSpecifier.text)) ||
       (ts.isExportAssignment(s) &&
         ts.isCallExpression(s.expression) &&
         s.expression.expression.getText(config) === 'defineConfig' &&
@@ -34,7 +46,13 @@ export function staticRoutes(site, files) {
             ts.isPropertyAssignment(p) &&
             ((p.name.getText(config) === 'output' && p.initializer.text === 'static') ||
               (p.name.getText(config) === 'integrations' &&
-                p.initializer.getText(config).replaceAll(' ', '') === '[routeInventory()]') ||
+                ts.isArrayLiteralExpression(p.initializer) &&
+                p.initializer.elements.every(
+                  (e) =>
+                    ts.isCallExpression(e) &&
+                    integrations.has(e.expression.getText(config)) &&
+                    !e.arguments.length
+                )) ||
               (p.name.getText(config) === 'site' && ts.isStringLiteral(p.initializer)) ||
               (p.name.getText(config) === 'build' &&
                 ts.isObjectLiteralExpression(p.initializer) &&

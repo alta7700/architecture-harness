@@ -45,6 +45,9 @@ function setup() {
   args('npm', ['run', 'contracts']);
   bind(project, checker, layout);
   args(join(project, 'node_modules/.bin/biome'), ['format', '--write', '.']);
+  args('npm', ['run', 'contracts', '--', '--check']);
+  args('npm', ['run', 'contracts']);
+  args('npm', ['run', 'contracts', '--', '--check']);
   const origin = commit(project, 'Bind actual consumers and independent tools for the synthetic storefront');
   json(project, '.architecture/adoption.json', {
     origin,
@@ -102,9 +105,26 @@ function setup() {
   variant('sdk-stale', () => revise('apps/site/src/generated/sdk.gen.ts', '// This file', '// Changed file'));
   const site = 'apps/site/src/',
     route = 'apps/api/src/modules/catalog/presentation/http/publications.ts';
-  variant('api', () => revise(route, "'Edition catalog'", "'Public edition catalog'"));
+  variant('api', () => {
+    revise(
+      route,
+      "200: json(list, 'Edition catalog'),",
+      "200: json(list, 'Edition catalog'), 406: json(z.object({ code: z.literal('FORMAT_UNAVAILABLE') }), 'Requested format unavailable'),"
+    );
+    revise(
+      route,
+      'const value = catalog.listProducts',
+      "if (c.req.header('accept') === 'text/csv') return c.json({ code: 'FORMAT_UNAVAILABLE' } as const, 406);\n    const value = catalog.listProducts"
+    );
+    args(join(project, 'node_modules/.bin/biome'), ['format', '--write', route]);
+    args('npm', ['run', 'contracts']);
+  });
   variant('edition', () =>
-    revise('apps/api/src/modules/catalog/application/editions.ts', 'Robin Hart', 'Robin Hartman')
+    revise(
+      'apps/api/src/modules/catalog/application/editions.ts',
+      'export const editions = [',
+      "export const editions = [\n  createEdition([{ slug: 'public-gardens', title: 'Public Gardens', author: 'J. Lee', category: 'nature' }]),"
+    )
   );
   variant('missing-sdk', () => rmSync(join(project, site + 'generated/index.ts')));
   variant('orphan-sdk', () =>
@@ -113,16 +133,45 @@ function setup() {
   variant('stale-schema', () =>
     revise('contracts/openapi.json', 'Edition catalog', 'Superseded description')
   );
-  variant('fresh-page-error', () =>
-    revise(site + 'pages/products/[slug].astro', '{book.title}</h1>', '{book.obsoleteTitle}</h1>')
-  );
-  variant('fresh-filter-error', () =>
+  const renamedProduct = 'product.omit({ title: true }).extend({ displayTitle: z.string() })';
+  variant('fresh-page-error', () => {
     revise(
-      site + 'client/filter.ts',
-      'link.textContent = product.title',
-      'link.textContent = product.obsoleteTitle'
-    )
-  );
+      route,
+      'json(z.object({ edition, product }),',
+      'json(z.object({ edition, product: ' + renamedProduct + ' }),'
+    );
+    revise(
+      route,
+      'product: value.product }, 200)',
+      'product: { ...value.product, displayTitle: value.product.title } }, 200)'
+    );
+    revise(
+      site + 'client/build.ts',
+      'data.product.title !== expected.title',
+      'data.product.displayTitle !== expected.title'
+    );
+    args('npm', ['run', 'contracts']);
+  });
+  variant('fresh-filter-error', () => {
+    revise(
+      route,
+      "json(list, 'Matching products')",
+      'json(z.object({edition, products: z.array(' + renamedProduct + ")}), 'Matching products')"
+    );
+    revise(
+      route,
+      'value ? c.json(value, 200)',
+      'value ? c.json({ ...value, products:value.products.map(p => ({ ...p, displayTitle:p.title })) }, 200)'
+    );
+    args('npm', ['run', 'contracts']);
+  });
+  variant('removed-operation', () => {
+    const location = join(project, route),
+      original = readFileSync(location, 'utf8');
+    const without = original.replace(/  api.openapi\(categoryRoute,[\s\S]*?\n  }\);\n/, '');
+    assert.notEqual(without, original);
+    writeFileSync(location, without);
+  });
   variant('handwritten', () =>
     revise(
       site + 'client/filter.ts',
@@ -137,6 +186,36 @@ function setup() {
       'void fetch(String(form.dataset.api));\n    const request = ++sequence;'
     )
   );
+  variant('side-effect-import', () =>
+    revise(site + 'client/filter.ts', 'import { createClient }', "import './build';\nimport { createClient }")
+  );
+  variant('shadowed-sdk', () =>
+    revise(
+      site + 'client/filter.ts',
+      'await listCategoryProducts({',
+      'await ({ listCategoryProducts: async (_input: unknown) => ({ data: undefined, response: undefined }) }).listCategoryProducts({'
+    )
+  );
+  variant('indirect-fetch', () =>
+    revise(
+      site + 'client/filter.ts',
+      'const request = ++sequence;',
+      "const requestResource = window.fetch.bind(window); void requestResource('/v1/books');\n    const request = ++sequence;"
+    )
+  );
+  variant('absolute-owned', () =>
+    revise(
+      site + 'client/filter.ts',
+      'const request = ++sequence;',
+      "void fetch('https://catalog.example/v1/books');\n    const request = ++sequence;"
+    )
+  );
+  variant('uncovered-compiler', () => {
+    const location = 'apps/site/tsconfig.json',
+      cfg = JSON.parse(readFileSync(join(project, location)));
+    cfg.exclude = ['src/pages/sitemap.xml.ts'];
+    json(project, location, cfg);
+  });
   variant('erased-frontend-boundary', () =>
     revise(
       site + 'pages/index.astro',
@@ -171,9 +250,9 @@ function setup() {
   );
   variant('foreign-write', () =>
     revise(
-      'apps/api/src/modules/catalog/infrastructure/postgres-catalog.ts',
-      'return {',
-      'void sql.query("UPDATE storage.shelves SET name = name");\n  return {'
+      'apps/api/src/modules/storage/infrastructure/postgres-shelf.ts',
+      'return { ...placement, copyId:',
+      `await sql.query("UPDATE catalog.books SET title = 'Foreign write' WHERE false");\n      return { ...placement, copyId:`
     )
   );
   variant('unknown-owner', () =>
@@ -184,7 +263,7 @@ function setup() {
     )
   );
   git(project, 'switch', '--detach', '--quiet', base);
-  const history = { origin, baseline, base, states };
+  const history = { layout, origin, baseline, base, states };
   writeFileSync(resultFile, JSON.stringify(history, null, 2) + '\n');
   return history;
 }
@@ -221,9 +300,51 @@ if (!values['prepare-only']) {
     console.log(name, JSON.stringify(report.verdict));
     const expected = ['baseline', 'style', 'api', 'edition'].includes(name)
       ? 0
-      : ['ssr', 'unknown-owner', 'unknown-dispatch'].includes(name)
+      : [
+            'ssr',
+            'unknown-owner',
+            'unknown-dispatch',
+            'uncovered-compiler',
+            'indirect-fetch',
+            'shadowed-sdk'
+          ].includes(name)
         ? 2
         : 1;
+    const required = {
+      ssr: /On-demand or unproved/,
+      'foreign-write': /Storage writes catalog.books owned by Catalog/,
+      'unknown-owner': /[Dd]ynamic|[Uu]nresolved SQL/,
+      'uow-escape': /changed the active PostgreSQL transaction/,
+      'sdk-stale': /sdk.gen.ts.*Stale generated SDK output/,
+      'orphan-sdk': /removed.gen.ts.*Stale generated SDK output/,
+      'missing-sdk': /index.ts.*Stale generated SDK output/,
+      'stale-schema': /Stale generated OpenAPI/,
+      'fresh-page-error': /\[slug\].astro/,
+      'fresh-filter-error': /filter.ts/,
+      handwritten: /Handwritten request to owned API/,
+      'unknown-dispatch': /Unresolved request destination/,
+      'absolute-owned': /Handwritten request to owned API/,
+      'shadowed-sdk': /Missing actual generated caller/,
+      'indirect-fetch': /Unresolved indirect fetch destination/,
+      'side-effect-import': /Browser reaches build-only adapter/,
+      'uncovered-compiler': /Missing from Astro compiler inputs|Unapproved|protected/i,
+      'erased-frontend-boundary': /DEP-01:private/,
+      'removed-guarantee': /410/,
+      'duplicate-id': /colliding operation identity/,
+      'removed-operation': /Required operation was removed/,
+      'react-caller': /Client fails against fresh types/
+    }[name];
+    if (required)
+      assert.match(
+        JSON.stringify({
+          findings: report.findings,
+          results: report.adapterResults,
+          verdict: report.verdict,
+          contract: report.evidence?.contracts?.blocking,
+          ownership: report.evidence?.ownership?.gaps
+        }),
+        required
+      );
     assert.equal(run.status, expected);
     assert.equal(report.verdict.exit, expected);
   }
