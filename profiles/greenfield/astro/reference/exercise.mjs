@@ -93,7 +93,7 @@ const apiOrigin = await listen(async (req, res) => {
     .end(Buffer.from(await response.arrayBuffer()));
 });
 async function build(edition, expected = true) {
-  const output = join(work, 'build-' + randomUUID());
+  const output = join(kit, 'dist', 'proof-' + randomUUID());
   const child = spawn(
     process.execPath,
     [resolve('node_modules/astro/astro.js'), 'build', '--outDir', output],
@@ -121,9 +121,13 @@ async function build(edition, expected = true) {
   if (expected === true) assert.equal(exit, 0, log);
   else assert.notEqual(exit, 0, log);
   if (typeof expected === 'string') assert.match(log, new RegExp(expected));
-  if (expected !== true) return;
+  if (expected !== true) {
+    rmSync(output, { recursive: true, force: true });
+    return;
+  }
   const dir = join(work, edition);
   cpSync(output, dir, { recursive: true });
+  rmSync(output, { recursive: true, force: true });
   return dir;
 }
 const entries = (dir) =>
@@ -317,14 +321,12 @@ try {
   context.on('request', (req) => requests.push([req.url(), req.headers()]));
   await tab.goto(originA);
   const entriesSeen = await tab.evaluate(() =>
-    performance
-      .getEntriesByType('resource')
-      .map((e) => ({
-        url: new URL(e.name).pathname,
-        bytes: e.transferSize,
-        start: e.startTime,
-        initiator: e.initiatorType
-      }))
+    performance.getEntriesByType('resource').map((e) => ({
+      url: new URL(e.name).pathname,
+      bytes: e.transferSize,
+      start: e.startTime,
+      initiator: e.initiatorType
+    }))
   );
   const hero = entriesSeen.find((e) => e.url === '/books.png');
   assert(hero && hero.initiator === 'img');

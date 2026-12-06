@@ -123,6 +123,18 @@ export function projectContracts(
   const bytes = approved.get(config.contracts);
   if (!bytes) throw Error('Missing adopted HTTP binding');
   const binding = JSON.parse(bytes.toString());
+  if (policy.profile === 'greenfield-astro@0.1.0') {
+    const react = config.workspaces.find((w) => w.role === 'react');
+    if (
+      !binding.storefront ||
+      (react
+        ? binding.clientConfig !== react.config ||
+          !safePath(binding.clientTypes) ||
+          !binding.clientTypes.startsWith(react.root + '/')
+        : binding.clientConfig || binding.clientTypes)
+    )
+      throw Error('Missing or inconsistent client compiler binding for adopted frontend workspaces');
+  }
   const paths = [
     binding.server.file,
     ...(binding.clientTypes || !binding.storefront ? [binding.clientTypes, binding.clientConfig] : []),

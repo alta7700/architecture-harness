@@ -129,7 +129,17 @@ export function inspectStorefront({
       }
       function clientOrigin(call) {
         const options = call.arguments[0];
-        if (!options || !ts.isObjectLiteralExpression(options)) return;
+        if (
+          !options ||
+          !ts.isObjectLiteralExpression(options) ||
+          options.properties.some(
+            (p) =>
+              !(ts.isPropertyAssignment(p) || ts.isShorthandPropertyAssignment(p)) ||
+              !ts.isIdentifier(p.name) ||
+              !['client', 'path', 'query', 'body', 'headers', 'throwOnError', 'signal'].includes(p.name.text)
+          )
+        )
+          return;
         const field = options.properties.find((p) => p.name?.getText(sf) === 'client');
         const variable =
           field &&
@@ -138,7 +148,25 @@ export function inspectStorefront({
             : ts.isPropertyAssignment(field) &&
               ts.isIdentifier(field.initializer) &&
               symbol(field.initializer));
-        const init = variable?.valueDeclaration?.initializer;
+        if (!variable || !variable.valueDeclaration) return;
+        // A direct factory result may only escape through the client option of a bound SDK call.
+        let escaped = false;
+        function checkUse(node) {
+          if (ts.isIdentifier(node) && symbol(node) === variable && node !== variable.valueDeclaration.name) {
+            const field = node.parent;
+            if (
+              !(
+                ts.isShorthandPropertyAssignment(field) ||
+                (ts.isPropertyAssignment(field) && field.name.getText(sf) === 'client')
+              )
+            )
+              escaped = true;
+          }
+          ts.forEachChild(node, checkUse);
+        }
+        checkUse(sf);
+        if (escaped) return;
+        const init = variable.valueDeclaration.initializer;
         if (!init || !ts.isCallExpression(init)) return;
         const maker = names.get(symbol(init.expression));
         if (maker?.name !== 'createClient' || !maker.to?.startsWith(sdk + '/')) return;
@@ -280,7 +308,7 @@ export function inspectStorefront({
     const observed = new Set(),
       visited = new Set();
     const visits = new Map();
-    function follow(file, name, realm) {
+    function follow(file, name, realm, provenance) {
       if (file === sdk + '/sdk.gen.ts') {
         observed.add(name);
         return;
@@ -289,19 +317,25 @@ export function inspectStorefront({
         const target = name === ':entry' ? ':entry' : unit.exports.get(name);
         if (!target) continue;
         if (target.to) {
-          followRef(file, target, realm);
+          followRef(file, target, realm, provenance);
           continue;
         }
         trace(file, unit, target, unit.realm === 'browser' || unit.realm === 'island' ? 'browser' : realm);
       }
     }
-    function followRef(file, ref, realm, origin) {
-      const key = [file, ref.to, ref.name, realm, origin].join('#');
+    function followRef(file, ref, realm, provenance) {
+      const key = [file, ref.to, ref.name, realm, provenance?.file, provenance?.origin].join('#');
       if (visited.has(key)) return;
       visited.add(key);
       if (ref.to === sdk + '/sdk.gen.ts')
-        witnesses.push({ page: entry, file, realm, operation: ref.name, origin });
-      follow(ref.to, ref.name, realm);
+        witnesses.push({
+          page: entry,
+          file: provenance?.file ?? file,
+          realm,
+          operation: ref.name,
+          origin: provenance?.origin
+        });
+      follow(ref.to, ref.name, realm, provenance);
     }
     function trace(file, unit, target, realm) {
       if (!visits.has(unit)) visits.set(unit, new Set());
@@ -317,7 +351,7 @@ export function inspectStorefront({
         }
         if (ref?.to) {
           if (realm === 'browser') checkRealm(ref.to, call.at);
-          followRef(file, ref, realm, call.origin);
+          followRef(file, ref, realm, { file, origin: call.origin });
         } else if (call.target && unit.calls.some((c) => c.owner === call.target))
           trace(file, unit, call.target, realm);
       }

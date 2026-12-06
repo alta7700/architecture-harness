@@ -42,9 +42,9 @@ jobs:
         include:
           - { layout: astro, id: core, cases: 'baseline,style,foreign-write,unknown-owner,uow-escape' }
           - { layout: mixed, id: core, cases: 'baseline,style,api,foreign-write,unknown-owner,uow-escape' }
-          - { layout: astro, id: sdk, cases: 'sdk-stale,missing-sdk,orphan-sdk,stale-schema,removed-operation,fresh-page-error,fresh-filter-error' }
-          - { layout: mixed, id: callers, cases: 'react-caller,removed-guarantee,duplicate-id,side-effect-import,absolute-owned,shadowed-sdk' }
-          - { layout: astro, id: coverage, cases: 'ssr,handwritten,unknown-dispatch,erased-frontend-boundary,uncovered-compiler,indirect-fetch' }
+          - { layout: astro, id: sdk, cases: 'sdk-stale,missing-sdk,orphan-sdk,stale-schema,removed-operation,fresh-page-error,fresh-filter-error,duplicate-id' }
+          - { layout: mixed, id: callers, cases: 'react-caller,react-excluded,removed-guarantee,duplicate-id,side-effect-import,absolute-owned,shadowed-sdk' }
+          - { layout: astro, id: coverage, cases: 'ssr,handwritten,unknown-dispatch,erased-frontend-boundary,uncovered-compiler,indirect-fetch,client-origin,operation-origin' }
     services:
       db:
         image: postgres@sha256:194e55feb2597b1465dbee81cc9fd8d204566cd2eb42c8d22fd6c931a38781b1

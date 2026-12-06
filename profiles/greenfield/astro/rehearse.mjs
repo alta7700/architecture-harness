@@ -221,6 +221,27 @@ function setup() {
     cfg.exclude = ['src/pages/sitemap.xml.ts'];
     json(project, location, cfg);
   });
+  variant('client-origin', () =>
+    revise(
+      site + 'client/filter.ts',
+      'window.location.origin',
+      "'https://unrelated.example' /* window.location.origin */"
+    )
+  );
+  variant('operation-origin', () =>
+    revise(
+      site + 'client/filter.ts',
+      'listCategoryProducts({ client,',
+      'listCategoryProducts({ client, baseUrl: "https://unrelated.example",'
+    )
+  );
+  if (layout === 'mixed')
+    variant('react-excluded', () => {
+      const file = 'apps/web/tsconfig.json',
+        cfg = JSON.parse(readFileSync(join(project, file)));
+      cfg.include = ['src/api.generated.ts'];
+      json(project, file, cfg);
+    });
   variant('erased-frontend-boundary', () =>
     revise(
       site + 'pages/index.astro',
@@ -311,18 +332,24 @@ if (!values['prepare-only']) {
         assert.equal(report.evidence.materialized[path], expected);
         assert.equal(report.evidence.contracts.observed.materialized[path], expected);
       }
-    const expected = ['baseline', 'style', 'api', 'edition'].includes(name)
-      ? 0
-      : [
-            'ssr',
-            'unknown-owner',
-            'unknown-dispatch',
-            'uncovered-compiler',
-            'indirect-fetch',
-            'shadowed-sdk'
-          ].includes(name)
+    const expected =
+      name === 'duplicate-id' && layout === 'mixed'
         ? 2
-        : 1;
+        : ['baseline', 'style', 'api', 'edition'].includes(name)
+          ? 0
+          : [
+                'ssr',
+                'unknown-owner',
+                'unknown-dispatch',
+                'uncovered-compiler',
+                'indirect-fetch',
+                'shadowed-sdk',
+                'client-origin',
+                'operation-origin',
+                'react-excluded'
+              ].includes(name)
+            ? 2
+            : 1;
     const required = {
       ssr: /On-demand or unproved/,
       'foreign-write': /Storage writes catalog.books owned by Catalog/,
@@ -343,6 +370,9 @@ if (!values['prepare-only']) {
       'uncovered-compiler': /Missing from Astro compiler inputs|Unapproved|protected/i,
       'erased-frontend-boundary': /DEP-01:private/,
       'removed-guarantee': /410/,
+      'react-excluded': /Missing from React compiler inputs/,
+      'client-origin': /Unresolved browser SDK client origin/,
+      'operation-origin': /Unresolved browser SDK client origin/,
       'duplicate-id': /colliding operation identity/,
       'removed-operation': /Required operation was removed/,
       'react-caller': /Client fails against fresh types/
