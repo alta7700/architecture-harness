@@ -1,0 +1,22 @@
+{
+  "kit": "8b2ca4977248c678f86e39fa0ea3fda110b203e0",
+  "node": "v24.18.0",
+  "server": "18.7 (Debian 18.7-1.pgdg12+5)",
+  "results": [
+    {
+      "outcome": "fault-after-first",
+      "secondUsedSameTransaction": null,
+      "rowsFromIndependentSession": "0|0"
+    },
+    {
+      "outcome": "refuse-after-both",
+      "secondUsedSameTransaction": true,
+      "rowsFromIndependentSession": "0|0"
+    },
+    {
+      "outcome": "accept",
+      "secondUsedSameTransaction": true,
+      "rowsFromIndependentSession": "1|1"
+    }
+  ]
+}

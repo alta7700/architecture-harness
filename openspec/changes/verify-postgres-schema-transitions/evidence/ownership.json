@@ -1,0 +1,91 @@
+{
+  "kit": "8b2ca4977248c678f86e39fa0ea3fda110b203e0",
+  "producer": "75b4867551e5727e25f4a28e24689c24993922dd",
+  "version": "0.2.1",
+  "node": "v24.18.0",
+  "migrator": "node-pg-migrate@9.0.0",
+  "base": "cc494863f38574020af1f40f61f10ad952220ec2",
+  "head": "7ebd375470acca8ac2fcf97f10b4f60f13333f15",
+  "ownershipBindingSha256": "575845e1367f2a52b74c856b2ea4f5d29c5f339450f1796d5d86b94b34d6e4ee",
+  "addedMigration": {
+    "path": "migrations/1700000001000-notes.sql",
+    "sha256": "a83e5eaca94d3258473912e43da4e2751f47ddf73f6bb94b9bb3179c4c5c2b0c"
+  },
+  "baseline": {
+    "exit": 0,
+    "server": "180007",
+    "tables": [
+      "public.entries",
+      "public.versions"
+    ],
+    "history": [
+      "1700000000000-entries"
+    ],
+    "gaps": [],
+    "blocking": []
+  },
+  "oldSchema": {
+    "exit": 0,
+    "server": "180007",
+    "tables": [
+      "public.entries",
+      "public.versions"
+    ],
+    "history": [
+      "1700000000000-entries"
+    ],
+    "gaps": [],
+    "blocking": []
+  },
+  "migratedSchema": {
+    "exit": 2,
+    "server": "180007",
+    "tables": [
+      "public.entries",
+      "public.notes",
+      "public.versions"
+    ],
+    "history": [
+      "1700000000000-entries",
+      "1700000001000-notes"
+    ],
+    "gaps": [
+      {
+        "location": "public.notes",
+        "reason": "Dataset lacks a unique bound context"
+      },
+      {
+        "location": "public.versions",
+        "reason": "Applied migrations differ from the accepted history"
+      },
+      {
+        "location": "pg_catalog",
+        "reason": "Live PostgreSQL schema differs from the accepted inventory"
+      }
+    ],
+    "blocking": []
+  },
+  "columnDrift": {
+    "columns": [
+      "id",
+      "label"
+    ],
+    "exit": 0
+  },
+  "futureContextOnBase": {
+    "exit": 2,
+    "gaps": [
+      {
+        "location": "src/notes",
+        "reason": "Missing production context Notes"
+      }
+    ]
+  },
+  "fkReset": {
+    "parentOnlySqlState": "0A000",
+    "afterJointResetAndSeed": [
+      1,
+      1
+    ]
+  }
+}
