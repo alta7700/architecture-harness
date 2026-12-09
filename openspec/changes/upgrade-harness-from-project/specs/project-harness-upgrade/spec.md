@@ -27,6 +27,11 @@ The launcher SHALL prepare a bounded upgrade branch and show which release-owned
 - **WHEN** an adopted project on `dev` has a non-default journal, customized workflow job, extra protected paths, local budgets, an earlier feature selector and a separate React client
 - **THEN** the proposal targets that branch, retains its project-specific settings, updates the verifier identities and compatible CI inputs, and lists each effective difference with its origin. The operator can inspect a local branch or explicitly request a PR.
 
+#### Scenario: A local development branch has no remote
+
+- **WHEN** the current target is a local `dev` branch with no upstream or GitHub credentials
+- **THEN** the operator can prepare a review branch, run both releases, obtain separate external review and owner decisions, integrate the exact authorized commit and replay the local baseline. The receipt labels this a local adoption. Later publication rechecks the hosted target and its authority.
+
 #### Scenario: Missing evidence and incompatible customization
 
 - **WHEN** the database observations are missing, two independently prepared schemas disagree, an existing journal entry differs or a workflow customization conflicts with the upgrade
@@ -50,6 +55,11 @@ The project SHALL keep its old checker authoritative for ordinary work until the
 
 - **WHEN** the project submits the settings candidate, completes its independent review and the maintainer adopts that revision
 - **THEN** the evidence shows a 0.2.1 baseline on the original project, prospective results on the proposed settings, and a 0.3.0 baseline with no selected feature on the actual decision. All adopted application targets run uncached and the independent join validates the project, schema and applicable storefront artifact. The merged target passes a fresh baseline and the previous adoption can still be replayed.
+
+#### Scenario: The prospective run or the final decision is substituted
+
+- **WHEN** the proposed checkout fails a real application task or ownership observation, the submitter presents prospective results as a final baseline, or D widens an exception after O was genuinely approved
+- **THEN** a failed prospective check blocks readiness for owner adoption, the final check requires actual D/D evidence, and an altered decision is rejected against both the allowed fields and the independently authorized payload digest.
 
 #### Scenario: An unrelated change, approval or stale result is submitted
 

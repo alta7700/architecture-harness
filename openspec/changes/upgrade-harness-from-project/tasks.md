@@ -7,14 +7,14 @@
 
 ## 2. Prepare reviewable upgrades (UPG-02)
 
-- [ ] 2.1 Implement target resolution, isolated preparation, local review branches, explicit PR publication and deterministic reports. Test project edits, interrupted network or database work, retry after branch or PR creation, two concurrent writers and a changed target.
+- [ ] 2.1 Implement target resolution, isolated preparation, local review branches, explicit PR publication and deterministic reports. Test project edits, interrupted network or database work, retry after branch or PR creation, two concurrent writers and a changed target. Qualify preparation from local dev without a project remote, and revalidation on later PR publication.
 - [ ] 2.2 Derive the target runner, lock and nested toolchain fields. Stage only B's accepted migration inputs on disposable PostgreSQL 18, measure and independently reproduce the full and business catalog and ordered journal. Test drift, unsupported inputs, missing observations and rejection of a non-test database.
 - [ ] 2.3 Implement and document the CI template comparison, conflict reporting and effective policy diff. Test a non-default workflow customization, extra protected paths, local thresholds, historical selector and deliberately incompatible or scope-widening edits.
 
 ## 3. Verify and adopt from the trusted target (UPG-03)
 
-- [ ] 3.1 Qualify the workflow-only prerequisite from a legacy target under its ordinary required status. Implement trusted dispatch, proposal re-derivation and old-baseline/prospective checks with real installers, distinct databases and isolated application work. Show that an ordinary feature and a mixed upgrade/feature change cannot enter the upgrade path.
-- [ ] 3.2 Bind the independent review and maintainer authorization to the exact settings candidate. Prove the real adopted baseline, full uncached Nx inventory and independent join before merge and replay on the merged target. Exercise missing or stale authority, extra post-review bytes, moved target, mismatched receipts, wrong artifact and original baseline replay.
+- [ ] 3.1 Qualify the workflow-only prerequisite from a legacy target under its ordinary required status. Implement trusted dispatch, proposal re-derivation and old-baseline/prospective checks with real installers, distinct databases and isolated application work. Show that an ordinary feature and a mixed upgrade/feature change cannot enter the upgrade path. Exercise an uncovered hosted branch, an actual failed prospective task and a prospective receipt substituted for D/D.
+- [ ] 3.2 Bind the independent review and maintainer authorization to the exact settings candidate. Prove the real adopted baseline, full uncached Nx inventory and independent join before merge and replay on the merged target. Exercise missing or stale authority, extra post-review bytes, moved target, mismatched receipts, wrong artifact and original baseline replay, and a genuinely approved O followed by a substituted decision payload. Qualify authenticated hosted and independently authorized local-only adoption through final integration and replay.
 
 ## 4. Qualify, review and close
 

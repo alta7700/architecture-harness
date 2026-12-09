@@ -7,7 +7,7 @@ An existing project can reinstall its adopted checker in CI. Moving a mixed Astr
 ## What Changes
 
 - Ship the project-root launcher and upgrade procedure in Harness kit **0.3.1**. The first supported request is `harness upgrade --to 0.3.0` from a project using the published 0.2.1 distribution. The target is the already accepted pair of 0.3.0 packages.
-- Prepare an ordinary review branch and, on request, a GitHub PR. Show the old and new identities, effective policy diff, preserved customizations, required project observations and verification results. Support first use from a clean consumer clone without a preinstalled checker or a separate user-managed Harness checkout.
+- Prepare an ordinary review branch and, on request, a GitHub PR. Show the old and new identities, effective policy diff, preserved customizations, required project observations and verification results. Support local preparation, review and adoption without a project remote, plus publication from a hosted checkout. Support first use from a clean consumer clone without a preinstalled checker or a separate user-managed Harness checkout.
 - Exercise independent review and maintainer adoption against the project's existing application. Qualify the entire procedure on a public synthetic counterpart of the first consumer, including its non-default protected files, database journal, CI and historical feature selector.
 
 ## Capabilities
