@@ -86,7 +86,7 @@ The constitution SHALL require independent conformance review against the approv
 
 ### Requirement: Application commands own a local Unit of Work
 
-For adopting projects with a transactional store, UOW-01 SHALL require each command changing persistent business state to use one owner-local Unit of Work per atomic outcome, even for one write. Participating repositories SHALL share its transaction. The infrastructure adapter SHALL own completion, rollback and release, and expose success only after commit. Mutable write preconditions SHALL remain protected through commit.
+For adopting projects with a transactional store, UOW-01 SHALL require each command changing persistent business state to use one owner-local Unit of Work per atomic outcome, even for one write. Participating repositories SHALL share its transaction. The infrastructure adapter SHALL own completion, rollback and release, and expose success only after commit. Mutable write preconditions SHALL remain protected through commit. A reviewed PostgreSQL command may bind several owners as specified below.
 
 #### Scenario: An ORM supplies the transaction boundary
 
@@ -112,3 +112,13 @@ For adopting projects with a transactional store, UOW-01 SHALL require each comm
 
 - **WHEN** a business refusal guarantees no change after work was staged
 - **THEN** the Unit of Work discards the staged changes before returning that refusal. When the transaction outcome instead becomes unknown during commit, the application reports an unconfirmed outcome and never claims success or a known rollback.
+
+#### Scenario: An approved command includes another data owner
+
+- **WHEN** a single-database feature must confirm an enrollment and its pass together and the owner approves the participants and atomic outcome
+- **THEN** Registry invokes the public Access operation with the same active transaction scope. Each owner controls its repository. A fresh reader sees both effects after commit and neither after an injected failure. Every scoped operation expires when the callback returns or throws, before the completion rule runs. An independent commit, direct foreign write or call that dispatches SQL after expiry blocks acceptance.
+
+#### Scenario: The cross-owner boundary is unspecified
+
+- **WHEN** multiple contexts share a PostgreSQL server but a command has no accepted binding for shared participation
+- **THEN** a common transaction cannot be inferred. Its claimed multi-owner atomic outcome lacks required evidence and blocks acceptance.

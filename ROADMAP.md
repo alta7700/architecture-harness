@@ -56,6 +56,10 @@ The maintainer accepted affected CI and configurable delivery at `249ada7` on 20
 
 On 2026-12-07 the maintainer accepted the optional Astro profile at `3889bcc` in PR 11. Projects can serve a prerendered public catalog alone or alongside React, generate a Hey API client from the backend’s registered routes, and verify both the real callers and the published site in CI. [Maintainer decision](https://github.com/alta7700/architecture-harness/blob/4dc8c2942db3686234246985af0890a8032898a0/openspec/changes/add-astro-storefront/acceptance.md) · [Harness model](docs/architecture/README.md#public-astro-storefront) · [Canonical specification](openspec/specs/astro-storefront/spec.md)
 
+## Accepted follow-up · PostgreSQL schema transitions
+
+On 2026-12-10 the maintainer accepted Harness 0.3.0 at `6bdb2cb` in PR 13. A project can add owned tables through one approved migration change and prove an atomic outcome across explicitly bound owners in one PostgreSQL database. The installed checker verifies the old and new schemas and the evidence for adopting the next baseline. [Maintainer decision](https://github.com/alta7700/architecture-harness/blob/37c4b0e6805055861755773d8cbbab34da11c59c/openspec/changes/verify-postgres-schema-transitions/acceptance.md) · [Harness model](docs/architecture/README.md#postgresql-schema-transitions) · [Canonical specification](openspec/specs/postgres-schema-transitions/spec.md)
+
 ## After the greenfield reference works
 
 Brownfield adoption starts with read-only discovery, a reviewed baseline of existing debt and a ratchet against new violations. Later profiles may cover Rust for justified specialist use and Python or Go for existing systems. External profile extensions, stronger separation of authority, distributed-system checks and delivery infrastructure each need their own evidence and design. A database or web interface for the Harness would require a demonstrated need. Sequence these items after validation.
