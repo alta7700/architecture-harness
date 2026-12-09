@@ -1,6 +1,6 @@
 # Install and run the first profile
 
-For a new consumer using dev and prod, use the [revision-aware CI and delivery setup](../delivery/README.md). This page also documents the original single-feature workflow for existing main-based consumers.
+For an Astro public site, select the [storefront distribution and its paired CI checks](../astro/README.md). For a new consumer using dev and prod, use the [revision-aware CI and delivery setup](../delivery/README.md). This page also documents the original single-feature workflow for existing main-based consumers.
 
 Use a **separate full Git checkout** of Architecture Harness at a reviewed kit revision. Allow Git to retrieve the producer commit `7cf05a25588643a894a562ae9a52cb348cf24f7f`. The project has its own Git history. Set `HARNESS` to the absolute path of the Harness checkout. From a Bash shell at the project root run
 

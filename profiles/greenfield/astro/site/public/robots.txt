@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://catalog.example/sitemap.xml

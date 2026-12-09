@@ -8,6 +8,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import ts from 'typescript';
 import { programFor, virtual } from './typescript-project.mjs';
+import { verifyShared } from './shared-transactions.mjs';
+import { inspectFixture, verifyObservedPrivileges } from './transaction-fixtures.mjs';
 const postgresImage = 'postgres@sha256:194e55feb2597b1465dbee81cc9fd8d204566cd2eb42c8d22fd6c931a38781b1';
 function docker(args, input, timeout = 90000) {
   const r = spawnSync('docker', args, {
@@ -111,14 +113,24 @@ function commandSites(command, files, ownership, program) {
   }
   return { gaps, sites };
 }
-export async function checkTransactions({ files, sources, manifests, inventory, probes, ownership }) {
+export async function checkTransactions({
+  files,
+  sources,
+  manifests,
+  inventory,
+  probes,
+  ownership,
+  schemaTransition,
+  publicEntries
+}) {
   const blocking = [],
     gaps = [],
-    observed = [];
+    observed = [],
+    sharedCommands = [];
   const commands = inventory.commands ?? [];
   if (!commands.length) gaps.push({ location: 'UOW-01', reason: 'Empty transactional command inventory' });
   const dir = realpathSync(mkdtempSync(join(tmpdir(), 'harness-participation-')));
-  let db, volume, admin, image;
+  let db, volume, admin, image, fixtureEvidence;
   try {
     chmodSync(dir, 0o755);
     materialize(dir, files);
@@ -145,25 +157,26 @@ export async function checkTransactions({ files, sources, manifests, inventory, 
       'POSTGRES_INITDB_ARGS=--auth-local=scram-sha-256 --auth-host=scram-sha-256',
       postgresImage
     ]);
-    const sql = (q) =>
+    const connection = (database, role, secret) => (q) =>
       docker(
         [
           'exec',
           '-i',
           '-e',
-          'PGPASSWORD=' + admin,
+          'PGPASSWORD=' + secret,
           db,
           'psql',
           '-XAtqw',
           '-v',
           'ON_ERROR_STOP=1',
           '-U',
-          'postgres',
+          role,
           '-d',
-          'harness_test'
+          database
         ],
         q
       );
+    const sql = connection('harness_test', 'postgres', admin);
     let ready = false;
     for (let i = 0; i < 80; i++) {
       try {
@@ -178,8 +191,69 @@ export async function checkTransactions({ files, sources, manifests, inventory, 
     const password = randomBytes(24).toString('hex');
     sql("CREATE ROLE probe LOGIN PASSWORD '" + password + "'");
     sql("ALTER ROLE probe SET lock_timeout = '4s'; ALTER ROLE probe SET statement_timeout = '8s'");
-    sql(probes.schemaFiles.map((f) => files[f] ?? '').join('\n'));
-    sql(probes.grants);
+    for (const f of probes.schemaFiles) {
+      if (typeof files[f] !== 'string') throw Error('Missing fixture schema: ' + f);
+      sql(files[f]);
+    }
+    let observer = sql;
+    if (schemaTransition) {
+      const readerPassword = randomBytes(24).toString('hex');
+      sql("CREATE ROLE probe_reader LOGIN PASSWORD '" + readerPassword + "'");
+      sql(
+        "ALTER ROLE probe_reader SET default_transaction_read_only = on; ALTER ROLE probe_reader SET statement_timeout = '4s'"
+      );
+      sql('CREATE DATABASE harness_baseline_test');
+      const baselineSql = connection('harness_baseline_test', 'postgres', admin);
+      fixtureEvidence = await inspectFixture({
+        transition: schemaTransition,
+        probes,
+        files,
+        inventory,
+        ownership,
+        baselineSql,
+        candidateSql: sql
+      });
+      observer = connection('harness_test', 'probe_reader', readerPassword);
+    } else {
+      sql(probes.grants);
+    }
+    function runWorker(worker, request) {
+      const workerName = 'harness-uow-worker-' + randomUUID();
+      const args = [
+        'run',
+        '--rm',
+        '-i',
+        '--name',
+        workerName,
+        '--network=none',
+        '--read-only',
+        '--cap-drop=ALL',
+        '--security-opt=no-new-privileges',
+        '--pids-limit=64',
+        '--memory=512m',
+        '--user=65534:65534',
+        '--tmpfs',
+        '/scratch:rw,nosuid,nodev,size=120m,mode=1777',
+        '--mount',
+        'type=bind,src=' + dir + ',dst=/source,readonly',
+        '--mount',
+        'type=volume,src=' + volume + ',dst=/db,readonly',
+        '--mount',
+        'type=bind,src=' + fileURLToPath(new URL(worker, import.meta.url)) + ',dst=/worker.mjs,readonly',
+        image,
+        'node',
+        '--disable-warning=ExperimentalWarning',
+        '/worker.mjs'
+      ];
+      try {
+        return JSON.parse(docker(args, JSON.stringify({ ...request, password })));
+      } catch (error) {
+        // A killed client may leave its daemon-side process running.
+        if (docker(['ps', '-aq', '--filter', 'name=^/' + workerName + '$']))
+          docker(['container', 'rm', '--force', workerName]);
+        throw error;
+      }
+    }
     const coveredSites = new Set();
     const program = programFor(sources);
     for (const command of commands) {
@@ -187,6 +261,39 @@ export async function checkTransactions({ files, sources, manifests, inventory, 
         recipe = probes.commands[id];
       if (!recipe) {
         gaps.push({ location: id, reason: 'Missing transaction probe' });
+        continue;
+      }
+      if (command.participants !== undefined) {
+        if (!schemaTransition || !recipe.shared) {
+          gaps.push({ location: id, reason: 'Missing adopted schema or shared recipe' });
+          continue;
+        }
+        try {
+          sharedCommands.push(
+            await verifyShared({
+              command,
+              recipe,
+              ownership,
+              publicEntries,
+              files,
+              run: (request) => runWorker('./shared-transaction-worker.mjs', { command, recipe, ...request }),
+              reset: () => sql(recipe.reset),
+              read: () =>
+                Object.fromEntries(
+                  Object.entries(recipe.shared.observations).map(([table, query]) => [
+                    table,
+                    JSON.parse(observer("SELECT coalesce(json_agg(w),'[]') FROM (" + query + ') w'))
+                  ])
+                ),
+              observed,
+              gaps,
+              blocking,
+              coveredSites
+            })
+          );
+        } catch (error) {
+          gaps.push({ location: id, reason: error.message });
+        }
         continue;
       }
       const staticSites = commandSites(command, files, ownership, program);
@@ -197,46 +304,9 @@ export async function checkTransactions({ files, sources, manifests, inventory, 
       const initialViolations = blocking.length;
       for (const mode of ['success', 'rollback', 'late']) {
         sql(recipe.reset);
-        const before = Number(sql(recipe.observe));
-        const workerName = 'harness-uow-worker-' + randomUUID();
-        const args = [
-          'run',
-          '--rm',
-          '-i',
-          '--name',
-          workerName,
-          '--network=none',
-          '--read-only',
-          '--cap-drop=ALL',
-          '--security-opt=no-new-privileges',
-          '--pids-limit=64',
-          '--memory=512m',
-          '--user=65534:65534',
-          '--tmpfs',
-          '/scratch:rw,nosuid,nodev,size=120m,mode=1777',
-          '--mount',
-          'type=bind,src=' + dir + ',dst=/source,readonly',
-          '--mount',
-          'type=volume,src=' + volume + ',dst=/db,readonly',
-          '--mount',
-          'type=bind,src=' +
-            fileURLToPath(new URL('./transaction-worker.mjs', import.meta.url)) +
-            ',dst=/worker.mjs,readonly',
-          image,
-          'node',
-          '--disable-warning=ExperimentalWarning',
-          '/worker.mjs'
-        ];
-        let result;
-        try {
-          result = JSON.parse(docker(args, JSON.stringify({ command, recipe, mode, password })));
-        } catch (error) {
-          // A killed client may leave its daemon-side process running.
-          if (docker(['ps', '-aq', '--filter', 'name=^/' + workerName + '$']))
-            docker(['container', 'rm', '--force', workerName]);
-          throw error;
-        }
-        const after = Number(sql(recipe.observe));
+        const before = Number(observer(recipe.observe));
+        const result = runWorker('./transaction-worker.mjs', { command, recipe, mode });
+        const after = Number(observer(recipe.observe));
         const begin = result.statements.find((s) => s.command === 'BEGIN' && !s.inCallback);
         const participating = result.statements.filter((s) => s.inCallback);
         if (!begin?.transaction)
@@ -305,6 +375,20 @@ export async function checkTransactions({ files, sources, manifests, inventory, 
       if (missingScopedWrite && blocking.length === initialViolations)
         gaps.push({ location, reason: id + ' has a write without an observed scoped session' });
     }
+    if (fixtureEvidence) {
+      try {
+        await verifyObservedPrivileges({
+          probes,
+          inventory,
+          ownership,
+          schema: fixtureEvidence.schema,
+          observed,
+          expectedPrivileges: schemaTransition.expectedPrivileges
+        });
+      } catch (error) {
+        gaps.push({ location: 'UOW-01', reason: error.message });
+      }
+    }
     for (const site of ownership.sites ?? [])
       if (site.effects.length && !coveredSites.has(site.location))
         gaps.push({ location: site.location, reason: 'Write outside the bound command inventory' });
@@ -341,6 +425,7 @@ export async function checkTransactions({ files, sources, manifests, inventory, 
     exit: gaps.length ? 2 : blocking.length ? 1 : 0,
     covered: Object.keys(sources),
     postgresImage,
+    ...(fixtureEvidence ? { schemaTransition: fixtureEvidence, sharedCommands } : {}),
     observed,
     blocking,
     gaps

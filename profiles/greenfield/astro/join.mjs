@@ -1,0 +1,124 @@
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { isDeepStrictEqual } from 'node:util';
+import { matchesGlob, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { usesSchemaPlan, schemaReceipt } from '../start/schema.mjs';
+import { verifySchemaPair } from '../transitions/join.mjs';
+import { artifactDigest } from '../delivery/nx/artifact.mjs';
+
+export function verifyPair(project, base, head, application, harness, site) {
+  const git = (...args) => execFileSync('git', args, { cwd: project, encoding: 'utf8' }).trim();
+  if (![base, head].every((id) => /^[a-f0-9]{40}$/.test(id)))
+    throw Error('Expected independent base and head commits');
+  const tree = git('rev-parse', head + '^{tree}');
+  const adoption = JSON.parse(git('show', base + ':.architecture/adoption.json'));
+  const profile = JSON.parse(git('show', base + ':.architecture/project.json')).profile;
+  const strict = usesSchemaPlan(project, base);
+  if (
+    application.base !== base ||
+    application.head !== head ||
+    application.policy !== base ||
+    application.tree !== tree ||
+    harness.input?.baseCommit !== base ||
+    harness.input?.headCommit !== head ||
+    harness.input?.headTree !== tree ||
+    harness.evidence?.adoption?.origin !== adoption.origin ||
+    harness.input?.profile !== profile ||
+    !(profile === 'greenfield-astro@0.1.0' || (strict && profile === 'greenfield-typescript@0.1.0'))
+  )
+    throw Error('Application and Harness revision or policy mismatch');
+  const acceptedRunner = JSON.parse(git('show', base + ':.architecture/runner.json'));
+  if (
+    !isDeepStrictEqual(acceptedRunner, harness.evidence?.installation) ||
+    !/^[0-9a-f]{64}$/.test(harness.input.effectivePolicySha256) ||
+    harness.input.lockBlob !==
+      git('rev-parse', base + ':' + JSON.parse(git('show', base + ':.architecture/project.json')).runnerLock)
+  )
+    throw Error('Installed policy or distribution mismatch');
+  if (application.verdict?.exit !== 0 || harness.verdict?.exit !== 0 || harness.verdict.status !== 'pass')
+    throw Error('Required verification failed');
+  const expected = strict ? schemaReceipt('plan', project, base, head) : null;
+  if (expected) verifySchemaPair(expected, application, harness);
+  const proof = expected
+    ? {
+        schemaSha256: expected.observed?.schemaSha256 ?? expected.schema.expected.schemaSha256,
+        migrationSha256: expected.schema.migration.sha256,
+        effectivePolicySha256: expected.schema.effectivePolicySha256,
+        transition: expected.schema.transition,
+        change: expected.change,
+        tree
+      }
+    : {};
+  const policy = expected?.nx ?? JSON.parse(git('show', base + ':.architecture/nx-tasks.json'));
+  const target = policy.project + ':' + policy.storefrontEvidenceTarget;
+  const ids = new Set(policy.targets.map((name) => policy.project + ':' + name));
+  const tasks = application.tasks;
+  if (
+    (profile === 'greenfield-astro@0.1.0' && !ids.has(target)) ||
+    !Array.isArray(tasks) ||
+    !['none', 'affected', 'full'].includes(application.mode) ||
+    new Set(tasks.map((t) => t.id)).size !== tasks.length ||
+    tasks.some((t) => !ids.has(t.id) || !['cached', 'passed'].includes(t.status) || t.exit !== 0) ||
+    (application.mode === 'none') !== (tasks.length === 0) ||
+    (application.mode === 'full' && tasks.length !== ids.size)
+  )
+    throw Error('Incomplete application task evidence');
+  if (application.mode === 'none') {
+    const changed = git('diff', '--name-only', '-z', base, head).split('\0').filter(Boolean);
+    if (
+      !application.reason ||
+      changed.some((p) => !policy.documentation.some((glob) => matchesGlob(p, glob)))
+    )
+      throw Error('Unverified empty application plan');
+  }
+  const ranSite = tasks.some((t) => t.id === target);
+  if (!site) {
+    if (ranSite || application.storefront) throw Error('Missing required storefront artifact');
+    return {
+      base,
+      head,
+      policyOrigin: adoption.origin,
+      ...proof,
+      mode: application.mode,
+      targets: tasks.map((t) => t.id),
+      exit: 0
+    };
+  }
+  if (!ranSite) throw Error('Missing executed storefront target');
+  if (!application.storefront || application.storefront.artifactSha256 !== artifactDigest(site))
+    throw Error('Served storefront artifact mismatch');
+  const first = application.storefront.firstScreen;
+  if (
+    !first?.browser ||
+    !Array.isArray(first.viewport) ||
+    first.viewport.length !== 2 ||
+    !first.viewport.every((n) => Number.isSafeInteger(n) && n > 0) ||
+    !Number.isSafeInteger(first.initialJavaScriptBytes) ||
+    first.initialJavaScriptBytes < 0 ||
+    !first.hero?.url ||
+    first.hero.initiator !== 'img' ||
+    !Number.isFinite(first.hero.start) ||
+    !Number.isSafeInteger(first.hero.bytes) ||
+    first.hero.bytes <= 0
+  )
+    throw Error('Incomplete first-screen evidence');
+  return {
+    base,
+    head,
+    policyOrigin: adoption.origin,
+    ...proof,
+    effectivePolicySha256: harness.input.effectivePolicySha256,
+    artifactSha256: application.storefront.artifactSha256,
+    firstScreen: application.storefront.firstScreen,
+    exit: 0
+  };
+}
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const [project, base, head, app, report, site] = process.argv.slice(2);
+  console.log(
+    JSON.stringify(
+      verifyPair(project, base, head, JSON.parse(readFileSync(app)), JSON.parse(readFileSync(report)), site)
+    )
+  );
+}

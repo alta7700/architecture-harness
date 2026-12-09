@@ -1,4 +1,4 @@
-import { greenfieldProfile, inside } from '../core/public.js';
+import { isGreenfield, inside } from '../core/public.js';
 import type { Finding, Policy } from '../core/public.js';
 import type { Edge } from './source.js';
 
@@ -17,10 +17,7 @@ export function boundaries(policy: Policy, files: string[], edges: Edge[]) {
     else if (matched.length) layers.set(file, matched[0][0]);
   }
   for (const c of Object.values(policy.contexts))
-    for (const entry of [
-      c.publicEntry,
-      ...(policy.profile === greenfieldProfile ? (c.publicEntries ?? []) : [])
-    ])
+    for (const entry of [c.publicEntry, ...(isGreenfield(policy.profile) ? (c.publicEntries ?? []) : [])])
       if (!files.includes(entry)) unresolved.push('Missing public entry: ' + entry);
   const links = new Map<string, Map<string, Edge>>();
   const report = (e: Edge, code: string, reason: string) =>
@@ -48,7 +45,7 @@ export function boundaries(policy: Policy, files: string[], edges: Edge[]) {
       report(edge, 'direction', 'Forbidden context direction ' + a + ' -> ' + b);
     if (
       edge.to !== dest.publicEntry &&
-      !(policy.profile === greenfieldProfile && dest.publicEntries?.includes(edge.to))
+      !(isGreenfield(policy.profile) && dest.publicEntries?.includes(edge.to))
     )
       report(edge, 'private', 'Target bypasses the public entry of ' + b);
     if (source.role === 'business' && ['entry', 'assembly'].includes(dest.role))

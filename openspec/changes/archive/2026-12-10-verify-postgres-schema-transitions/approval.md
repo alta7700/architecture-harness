@@ -1,0 +1,3 @@
+# Maintainer approval
+
+On 2026-12-10 the maintainer approved design revision `a11d1b4b914cdb1d45c6bd34119be36c04ba2291` in PR 13 and authorized implementation in Harness. Under GOV-01 the decision explicitly adopts the quoted UOW-01 amendment in section 4 of that revision, including revocation before the completion decision. The authorization covers the reviewed schema verification, feature-scoped transition and multi-owner participant evidence. The implementation returns for independent conformance review and separate maintainer acceptance. [Approved design](https://github.com/alta7700/architecture-harness/blob/a11d1b4b914cdb1d45c6bd34119be36c04ba2291/openspec/changes/verify-postgres-schema-transitions/design.md) · [Independent design review](design-review.md)

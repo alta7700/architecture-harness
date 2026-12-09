@@ -1,0 +1,14 @@
+---
+import { readCatalog } from '../client/build';
+import '../catalog.css';
+const { edition, products } = await readCatalog();
+---
+<!doctype html><html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width"/>
+<title>North Shelf · Book catalog</title><meta name="description" content="Browse the independent North Shelf book catalog."/><link rel="canonical" href={new URL('/', Astro.site)}/></head>
+<body><main><header><img src="/books.png" alt="" width="360" height="180" loading="eager" fetchpriority="high"/><h1>North Shelf</h1></header>
+<form data-edition={edition}><label>Category <select name="category"><option value="nature">Nature</option><option value="arts">Arts</option><option value="poetry">Poetry</option></select></label><button>Apply filter</button></form>
+<p aria-live="polite"></p><ul>{products.map(product => <li><a href={'/products/' + product.slug + '/'}>{product.title}</a></li>)}</ul></main>
+<script>
+import { mountFilter } from '../client/filter';
+mountFilter(document.querySelector('form')!, document.querySelector('ul')!, document.querySelector('[aria-live]')!);
+</script></body></html>

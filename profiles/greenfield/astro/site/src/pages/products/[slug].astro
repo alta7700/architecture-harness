@@ -1,0 +1,12 @@
+---
+import { readCatalog, readProduct } from '../../client/build';
+import '../../catalog.css';
+export async function getStaticPaths() {
+  const catalog = await readCatalog();
+  return catalog.products.map(product => ({ params: { slug: product.slug }, props: { expected: product } }));
+}
+const book = await readProduct(Astro.params.slug, Astro.props.expected);
+---
+<!doctype html><html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width"/>
+<title>{book.title} · North Shelf</title><meta name="description" content={book.title + ' by ' + book.author}/><link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)}/></head>
+<body><main><a href="/">Book catalog</a><h1>{book.title}</h1><p>{book.author}</p></main></body></html>

@@ -1,0 +1,5 @@
+# Maintainer acceptance
+
+On 2026-12-10 the maintainer accepted Harness 0.3.0 at `6bdb2cbf4eb43b7c6de087b5252f0357ec775b66` in PR 13 and requested synchronization of the Harness model and archival of this change. The decision covers the PostgreSQL schema transition and the UOW-01 amendment approved at `a11d1b4b914cdb1d45c6bd34119be36c04ba2291`. Each consuming project adopts the release and its own bindings separately. [Accepted implementation](https://github.com/alta7700/architecture-harness/commit/6bdb2cbf4eb43b7c6de087b5252f0357ec775b66) · [Design approval](approval.md)
+
+The accepted revision pins both npm archives to producer `88bf2d3d5f08d22edcb6024c1ebd10dfb5169d1a`. The independent review and qualification evidence were recorded at `babd9099fecb8e1e702c35763abeaaf2032eae27`. Both installed CI entry points rejected the unlisted migration on both database states. All eight PostgreSQL qualification jobs passed. [Independent review](implementation-review.md) · [Qualification run](https://github.com/alta7700/architecture-harness/actions/runs/48411551473) · [Release evidence](evidence/implementation.json)

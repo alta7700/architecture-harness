@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import {
+  cpSync,
   chmodSync,
   chownSync,
   existsSync,
@@ -161,7 +162,7 @@ function revision(sha) {
   if (!/^[a-f0-9]{40}$/.test(sha ?? '') || git('cat-file', '-t', sha) !== 'commit')
     throw Error('Full committed revision unavailable: ' + sha);
 }
-function run() {
+async function run() {
   configureTaskUser();
   if (env.DATABASE_URL) {
     const db = new URL(env.DATABASE_URL);
@@ -172,7 +173,18 @@ function run() {
   report.tree = git('rev-parse', `${head}^{tree}`);
   revision(base);
   if (acceptedPolicy !== base) revision(acceptedPolicy);
-  const policy = JSON.parse(git('show', `${acceptedPolicy}:.architecture/nx-tasks.json`));
+  const { usesSchemaPlan, schemaReceipt } = await import(
+    existsSync('/kit-start/schema.mjs') && isolated ? '/kit-start/schema.mjs' : '../../start/schema.mjs'
+  );
+  let resolved;
+  if (usesSchemaPlan(project, acceptedPolicy)) {
+    if (acceptedPolicy !== base) throw Error('Schema verification requires the trusted comparison base');
+    resolved = schemaReceipt('observe', project, base, head);
+    report.schema = resolved.schema;
+    report.database = resolved.observed;
+    report.change = resolved.change;
+  }
+  const policy = resolved?.nx ?? JSON.parse(git('show', `${acceptedPolicy}:.architecture/nx-tasks.json`));
   if (
     policy.schemaVersion !== 1 ||
     !/^[\w-]+$/.test(policy.project) ||
@@ -198,6 +210,10 @@ function run() {
   report.protectedChanges = protectedPaths(base);
   report.policyMismatches =
     acceptedPolicy === base ? report.protectedChanges : protectedPaths(acceptedPolicy);
+  if (resolved)
+    report.policyMismatches = report.policyMismatches.filter(
+      (file) => !resolved.approvedPaths.includes(file)
+    );
   if (report.policyMismatches.length)
     throw Error(
       'Candidate differs from the accepted verification policy: ' + report.policyMismatches.join(', ')
@@ -210,15 +226,18 @@ function run() {
     (file) => !match(file, [...policy.affectedPaths, ...policy.documentation])
   );
   const inputs = report.changedFiles.filter((file) => !match(file, policy.documentation));
-  let fallback = values.full
-    ? 'Complete application requested for the candidate tree'
-    : report.protectedChanges.length
-      ? 'Protected settings changed since the comparison base and match the accepted policy revision'
-      : !report.mergeBase
-        ? 'Comparison history has no unique merge base'
-        : unclassified.length
-          ? 'Shared or unclassified inputs: ' + unclassified.join(', ')
-          : '';
+  const uncached = isolated || Boolean(resolved && (values.full || resolved.schema.transition));
+  report.uncached = uncached;
+  let fallback =
+    values.full || resolved?.schema.transition
+      ? 'Complete application requested for the candidate tree'
+      : report.protectedChanges.length
+        ? 'Protected settings changed since the comparison base and match the accepted policy revision'
+        : !report.mergeBase
+          ? 'Comparison history has no unique merge base'
+          : unclassified.length
+            ? 'Shared or unclassified inputs: ' + unclassified.join(', ')
+            : '';
   if (!fallback && inputs.length === 0) {
     report.mode = 'none';
     report.tasks = [];
@@ -251,6 +270,11 @@ function run() {
       const directory = join(cwd, dirname(manifest));
       writableDirectory(join(directory, 'node_modules/.vite-temp'));
       if (manifest !== 'package.json') writableDirectory(join(directory, 'dist'));
+      const pkg = JSON.parse(readFileSync(join(cwd, manifest), 'utf8'));
+      if (policy.storefrontEvidenceTarget && (pkg.dependencies?.astro || pkg.devDependencies?.astro)) {
+        for (const cache of ['.astro', 'node_modules/.astro', 'node_modules/.vite'])
+          writableDirectory(join(directory, cache));
+      }
     }
     checked(process.execPath, [
       '-e',
@@ -335,14 +359,37 @@ function run() {
       writableDirectory(targetScratch);
       setTaskScratch(targetScratch);
     }
+    const publicPage =
+      policy.storefrontEvidenceTarget && t.id === policy.project + ':' + policy.storefrontEvidenceTarget;
+    let proofDir;
+    if (publicPage) {
+      proofDir = mkdtempSync(join(scratch, 'storefront-'));
+      if (isolated) writableDirectory(proofDir);
+      taskEnv.ASTRO_REPORT = join(proofDir, 'receipt.json');
+      taskEnv.ASTRO_ARTIFACT = join(proofDir, 'site');
+    }
     const result = command(process.execPath, [
       nx,
       'run',
       t.id,
       '--excludeTaskDependencies',
       '--outputStyle=static',
-      ...(isolated ? ['--skipNxCache'] : [])
+      ...(uncached ? ['--skipNxCache'] : [])
     ]);
+    if (publicPage) {
+      delete taskEnv.ASTRO_REPORT;
+      delete taskEnv.ASTRO_ARTIFACT;
+      if (result.code === 0) {
+        const receipt = JSON.parse(readFileSync(join(proofDir, 'receipt.json')));
+        const { artifactDigest } = await import('./artifact.mjs');
+        if (receipt.artifactSha256 !== artifactDigest(join(proofDir, 'site')))
+          throw Error('Served storefront artifact digest mismatch');
+        const output = reportFile + '.site';
+        if (existsSync(output)) throw Error('Choose a new storefront artifact output');
+        cpSync(join(proofDir, 'site'), output, { recursive: true });
+        report.storefront = receipt;
+      }
+    }
     t.exit = result.code;
     t.status =
       result.code === 0
@@ -356,7 +403,7 @@ function run() {
   report.verdict.exit = report.tasks.every((t) => ['passed', 'cached'].includes(t.status)) ? 0 : 1;
 }
 try {
-  run();
+  await run();
 } catch (error) {
   report.verdict.diagnostic = error.message;
 } finally {

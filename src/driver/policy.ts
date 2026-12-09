@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import {
   adoptionFile,
-  canonical,
   digest,
-  greenfieldProfile,
+  isGreenfield,
+  storefrontProfile,
   inside,
   policyFile,
   profile,
@@ -12,6 +12,7 @@ import {
 } from '../core/public.js';
 import type { Budget, Finding, Policy } from '../core/public.js';
 import { git, Snapshot } from './git.js';
+import { changedPointers, planTransition } from './transition.js';
 
 interface Approval {
   id: string;
@@ -47,20 +48,10 @@ function approved(a: Approval) {
     a.reviewer !== a.maintainer
   );
 }
-function changes(a: unknown, b: unknown, path = ''): string[] {
-  if (canonical(a) === canonical(b)) return [];
-  if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b))
-    return [path];
-  const old = a as Record<string, unknown>,
-    next = b as Record<string, unknown>;
-  return [...new Set([...Object.keys(old), ...Object.keys(next)])]
-    .sort()
-    .flatMap((k) => changes(old[k], next[k], path + '/' + k.replaceAll('~', '~0').replaceAll('/', '~1')));
-}
 function validate(p: Policy, adoption: Adoption) {
   if (
     p.schemaVersion !== 1 ||
-    ![profile, greenfieldProfile].includes(p.profile) ||
+    (p.profile !== profile && !isGreenfield(p.profile)) ||
     !p.roots.length ||
     !p.roots.every(safePath)
   )
@@ -73,7 +64,7 @@ function validate(p: Policy, adoption: Adoption) {
         !safePath(c.root) ||
         !safePath(c.publicEntry) ||
         !inside(c.publicEntry, c.root) ||
-        (p.profile === greenfieldProfile &&
+        (isGreenfield(p.profile) &&
           c.publicEntries !== undefined &&
           (c.role !== 'component' ||
             !Array.isArray(c.publicEntries) ||
@@ -133,25 +124,33 @@ export function resolvePolicy(
       reason: 'Input amendment lacks a matching base decision'
     });
   if (base.entries.get(adoptionFile)?.oid !== head.entries.get(adoptionFile)?.oid) amendments(adoptionFile);
+  const transition = planTransition(base, head, change);
   const overrides = new Map<string, Buffer>();
   const originPolicy: Policy = origin.json(policyFile);
   const lockFile = originPolicy.runnerLock;
   if (!['npm-shrinkwrap.json', '.architecture/runner-shrinkwrap.json'].includes(lockFile))
     throw Error('Unsupported adopted runner lock');
-  const protectedInputs =
-    originPolicy.profile === greenfieldProfile ? greenfieldInputs(originPolicy) : protectedFiles;
+  const protectedInputs = isGreenfield(originPolicy.profile)
+    ? greenfieldInputs(originPolicy)
+    : protectedFiles;
   for (const file of new Set([...protectedInputs, lockFile])) {
     const old = base.read(file);
     if (base.entries.get(file)?.oid !== origin.entries.get(file)?.oid)
       throw Error('Base does not match adopted origin for ' + file);
     overrides.set(file, old);
     if (base.entries.get(file)?.oid === head.entries.get(file)?.oid) continue;
+    if (transition?.mode === 'candidate') {
+      const expected = transition.files.get(file);
+      if (!expected) throw Error('Transition omits protected input ' + file);
+      overrides.set(file, expected);
+      continue;
+    }
     let allowed = false;
     try {
       const proposed = head.read(file),
         before = JSON.parse(old.toString()),
         after = JSON.parse(proposed.toString());
-      const paths = changes(before, after);
+      const paths = changedPointers(before, after);
       allowed =
         !!change &&
         paths.length > 0 &&
@@ -172,6 +171,12 @@ export function resolvePolicy(
     }
     if (!allowed) amendments(file);
   }
+  if (transition?.mode === 'candidate') {
+    for (const [file, value] of transition.files) {
+      // SQL is checked by migration inventory, not by JSON policy hashing.
+      if (!transition.migrationAdditions.some((entry) => entry.path === file)) overrides.set(file, value);
+    }
+  }
   const lock = overrides.get(lockFile)!;
   const installed = readFileSync(new URL('../../npm-shrinkwrap.json', import.meta.url));
   if (!installed.equals(lock)) problems.push('Installed runner lock differs from the effective lock');
@@ -179,15 +184,28 @@ export function resolvePolicy(
   if (policy.runnerLock !== lockFile)
     throw Error('A different runner lock requires adoption of a new origin');
   validate(policy, adoption);
-  if (policy.profile === greenfieldProfile) {
+  if (transition?.mode === 'baseline' && transition.files.has(policyFile)) {
+    const future: Policy = JSON.parse(transition.files.get(policyFile)!.toString());
+    validate(future, adoption);
+    greenfieldInputs(future);
+  }
+  if (isGreenfield(policy.profile)) {
     for (const p of greenfieldInputs(policy))
       if (!overrides.has(p)) throw Error('New greenfield input needs scoped adoption: ' + p);
   }
   return {
     policy,
+    transition,
     overrides,
     policyHash: digest(
-      Object.fromEntries([...overrides].map(([p, v]) => [p, digest(JSON.parse(v.toString()))]))
+      Object.fromEntries(
+        [...overrides].map(([p, v]) => [
+          p,
+          policy.profile === storefrontProfile && !p.endsWith('.json')
+            ? digest(v.toString('base64'))
+            : digest(JSON.parse(v.toString()))
+        ])
+      )
     ),
     lockBlob: lock.equals(base.read(lockFile))
       ? base.entries.get(lockFile)!.oid
@@ -214,19 +232,35 @@ export function resolvePolicy(
   };
 }
 
+function validWorkspaceRoles(profileId: string, workspaces: NonNullable<Policy['greenfield']>['workspaces']) {
+  const roles = workspaces
+    .map((w) => w.role)
+    .sort()
+    .join(',');
+  return profileId === storefrontProfile
+    ? roles === 'astro,backend' || roles === 'astro,backend,react'
+    : roles === 'backend,react';
+}
+
 function greenfieldInputs(policy: Policy): string[] {
   const config = policy.greenfield;
   if (
     !config ||
     !Array.isArray(config.workspaces) ||
-    config.workspaces.length !== 2 ||
-    new Set(config.workspaces.map((w) => w.role)).size !== 2 ||
-    !config.workspaces.every((w) => ['backend', 'react'].includes(w.role) && policy.roots.includes(w.root)) ||
+    !validWorkspaceRoles(policy.profile, config.workspaces) ||
+    !config.workspaces.every((w) => policy.roots.includes(w.root)) ||
     !Array.isArray(config.protectedInputs) ||
     !config.protectedInputs.length ||
     ![config.toolchain?.contentSha256, config.toolchain?.lockSha256].every((v) => /^[a-f0-9]{64}$/.test(v))
   )
     throw Error('Incomplete greenfield workspace, input or toolchain binding');
+  if (
+    policy.profile === storefrontProfile &&
+    (!config.generatedRoot ||
+      !safePath(config.generatedRoot) ||
+      !inside(config.generatedRoot, config.workspaces.find((w) => w.role === 'astro')!.root))
+  )
+    throw Error('Bind a dedicated generated SDK directory inside the storefront');
   const mandatory = {
     'OWN-01': 'postgres-write-ownership',
     'EVD-01': 'public-contracts',
@@ -235,7 +269,15 @@ function greenfieldInputs(policy: Policy): string[] {
   };
   if (!Object.entries(mandatory).every(([rule, name]) => policy.required[rule]?.includes(name)))
     throw Error('Missing mandatory greenfield verification scope');
-  if (!Array.isArray(config.assets) || !config.assets.every((p) => safePath(p) && p.endsWith('.css')))
+  if (
+    !Array.isArray(config.assets) ||
+    !config.assets.every(
+      (p) =>
+        safePath(p) &&
+        (p.endsWith('.css') ||
+          (policy.profile === storefrontProfile && /\.(?:png|webp|jpe?g|avif|svg)$/.test(p)))
+    )
+  )
     throw Error('Invalid static workspace assets');
   const paths = [
     policyFile,

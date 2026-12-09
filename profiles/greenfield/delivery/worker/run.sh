@@ -22,10 +22,15 @@ if [[ "$STAGE" == build ]]; then
   exit 0
 fi
 run_application+=("DATABASE_URL=$DATABASE_URL" "HARNESS_POSTGRES_URL=$DATABASE_URL")
-mkdir /tmp/migration
-git --git-dir=/tmp/project.git archive "$SOURCE" | tar --warning=no-timestamp -xf - -C /tmp/migration
-chown -R 1000:1000 /tmp/migration
-(cd /tmp/migration && "${run_application[@]}" npm ci --include=dev --ignore-scripts --no-audit --no-fund && "${run_application[@]}" node /kit-start/migrate.mjs)
+export HARNESS_POSTGRES_URL="$DATABASE_URL"
+if [[ "$(node /kit-start/schema.mjs mode /tmp/project.git "$BASE")" == verified ]]; then
+  node /kit-start/schema.mjs prepare /tmp/project.git "$BASE" "$SOURCE" "$HARNESS_CHECKER" > /dev/null
+else
+  mkdir /tmp/migration
+  git --git-dir=/tmp/project.git archive "$POLICY" | tar --warning=no-timestamp -xf - -C /tmp/migration
+  chown -R 1000:1000 /tmp/migration
+  (cd /tmp/migration && "${run_application[@]}" npm ci --include=dev --ignore-scripts --no-audit --no-fund && "${run_application[@]}" node /kit-start/migrate.mjs)
+fi
 extra=()
 if [[ "$BASE" == "$SOURCE" && "$EVENT" == push ]]; then extra=(--full); fi
 node /kit/nx/run.mjs --project /tmp/project.git --base "$BASE" --head "$SOURCE" --policy "$POLICY" \

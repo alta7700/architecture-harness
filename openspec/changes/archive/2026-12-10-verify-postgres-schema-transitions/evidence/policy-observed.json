@@ -1,0 +1,59 @@
+{
+  "kit": "8b2ca4977248c678f86e39fa0ea3fda110b203e0",
+  "version": "0.2.1",
+  "fixture": "8a9970018bfbc0c55cd71b23e28ba671eb2f2d4c",
+  "origin": "b6a776beac1f6eda9682f0f3b724f7a049f41e69",
+  "base": "9fb13404ecec08a5e8720f7a897b21a3b164a866",
+  "exact": "fe397c784a9bb9551d8ac31194d9945b9a8595ec",
+  "mismatch": "e4fb597408b11b312d0dd9b62e88bbd2002e748a",
+  "file": ".architecture/project.json",
+  "pointer": "/contexts/Loans",
+  "original": {
+    "origin": "b6a776beac1f6eda9682f0f3b724f7a049f41e69",
+    "loans": null,
+    "findings": []
+  },
+  "permitted": {
+    "origin": "b6a776beac1f6eda9682f0f3b724f7a049f41e69",
+    "loans": {
+      "root": "apps/api/src/modules/loans",
+      "role": "business",
+      "publicEntry": "apps/api/src/modules/loans/public.ts"
+    },
+    "findings": []
+  },
+  "varied": {
+    "origin": "b6a776beac1f6eda9682f0f3b724f7a049f41e69",
+    "loans": null,
+    "findings": [
+      "GOV-01:.architecture/project.json"
+    ]
+  },
+  "noSelection": {
+    "origin": "b6a776beac1f6eda9682f0f3b724f7a049f41e69",
+    "loans": null,
+    "findings": [
+      "GOV-01:.architecture/project.json"
+    ]
+  },
+  "candidateAsNewBase": "Base does not match adopted origin",
+  "baselineNx": {
+    "exit": 0,
+    "mismatches": [],
+    "executed": 0
+  },
+  "candidateNx": {
+    "exit": 2,
+    "mismatches": [
+      ".architecture/project.json"
+    ],
+    "executed": 0
+  },
+  "pairedStyle": {
+    "base": "8a9970018bfbc0c55cd71b23e28ba671eb2f2d4c",
+    "head": "a6bad9acbe1ddf571818d6d4ab1ad646f9142ef7",
+    "artifactSha256": "9bf967d84310d5ab45fb6bc8168084a648608831b39a5ace6d1265507c08d8f5",
+    "exit": 0,
+    "alternatePolicy": "Application and Harness revision or policy mismatch"
+  }
+}

@@ -48,10 +48,7 @@ function identifier(name) {
 }
 
 export function inspectCatalog(connection, histories = []) {
-  if (!connection) throw Error('A disposable PostgreSQL target is required');
   const target = new URL(connection);
-  if (!['postgres:', 'postgresql:'].includes(target.protocol) || !/_test$/.test(target.pathname))
-    throw Error('Select a disposable PostgreSQL database ending in _test');
   const historySql = histories.map(({ table, columns }) => {
     const parts = table.split('.');
     if (parts.length !== 2 || !Array.isArray(columns) || !columns.length)
@@ -70,6 +67,23 @@ export function inspectCatalog(connection, histories = []) {
   const sql = ['BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY', inventory, ...historySql, 'COMMIT'].join(
     ';'
   );
+  const output = readPostgres(connection, sql);
+  const rows = output
+    .trim()
+    .split('\n')
+    .map((line) => JSON.parse(line));
+  if (rows.length !== histories.length + 1) throw Error('Missing PostgreSQL catalog or history rows');
+  const [{ database, server, ...schema }, ...applied] = rows;
+  if (database !== decodeURIComponent(target.pathname.slice(1)) || !/^18\d{4}$/.test(server))
+    throw Error('Selected database or supported PostgreSQL 18 catalog does not match');
+  return { database, server, schema, applied };
+}
+
+export function readPostgres(connection, sql) {
+  if (!connection) throw Error('A disposable PostgreSQL target is required');
+  const target = new URL(connection);
+  if (!['postgres:', 'postgresql:'].includes(target.protocol) || !/_test$/.test(target.pathname))
+    throw Error('Select a disposable PostgreSQL database ending in _test');
   const run = spawnSync('psql', ['-XAtqw', '-v', 'ON_ERROR_STOP=1', '-c', sql], {
     encoding: 'utf8',
     timeout: 15000,
@@ -87,13 +101,5 @@ export function inspectCatalog(connection, histories = []) {
     }
   });
   if (run.error || run.status !== 0) throw Error('Could not inspect the disposable PostgreSQL catalog');
-  const rows = run.stdout
-    .trim()
-    .split('\n')
-    .map((line) => JSON.parse(line));
-  if (rows.length !== histories.length + 1) throw Error('Missing PostgreSQL catalog or history rows');
-  const [{ database, server, ...schema }, ...applied] = rows;
-  if (database !== decodeURIComponent(target.pathname.slice(1)) || !/^18\d{4}$/.test(server))
-    throw Error('Selected database or supported PostgreSQL 18 catalog does not match');
-  return { database, server, schema, applied };
+  return run.stdout.trim();
 }

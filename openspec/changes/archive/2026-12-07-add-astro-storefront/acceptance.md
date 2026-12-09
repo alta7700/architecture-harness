@@ -1,0 +1,5 @@
+# Maintainer acceptance
+
+On 2026-12-07 the maintainer accepted implementation `3889bcccc010144d47c8c462f35e94d29a3ad04e` in PR 11 and requested model synchronization and OpenSpec archive. The decision covers SITE-01 v1, SDK-01 v1, WEB-01 v1 and CI-01 v1 under design `f411a619f961116dbdbf09fd683d47ed95e73251`. [Accepted implementation](https://github.com/alta7700/architecture-harness/pull/11/commits/3889bcccc010144d47c8c462f35e94d29a3ad04e) · [Design approval](approval.md)
+
+The accepted profile supports a prerendered Astro storefront on the Hono/PostgreSQL stack, either alone or alongside a separate React application. It verifies the generated Hey API SDK and its real callers, the public catalog across editions and the artifact produced by affected CI. Independent reviewers closed the conformance findings and documented the inherited React complexity warning. All 13 qualification jobs passed on the accepted revision. Review record `5c262587514e51301b1a04c2e0f1efd6a6ebcfdf` contains the evidence. [Independent verdicts](implementation-review.md) · [Qualification run](https://github.com/alta7700/architecture-harness/actions/runs/47705870514)

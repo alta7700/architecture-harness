@@ -7,7 +7,9 @@
     "node": ">=24 <25"
   },
   "dependencies": {
+    "@astrojs/compiler": "2.13.1",
     "libpg-query": "18.3.0",
+    "node-pg-migrate": "9.0.0",
     "typescript": "5.9.3"
   },
   "files": [

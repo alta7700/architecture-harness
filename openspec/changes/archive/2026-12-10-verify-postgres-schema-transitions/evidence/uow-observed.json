@@ -1,0 +1,86 @@
+{
+  "kit": "8b2ca4977248c678f86e39fa0ea3fda110b203e0",
+  "producer": "75b4867551e5727e25f4a28e24689c24993922dd",
+  "base": "175dc1d585470acc6736734584fd3f2db0eb201a",
+  "candidate": "f4962ad090544c6cbe2da2e010efcfc3680558c4",
+  "node": "v24.18.0",
+  "postgresImage": "postgres@sha256:194e55feb2597b1465dbee81cc9fd8d204566cd2eb42c8d22fd6c931a38781b1",
+  "command": "Storage.acceptCopy",
+  "original": {
+    "exit": 0,
+    "gaps": [],
+    "blocking": [],
+    "observations": [
+      [
+        "success",
+        0,
+        1
+      ],
+      [
+        "rollback",
+        0,
+        0
+      ],
+      [
+        "late",
+        0,
+        0
+      ]
+    ]
+  },
+  "additionalPrecondition": {
+    "table": "catalog.books",
+    "queriedCatalog": false,
+    "exit": 0,
+    "gaps": [],
+    "blocking": [],
+    "observations": [
+      [
+        "success",
+        0,
+        1
+      ],
+      [
+        "rollback",
+        0,
+        0
+      ],
+      [
+        "late",
+        0,
+        0
+      ]
+    ]
+  },
+  "additionalDeclaredWrite": {
+    "exit": 2,
+    "gaps": [
+      {
+        "location": "apps/api/src/modules/storage/infrastructure/postgres-shelf.ts",
+        "reason": "Unresolved transaction participant for catalog.books"
+      }
+    ],
+    "blocking": [],
+    "observations": [
+      [
+        "success",
+        0,
+        1
+      ],
+      [
+        "rollback",
+        0,
+        0
+      ],
+      [
+        "late",
+        0,
+        0
+      ]
+    ]
+  },
+  "candidateSchema": {
+    "path": "db/002-library-labels.sql",
+    "driverError": "Missing regular committed file: db/002-library-labels.sql"
+  }
+}

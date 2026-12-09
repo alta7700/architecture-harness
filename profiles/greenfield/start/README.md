@@ -1,6 +1,6 @@
 # Start a new project
 
-Give your agent the first user outcome and a directory for the project. Start here with an empty Git repository. The supported first run uses npm workspaces with a TypeScript Hono/OpenAPI backend, a React client and PostgreSQL. Read the [tool selection guide](tools.md) and [cross-module design guide](../../../docs/architecture/module-interactions.md) before choosing boundaries. The [reference library](../../../examples/library/README.md) shows a working architecture. Its project decisions belong to its own Git history.
+Give your agent the first user outcome and a directory for the project. Start here with an empty Git repository. The supported first run uses npm workspaces with a TypeScript Hono/OpenAPI backend, PostgreSQL and a React client or an [Astro storefront](../astro/README.md). An Astro project may also have a separately built React application. Read the [tool selection guide](tools.md) and [cross-module design guide](../../../docs/architecture/module-interactions.md) before choosing boundaries. The [reference library](../../../examples/library/README.md) shows a working architecture. Its project decisions belong to its own Git history.
 
 Put the reviewed revision of this guide in the new project's `AGENTS.md` at the brief checkpoint. Use a permanent link of the form `https://github.com/alta7700/architecture-harness/blob/<full-kit-commit>/profiles/greenfield/start/README.md`. Point the next agent to the project brief, its real settings and its current OpenSpec change as they become available. An agent joining the project can then recover the decisions from the checkout.
 
@@ -22,9 +22,9 @@ An edit that changes meaning or leaves doubt returns to the owner. An independen
 
 ## Build and accept the initial application
 
-Create the agreed workspaces and lock, versioned schema and deployment command. Put each policy rule in its owning module and give each persistent command its owner-local Unit of Work. Include a real React caller, registered HTTP operations, generated OpenAPI and client types. Keep enough source and Git history to reproduce every revision.
+Create the agreed workspaces and lock, versioned schema and deployment command. Put each policy rule in its owning module and give each persistent command its owner-local Unit of Work. Include real callers from the selected frontends, registered HTTP operations, generated OpenAPI and client types. Keep enough source and Git history to reproduce every revision.
 
-Use the [installation and CI instructions](consumer.md) to install the pinned driver and tools outside the project. For a new development and production environment, follow the [delivery setup](../delivery/README.md) for the first push, default branch, protected workflows and promotion. Run discovery on the actual application commit. Compare both workspace candidates and their resolver inputs to the design. Resolve ambiguity with the owner. Independently test the initial user behavior, refusal and database effects, then record acceptance of the initial application SHA.
+Use the [installation and CI instructions](consumer.md) to install the pinned driver and tools outside the project. For a new development and production environment, follow the [delivery setup](../delivery/README.md) for the first push, default branch, protected workflows and promotion. Run discovery on the actual application commit. Compare the workspace candidates and their resolver inputs to the design. Resolve ambiguity with the owner. Independently test the initial user behavior, refusal and database effects, then record acceptance of the initial application SHA.
 
 ### Bind the application that exists
 
@@ -32,7 +32,7 @@ Make one reviewed settings commit (the origin) before the maintainer's adoption 
 
 | Checkpoint | Inputs that must exist | Expected observation |
 | --- | --- | --- |
-| Initial application | Real workspaces, routes, generated files, deployed schema, owner-local commands and tests | Discovery locates backend and React. The full project check still needs adoption. |
+| Initial application | Real workspaces, routes, generated files, deployed schema, owner-local commands and tests | Discovery locates the backend and each selected frontend. The full project check still needs adoption. |
 | Settings origin | Source-derived owners, operations, schemas, scoped probes, tool pins and workspace inputs | Review the entire diff. A project check on the origin alone returns 2. |
 | Adoption | Independent review of the exact origin and a separate maintainer decision in `.architecture/adoption.json` | Run an installed baseline check with base equal to head and no feature ID. Inspect every required result, both transaction probes and all warnings. |
 | Feature admission | Native OpenSpec proposal, design, delta spec and tasks, versioned obligations and any exact public contract. Independent review precedes the separate approval commit on the accepted base | `gate apply` checks the real baseline and the approved selectors before feature code. |

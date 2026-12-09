@@ -1,22 +1,32 @@
 #!/usr/bin/env node
-import { mkdtempSync, realpathSync, mkdirSync, rmSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { mkdtempSync, realpathSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { finish, greenfieldProfile, requirements } from '../core/public.js';
+import { finish, isGreenfield, requirements } from '../core/public.js';
 import type { Finding, Input, Required, Result } from '../core/public.js';
 import { analyze } from '../profile/public.js';
 import { Snapshot } from './git.js';
 import { verifyInstallation } from './installation.js';
 import { resolvePolicy } from './policy.js';
+import { postgresPlan, observePostgres, postgresCommand, qualifyPostgres } from './postgres.js';
+import { adoptCommand } from './adopt.js';
 import { onboard } from './onboard.js';
 import { approvalEvidence, changeDirectory } from './obligations.js';
 import { lifecycleResult, reviewEvidence } from './lifecycle.js';
-import { projectContracts, projectOwnership, projectTransactions } from './greenfield.js';
+import {
+  greenfieldToolchain,
+  projectContracts,
+  projectOwnership,
+  projectTransactions
+} from './greenfield.js';
 
 if (process.argv[2] === 'onboard') onboard(process.argv.slice(3));
-else check();
+else if (process.argv[2] === 'schema') await postgresCommand(process.argv.slice(3));
+else if (process.argv[2] === 'adopt') await adoptCommand(process.argv.slice(3));
+else await check();
 
-function check() {
+async function check() {
   const exceptions = new Map<string, string>();
   const problems: string[] = [],
     policyFindings: Finding[] = [];
@@ -70,10 +80,10 @@ function check() {
       lockBlob: effective.lockBlob,
       profile: effective.policy.profile
     };
-    if (gate && effective.policy.profile !== greenfieldProfile)
+    if (gate && !isGreenfield(effective.policy.profile))
       throw Error('Lifecycle gates require an adopted greenfield profile');
     required = requirements(effective.policy, [...head.entries.keys()]);
-    if (effective.policy.profile === greenfieldProfile) {
+    if (isGreenfield(effective.policy.profile)) {
       evidence.installation = verifyInstallation(effective.overrides.get('.architecture/runner.json')!);
       const record = (key: string, operation: () => { result: Result; raw: unknown }) => {
         try {
@@ -101,6 +111,16 @@ function check() {
       record('ownership', () =>
         projectOwnership(head, effective.policy, identity, required, effective.overrides)
       );
+      if (policyFindings.some((f) => f.severity === 'error') || problems.length)
+        throw Error('Candidate execution requires an authorized project policy');
+      const schema = await postgresPlan(base, head, effective);
+      evidence.schema = schema.receipt;
+      try {
+        evidence.database = await observePostgres(schema);
+        if (schema.candidate) evidence.migrationQualification = qualifyPostgres(schema);
+      } catch (error) {
+        throw Error('PostgreSQL: ' + (error instanceof Error ? error.message : String(error)));
+      }
       record('contracts', () =>
         projectContracts(base, head, effective.policy, identity, required, effective.overrides, feature)
       );
@@ -111,7 +131,8 @@ function check() {
           identity,
           required,
           effective.overrides,
-          evidence.ownership
+          evidence.ownership,
+          schema
         )
       );
     }
@@ -123,19 +144,45 @@ function check() {
       effective.overrides,
       problems,
       effective.policy.roots,
-      effective.policy.profile === greenfieldProfile ? effective.policy.greenfield!.assets : []
+      isGreenfield(effective.policy.profile)
+        ? [
+            ...effective.policy.greenfield!.assets,
+            ...required.flatMap((row) => row.expected.filter((p) => p.endsWith('.astro')))
+          ]
+        : []
     );
+    if (effective.policy.profile === 'greenfield-astro@0.1.0') {
+      const inventory = [
+        ...effective.policy.greenfield!.assets,
+        ...required.flatMap((r) => r.expected.filter((p) => p.endsWith('.astro')))
+      ];
+      evidence.materialized = Object.fromEntries(
+        [...new Set(inventory)].map((p) => {
+          const bytes = readFileSync(join(dir, p));
+          if (!bytes.equals(head.read(p))) problems.push('Snapshot bytes differ for ' + p);
+          return [p, createHash('sha256').update(bytes).digest('hex')];
+        })
+      );
+    }
     for (const file of head.entries.keys())
       if (
         file.includes('/') &&
         file.endsWith('/package.json') &&
         !(
-          effective.policy.profile === greenfieldProfile &&
+          isGreenfield(effective.policy.profile) &&
           effective.policy.greenfield?.workspaces.some((w) => w.manifest === file)
         ) &&
         effective.policy.roots.some((r) => file.startsWith(r + '/') || r.startsWith(file.slice(0, -12) + '/'))
       )
         problems.push('Unsupported nested resolver manifest: ' + file);
+    if (effective.policy.greenfield?.workspaces.some((w) => w.role === 'astro')) {
+      const toolchain = greenfieldToolchain(process.env.HARNESS_GREENFIELD_TOOLS!);
+      if (
+        toolchain.contentSha256 !== effective.policy.greenfield.toolchain.contentSha256 ||
+        toolchain.lockSha256 !== effective.policy.greenfield.toolchain.lockSha256
+      )
+        throw Error('Unadopted Astro analyzer');
+    }
     const analyzed = analyze(dir, scratch, input, effective.policy, required, effective.exception);
     Object.assign(evidence, analyzed.evidence);
     results.push(...analyzed.results);

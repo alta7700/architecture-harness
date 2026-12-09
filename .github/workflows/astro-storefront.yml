@@ -1,0 +1,209 @@
+name: Astro storefront qualification
+on:
+  pull_request:
+    paths:
+      - 'profiles/greenfield/**'
+      - 'src/**'
+      - 'examples/library-history/library.bundle'
+      - 'scripts/history.mjs'
+      - 'package.json'
+      - 'npm-shrinkwrap.json'
+      - '.github/workflows/astro-storefront.yml'
+permissions: { contents: read }
+jobs:
+  fixtures:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix: { layout: [astro, mixed] }
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: { fetch-depth: 0, persist-credentials: false, ref: '${{ github.event.pull_request.head.sha }}' }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with: { node-version: 24.18.0 }
+      - name: Seal the synthetic consumer history
+        run: |
+          node profiles/greenfield/start/setup.mjs install-astro "$RUNNER_TEMP/checker"
+          HARNESS_CHECKER="$RUNNER_TEMP/checker" node --test profiles/greenfield/astro/onboard.test.mjs
+          node profiles/greenfield/astro/rehearse.mjs --out "$RUNNER_TEMP/trial" --checker "$RUNNER_TEMP/checker" --layout "${{ matrix.layout }}" --prepare-only
+          git -C "$RUNNER_TEMP/trial/consumer" bundle create "$RUNNER_TEMP/trial/consumer.bundle" --all
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: inputs-${{ matrix.layout }}
+          path: |
+            ${{ runner.temp }}/trial/history.json
+            ${{ runner.temp }}/trial/consumer.bundle
+          if-no-files-found: error
+  architecture:
+    needs: fixtures
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { layout: astro, id: core, cases: 'baseline,style,foreign-write,unknown-owner,uow-escape' }
+          - { layout: mixed, id: core, cases: 'baseline,style,api,foreign-write,unknown-owner,uow-escape' }
+          - { layout: astro, id: sdk, cases: 'sdk-stale,missing-sdk,orphan-sdk,stale-schema,removed-operation,fresh-page-error,fresh-filter-error,duplicate-id' }
+          - { layout: mixed, id: callers, cases: 'react-caller,react-excluded,removed-guarantee,duplicate-id,side-effect-import,absolute-owned,shadowed-sdk' }
+          - { layout: astro, id: coverage, cases: 'ssr,handwritten,unknown-dispatch,erased-frontend-boundary,uncovered-compiler,indirect-fetch,client-origin,operation-origin' }
+    services:
+      db:
+        image: postgres@sha256:194e55feb2597b1465dbee81cc9fd8d204566cd2eb42c8d22fd6c931a38781b1
+        env: { POSTGRES_PASSWORD: profile_fixture, POSTGRES_DB: astro_test }
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      DATABASE_URL: postgresql://postgres:profile_fixture@127.0.0.1:5432/astro_test
+      HARNESS_POSTGRES_URL: postgresql://postgres:profile_fixture@127.0.0.1:5432/astro_test
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: { fetch-depth: 0, persist-credentials: false, ref: '${{ github.event.pull_request.head.sha }}' }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with: { node-version: 24.18.0 }
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with: { name: 'inputs-${{ matrix.layout }}', path: '${{ runner.temp }}/trial' }
+      - name: Verify the exact candidate using the independent distribution
+        run: |
+          trial="$RUNNER_TEMP/trial"
+          node profiles/greenfield/start/setup.mjs install-astro "$RUNNER_TEMP/checker"
+          git clone -q "$trial/consumer.bundle" "$trial/consumer"
+          git -C "$trial/consumer" checkout -q --detach "$(jq -r .base "$trial/history.json")"
+          (cd "$trial/consumer" && npm ci --ignore-scripts --no-fund --no-audit && npm run db:migrate)
+          node profiles/greenfield/astro/rehearse.mjs --out "$trial" --checker "$RUNNER_TEMP/checker" --layout "${{ matrix.layout }}" --cases "${{ matrix.cases }}"
+      - name: Replay the synthetic lifecycle through native archive
+        if: matrix.id == 'core'
+        shell: bash
+        run: |
+          set -euo pipefail
+          tool="$RUNNER_TEMP/openspec-tool"
+          mkdir -p "$tool"
+          curl -fsSL --retry 3 -o "$tool/archive.tgz" https://github.com/Fission-AI/OpenSpec/releases/download/v2.2.0/openspec-linux-x64.tar.gz
+          echo "f91f0bc22ecd51279178bf91aaf6149ceba5b95dae9cc46f80f91fb14633e594  $tool/archive.tgz" | sha256sum --check
+          tar -C "$tool" -xzf "$tool/archive.tgz"
+          binary=$(find "$tool" -type f -name openspec -print -quit)
+          export PATH="$(dirname "$binary"):$PATH"
+          test "$(openspec --version)" = 2.2.0
+          node profiles/greenfield/astro/replay.mjs "$RUNNER_TEMP/trial" "$RUNNER_TEMP/checker"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: architecture-${{ matrix.layout }}-${{ matrix.id }}
+          path: '${{ runner.temp }}/trial/*.json'
+          if-no-files-found: error
+  application:
+    needs: fixtures
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { layout: astro, cases: style }
+          - { layout: mixed, cases: 'style,api,edition,unknown,policy' }
+    services:
+      db:
+        image: postgres@sha256:194e55feb2597b1465dbee81cc9fd8d204566cd2eb42c8d22fd6c931a38781b1
+        env: { POSTGRES_PASSWORD: profile_fixture, POSTGRES_DB: astro_test }
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      DATABASE_URL: postgresql://postgres:profile_fixture@127.0.0.1:5432/astro_test
+      PLAYWRIGHT_BROWSERS_PATH: /tmp/harness-chromium
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: { persist-credentials: false, ref: '${{ github.event.pull_request.head.sha }}' }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with: { node-version: 24.18.0 }
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with: { name: 'inputs-${{ matrix.layout }}', path: '${{ runner.temp }}/trial' }
+      - name: Verify application targets under a separate unprivileged UID
+        run: |
+          trial="$RUNNER_TEMP/trial"
+          git clone -q "$trial/consumer.bundle" "$trial/consumer"
+          git -C "$trial/consumer" checkout -q --detach "$(jq -r .base "$trial/history.json")"
+          (cd "$trial/consumer" && npm ci --ignore-scripts --no-fund --no-audit && npm run db:migrate && node_modules/.bin/playwright install --with-deps chromium)
+          chmod -R a+rX "$PLAYWRIGHT_BROWSERS_PATH"
+          sudo env PATH="$PATH" DATABASE_URL="$DATABASE_URL" PLAYWRIGHT_BROWSERS_PATH="$PLAYWRIGHT_BROWSERS_PATH" HARNESS_TASK_UID=1000 node profiles/greenfield/astro/application.mjs "$trial" "${{ matrix.cases }}" --application-only
+          for site in "$trial"/*.site; do tar -C "$site" -cf "$site.tar" .; done
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: application-${{ matrix.layout }}
+          path: |
+            ${{ runner.temp }}/trial/app-*.json
+            ${{ runner.temp }}/trial/*.site.tar
+          if-no-files-found: error
+  consumer-workflow:
+    needs: fixtures
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      db:
+        image: postgres@sha256:194e55feb2597b1465dbee81cc9fd8d204566cd2eb42c8d22fd6c931a38781b1
+        env: { POSTGRES_PASSWORD: profile_fixture, POSTGRES_DB: astro_test }
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      HARNESS_POSTGRES_URL: postgresql://postgres:profile_fixture@127.0.0.1:5432/astro_test
+      DATABASE_URL: postgresql://postgres:profile_fixture@127.0.0.1:5432/astro_test
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: { fetch-depth: 0, persist-credentials: false, ref: '${{ github.event.pull_request.head.sha }}' }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with: { node-version: 24.18.0 }
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with: { name: inputs-astro, path: inputs }
+      - name: Run both portable consumer entry points and verify the transferred bytes
+        run: |
+          export BASE="$(jq -r .base inputs/history.json)" HEAD="$(jq -r .states.style inputs/history.json)"
+          git clone -q inputs/consumer.bundle "$RUNNER_TEMP/consumer"
+          git -C "$RUNNER_TEMP/consumer" checkout -q --detach "$BASE"
+          node profiles/greenfield/start/setup.mjs workflow-astro > "$RUNNER_TEMP/workflow.yml"
+          bash profiles/greenfield/start/ci.sh "$RUNNER_TEMP/consumer" "$RUNNER_TEMP/checker" "$RUNNER_TEMP/architecture.json"
+          bash profiles/greenfield/astro/application-ci.sh "$RUNNER_TEMP/consumer" "$RUNNER_TEMP/application"
+          mkdir served
+          tar -xf "$RUNNER_TEMP/application/site.tar" -C served
+          node profiles/greenfield/astro/join.mjs "$RUNNER_TEMP/consumer" "$BASE" "$HEAD" "$RUNNER_TEMP/application/application.json" "$RUNNER_TEMP/architecture.json" served > joined.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with: { name: portable-storefront, path: joined.json }
+  join:
+    needs: [architecture, application]
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - { layout: astro, name: style }
+          - { layout: mixed, name: style }
+          - { layout: mixed, name: api }
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: { persist-credentials: false, ref: '${{ github.event.pull_request.head.sha }}' }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with: { node-version: 24.18.0 }
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with: { name: 'inputs-${{ matrix.layout }}', path: inputs }
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with: { name: 'application-${{ matrix.layout }}', path: app }
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with: { name: 'architecture-${{ matrix.layout }}-core', path: installed }
+      - name: Verify the downloaded bytes and both job receipts
+        run: |
+          case_name="${{ matrix.name }}"
+          git clone --mirror inputs/consumer.bundle consumer.git
+          mkdir served
+          tar -xf "app/app-$case_name.json.site.tar" -C served
+          node profiles/greenfield/astro/join.mjs consumer.git "$(jq -r .base inputs/history.json)" "$(jq -r --arg name "$case_name" '.states[$name]' inputs/history.json)" "app/app-$case_name.json" "installed/$case_name.json" served > joined.json
+          cat joined.json
+          if node profiles/greenfield/astro/join.mjs consumer.git "$(jq -r .base inputs/history.json)" "$(jq -r .states.unknown inputs/history.json)" "app/app-$case_name.json" "installed/$case_name.json" served > invalid.json 2>diagnostic.txt; then
+            echo 'Mismatched Git pair was admitted'; exit 1
+          fi
+          grep -q 'revision or policy mismatch' diagnostic.txt
+          test ! -s invalid.json
+          jq 'del(.tasks)' "app/app-$case_name.json" > truncated.json
+          if node profiles/greenfield/astro/join.mjs consumer.git "$(jq -r .base inputs/history.json)" "$(jq -r --arg name "$case_name" '.states[$name]' inputs/history.json)" truncated.json "installed/$case_name.json" served > invalid.json 2>diagnostic.txt; then
+            echo 'Incomplete application receipt was admitted'; exit 1
+          fi
+          grep -q 'Incomplete application task evidence' diagnostic.txt
+          test ! -s invalid.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with: { name: 'joined-${{ matrix.layout }}-${{ matrix.name }}', path: joined.json }

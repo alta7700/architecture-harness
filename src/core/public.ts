@@ -2,6 +2,10 @@ import { createHash } from 'node:crypto';
 
 export const profile = 'graph-budget-slice@0.1.0';
 export const greenfieldProfile = 'greenfield-typescript@0.1.0';
+export const storefrontProfile = 'greenfield-astro@0.1.0';
+export function isGreenfield(name: string | undefined) {
+  return name === greenfieldProfile || name === storefrontProfile;
+}
 export const graph = 'module-graph';
 export const budgets = 'module-budgets';
 export const policyFile = '.architecture/project.json';
@@ -68,8 +72,9 @@ export interface Policy {
   budgets: Budget[];
   layers: Record<string, { roots: string[]; permits: string[] }>;
   greenfield?: {
-    workspaces: { role: 'backend' | 'react'; root: string; manifest: string; config: string }[];
+    workspaces: { role: 'backend' | 'react' | 'astro'; root: string; manifest: string; config: string }[];
     assets: string[];
+    generatedRoot?: string;
     ownership: string;
     contracts: string;
     transactions: string;
@@ -94,9 +99,20 @@ export interface Required {
   expected: string[];
 }
 export function requirements(policy: Policy, paths: string[]): Required[] {
+  const site =
+    policy.profile === storefrontProfile
+      ? policy.greenfield?.workspaces.find((w) => w.role === 'astro')
+      : undefined;
+  const backend = site && policy.greenfield?.workspaces.find((w) => w.role === 'backend');
+  const generated = site && policy.greenfield?.generatedRoot;
   const files = paths
-    .filter((f) => policy.roots.some((root) => inside(f, root)) && /\.[cm]?[jt]sx?$/.test(f))
+    .filter(
+      (f) =>
+        policy.roots.some((root) => inside(f, root)) &&
+        (/\.[cm]?[jt]sx?$/.test(f) || (site && inside(f, site.root) && f.endsWith('.astro')))
+    )
     .sort();
+  const authored = generated ? files.filter((f) => !inside(f, generated)) : files;
   const rows: Required[] = [];
   for (const [rule, checks] of Object.entries(policy.required))
     for (const check of checks) {
@@ -107,7 +123,14 @@ export function requirements(policy: Policy, paths: string[]): Required[] {
           check,
           rule,
           scope,
-          expected: check === budgets ? files.filter((f) => inside(f, scope)) : files
+          expected:
+            check === budgets
+              ? authored.filter((f) => inside(f, scope))
+              : backend && ['postgres-write-ownership', 'transaction-participation'].includes(check)
+                ? files.filter((f) => inside(f, backend.root))
+                : check === graph
+                  ? authored
+                  : files
         });
     }
   return rows;
@@ -190,7 +213,7 @@ export function finish(
     }
     matched.add(key);
     const reportsVerdict =
-      input?.profile === greenfieldProfile &&
+      isGreenfield(input?.profile) &&
       ['postgres-write-ownership', 'public-contracts', 'transaction-participation', 'lifecycle'].includes(
         row.check
       );

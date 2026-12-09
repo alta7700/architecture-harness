@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { digest, safePath } from '../core/public.js';
 import type { Finding, Input, Policy, Required, Result } from '../core/public.js';
 import { Snapshot } from './git.js';
+import type { PostgresPlan } from './postgres.js';
 
 const sha = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex');
 
@@ -123,10 +124,21 @@ export function projectContracts(
   const bytes = approved.get(config.contracts);
   if (!bytes) throw Error('Missing adopted HTTP binding');
   const binding = JSON.parse(bytes.toString());
+  if (policy.profile === 'greenfield-astro@0.1.0') {
+    const react = config.workspaces.find((w) => w.role === 'react');
+    if (
+      !binding.storefront ||
+      (react
+        ? binding.clientConfig !== react.config ||
+          !safePath(binding.clientTypes) ||
+          !binding.clientTypes.startsWith(react.root + '/')
+        : binding.clientConfig || binding.clientTypes)
+    )
+      throw Error('Missing or inconsistent client compiler binding for adopted frontend workspaces');
+  }
   const paths = [
     binding.server.file,
-    binding.clientTypes,
-    binding.clientConfig,
+    ...(binding.clientTypes || !binding.storefront ? [binding.clientTypes, binding.clientConfig] : []),
     binding.schema,
     ...[binding.registry, binding.entry].map((s) => String(s).split('#')[0])
   ];
@@ -139,12 +151,58 @@ export function projectContracts(
     })
   );
   const sources = Object.fromEntries(row.expected.map((p) => [p, head.read(p).toString()]));
-  const files = { ...sources, ...manifests };
+  const files: Record<string, string | { base64: string }> = { ...sources, ...manifests };
+  if (binding.storefront) {
+    const site = config.workspaces.find((w) => w.role === 'astro');
+    if (
+      !site ||
+      binding.storefront.sdk !== config.generatedRoot ||
+      binding.storefront.root + '/src' !== site.root ||
+      !safePath(binding.storefront.config) ||
+      !approved.has(binding.storefront.config)
+    )
+      throw Error('Missing adopted storefront binding');
+    const storefront = binding.storefront;
+    if (
+      new URL(storefront.apiOrigin).origin !== storefront.apiOrigin ||
+      !/^https?:/.test(storefront.apiOrigin) ||
+      !/^\/[A-Za-z0-9_/-]*\/$/.test(storefront.apiPath) ||
+      ![storefront.buildAdapter, storefront.browserAdapter].every(
+        (p) => safePath(p) && p.startsWith(site.root + '/')
+      ) ||
+      storefront.buildAdapter === storefront.browserAdapter ||
+      !Array.isArray(storefront.pages) ||
+      !storefront.pages.length ||
+      !storefront.callers ||
+      Object.keys(storefront.callers).length !== storefront.pages.length ||
+      !storefront.pages.every(
+        (p: string) =>
+          safePath(p) && p.startsWith(site.root + '/pages/') && Array.isArray(storefront.callers[p])
+      )
+    )
+      throw Error('Incomplete adopted page, caller or owned API binding');
+    files[binding.storefront.config] = approved.get(binding.storefront.config)!.toString();
+    if (!safePath(binding.storefront.audit) || !approved.has(binding.storefront.audit))
+      throw Error('Missing adopted route inventory hook');
+    files[binding.storefront.audit] = approved.get(binding.storefront.audit)!.toString();
+    for (const p of head.entries.keys())
+      if (p.startsWith(site.root + '/')) files[p] = head.read(p).toString();
+  }
   for (const p of [...paths, ...config.assets, ...config.workspaces.map((w) => w.config)])
-    files[p] = head.read(p).toString();
+    files[p] = /\.(?:png|webp|jpe?g|avif)$/.test(p)
+      ? { base64: head.read(p).toString('base64') }
+      : head.read(p).toString();
   const raw = runWorker(
     'contracts',
-    { binding, files, sources, manifests, baseline: base.json(binding.schema), feature },
+    {
+      binding,
+      files,
+      sources,
+      manifests,
+      baseline: base.json(binding.schema),
+      feature,
+      assets: config.assets
+    },
     config.toolchain
   );
   const findings: Finding[] = raw.blocking.map((b) => ({
@@ -160,7 +218,9 @@ export function projectContracts(
     scope: row.scope,
     observedInputSha256: digest(input),
     adapter: 'greenfield-http@0.1.0',
-    tool: 'Hono OpenAPI + openapi-typescript + TypeScript',
+    tool: binding.storefront
+      ? 'Hono OpenAPI + Hey API Fetch SDK + AstroCheck + TypeScript'
+      : 'Hono OpenAPI + openapi-typescript + TypeScript',
     command: ['greenfield-toolchain', 'contracts'],
     rawExit: raw.exit,
     reporter: 'json',
@@ -178,7 +238,8 @@ export function projectTransactions(
   input: Input,
   rows: Required[],
   approved: Map<string, Buffer>,
-  ownership: unknown
+  ownership: unknown,
+  schema: PostgresPlan
 ) {
   const config = policy.greenfield!;
   const row = rows.find((r) => r.rule === 'UOW-01' && r.check === 'transaction-participation');
@@ -196,14 +257,37 @@ export function projectTransactions(
   if (!Array.isArray(probes.schemaFiles) || !probes.schemaFiles.length || !probes.schemaFiles.every(safePath))
     throw Error('Missing reviewed transaction fixture schemas');
   const origin = new Snapshot(input.baseCommit);
+  const oldProbes = origin.json(config.transactionProbes);
+  const schemas = [...new Set<string>([...probes.schemaFiles, ...oldProbes.schemaFiles])];
+  const schemaTransition = {
+    expectedCatalog: schema.receipt.expected.businessSchemaSha256,
+    historyTables: schema.qualification.ownership.histories.map((h: { table: string }) => h.table),
+    baseSchemaFiles: oldProbes.schemaFiles,
+    baseGrants: oldProbes.grants,
+    baseCommands: oldProbes.commands,
+    expectedPrivileges: schema.candidate?.expectedPrivileges ?? []
+  };
+  const publicEntries = Object.fromEntries(
+    Object.entries(policy.contexts).map(([name, c]) => [name, [c.publicEntry, ...(c.publicEntries ?? [])]])
+  );
   const files = {
     ...manifests,
     ...sources,
-    ...Object.fromEntries(probes.schemaFiles.map((p: string) => [p, origin.read(p).toString()]))
+    ...Object.fromEntries(
+      schemas.map((p) => {
+        const entry = schema.qualification.headEntries[p];
+        if (
+          !entry ||
+          !schema.receipt.migration.inputs.some((row) => row.path === p && row.sha256 === entry.sha256)
+        )
+          throw Error('Transaction schema is outside the verified migration plan: ' + p);
+        return [p, entry.content];
+      })
+    )
   };
   const raw = runWorker(
     'transactions',
-    { files, sources, manifests, inventory, probes, ownership },
+    { files, sources, manifests, inventory, probes, ownership, schemaTransition, publicEntries },
     config.toolchain
   );
   const result: Result = {

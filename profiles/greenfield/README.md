@@ -47,3 +47,5 @@ architecture-harness gate archive --base "$BASE" --head "$HEAD" --change "$CHANG
 ```
 
 Apply checks the baseline public contract and the reviewed feature obligations before implementation. The feature check compares the actual operations with the accepted baseline and approved contract. Acceptance readiness also resolves the mechanical report, independent conformance verdict and warning dispositions. The archive gate follows maintainer acceptance to the reviewed model values and verifies the canonical requirements after relocation. The [installed fixture](test/installed.mjs) constructs the full receipt chain. Exit 0 means the selected condition passed, 1 signals a confirmed violation and 2 means verification is incomplete. An incomplete report retains any confirmed violations.
+
+For one PostgreSQL database with feature-scoped additive migrations, see [verified schema transitions](transitions/README.md).

@@ -1,0 +1,111 @@
+{
+  "layout": "astro",
+  "base": "8a9970018bfbc0c55cd71b23e28ba671eb2f2d4c",
+  "implementation": "a6bad9acbe1ddf571818d6d4ab1ad646f9142ef7",
+  "installation": {
+    "producer": {
+      "repository": "alta7700/architecture-harness",
+      "revision": "75b4867551e5727e25f4a28e24689c24993922dd"
+    },
+    "packageSha256": "ddbbe37c27df3851c282e5f199a50b1007f826b941b607fb4fd1474beda18f23",
+    "toolPackageSha256": "e432de750756884215f267ceab0c9fc74f231b4c189c5a8384a35a2f8f413386",
+    "installedSha256": "08afd7ecea1cacfdaae2e0442b0d95ae9d4da9113b529553c1977f365f568a12"
+  },
+  "verdict": "7d7392fa6b41a35eecc883a0ed971fdc0791b470",
+  "acceptance": "585922994ec1fc5379ce6f77271ad887543e1bbb",
+  "sync": "baf3ba2dd01b05ef20341b24dcdca41d4585ebea",
+  "linked": "ce906a427bcbb5ab7190d3f998b5bbfd288ea5ed",
+  "relocated": "1691941443563488833953970f36d9ee48e54bdd",
+  "receiptSha256": "a97743bf64ccee22346444110b28c17eac4c6dc5cb75dc36be9bd81f488c26bd",
+  "files": 5,
+  "archive": "2026-12-09-adjust-public-catalog",
+  "stages": [
+    {
+      "name": "baseline",
+      "stage": "baseline",
+      "head": "ba69f0a8112a4d4ee8f9182e33a7e0bbebbe6de1",
+      "exit": 0,
+      "reportSha256": "cca5041ce2906711cc6e94a80af28563fa6c0ddb764b9cc28d12a53ef9c7f7b3",
+      "blocking": [],
+      "incomplete": []
+    },
+    {
+      "name": "apply",
+      "stage": "apply",
+      "head": "8a9970018bfbc0c55cd71b23e28ba671eb2f2d4c",
+      "exit": 0,
+      "reportSha256": "798067fc9d2793b9dbf08529e6dcf24f475cfda3707390a188bff64bd59570f7",
+      "blocking": [],
+      "incomplete": []
+    },
+    {
+      "name": "check",
+      "stage": "check",
+      "head": "a6bad9acbe1ddf571818d6d4ab1ad646f9142ef7",
+      "exit": 0,
+      "reportSha256": "fa699b4876ad227d43d8420e578c543ffd09ff29341a1aa54af0f43072a23b80",
+      "blocking": [],
+      "incomplete": []
+    },
+    {
+      "name": "readiness",
+      "stage": "accept-readiness",
+      "head": "7d7392fa6b41a35eecc883a0ed971fdc0791b470",
+      "exit": 0,
+      "reportSha256": "ef8825ccb5908ea541d8fb157c01541581789aa3a2b87d281a9f8572e07aa530",
+      "blocking": [],
+      "incomplete": []
+    },
+    {
+      "name": "archive",
+      "stage": "archive",
+      "head": "ce906a427bcbb5ab7190d3f998b5bbfd288ea5ed",
+      "exit": 0,
+      "reportSha256": "43cbba842c521a9083d5e3e2383dff202425213cd1a3f0eb923992900f7d254f",
+      "blocking": [],
+      "incomplete": []
+    },
+    {
+      "name": "relocated",
+      "stage": "archive",
+      "head": "1691941443563488833953970f36d9ee48e54bdd",
+      "exit": 0,
+      "reportSha256": "581905ae3e53b88ff462ed449c831baff192e8fd8aa6acd1a4ad4ad15c853d6d",
+      "blocking": [],
+      "incomplete": []
+    },
+    {
+      "name": "file",
+      "stage": "accept-readiness",
+      "head": "8434721940bfcd5019bcfcd1e399e856140afc10",
+      "exit": 1,
+      "reportSha256": "949bffeb5af4184472b24281bf7e101ba57bb9550f24e1d008623a890bee2a66",
+      "blocking": [
+        "APR-01:Reviewed mechanical evidence differs from the submitted inputs or result"
+      ],
+      "incomplete": []
+    },
+    {
+      "name": "config",
+      "stage": "accept-readiness",
+      "head": "623314f2e9cfc12db8882811499f8e5de99df0ca",
+      "exit": 1,
+      "reportSha256": "e8934aa57abc4cd5b95f5416d9919e5e0c0ed7f02c13a71a0c8c614bd4015b37",
+      "blocking": [
+        "APR-01:Reviewed mechanical evidence differs from the submitted inputs or result"
+      ],
+      "incomplete": []
+    },
+    {
+      "name": "malformed",
+      "stage": "accept-readiness",
+      "head": "7606ba8d05d901213eb1681974adbb952297a4f7",
+      "exit": 2,
+      "reportSha256": "34ac755d69cd0b4c8dcf88a8cab2569ceec155369bfe5b9b71af2a1e5451608a",
+      "blocking": [],
+      "incomplete": [
+        "graph.native[1]: Invalid Astro file path"
+      ]
+    }
+  ]
+}

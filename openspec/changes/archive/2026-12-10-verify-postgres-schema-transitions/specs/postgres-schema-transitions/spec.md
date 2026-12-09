@@ -1,0 +1,80 @@
+## Purpose
+
+Let a project introduce owned PostgreSQL tables in a reviewed feature and establish that its code, architecture checks and application CI all used the intended schema.
+
+## ADDED Requirements
+
+### Requirement: Verify the migration inputs before execution
+
+The installed profile SHALL verify the complete migration inventory and approved inputs for the submitted Git revisions before any job executes a candidate migration or task.
+
+#### Scenario: The candidate introduces an unlisted migration
+
+- **WHEN** ordinary application code matches the baseline and the candidate adds an auto-discoverable migration creating an unbound table
+- **THEN** both entry points block before SQL or application tasks run, name the extra path and leave the sentinel table absent. Checking against the old database cannot produce a complete result.
+
+#### Scenario: The approved transition is altered
+
+- **WHEN** a candidate modifies one approved SQL byte, adds a second unlisted file, reorders versions, replaces a file with a link, changes the selector or supplies its own authority
+- **THEN** each independent control blocks before executing the candidate inputs. An untouched, authorized input set starts the requested verification.
+
+### Requirement: Bind a feature to a reviewed prospective schema
+
+The Harness SHALL apply one independently reviewed, maintainer-authorized transition to its selected change and accepted base while preserving verifiability of the original application.
+
+#### Scenario: The old baseline and the new feature coexist
+
+- **WHEN** the trusted base records future bindings for two new modules, public operations and tables and the candidate implements them
+- **THEN** baseline and Apply use the live baseline and validate the authorization. Candidate checks require the complete new bindings, sources, owners, participants and probes. A missing root or reuse under another change blocks.
+
+#### Scenario: A previous guarantee changes
+
+- **WHEN** the proposed transition changes an old migration, data owner, budget, checker, lock, existing observer or guaranteed API response, or narrows required tasks
+- **THEN** that edit falls outside the additive authorization. An independently useful, already complete module may instead follow ordinary reviewed project adoption.
+
+### Requirement: Establish migration and schema equivalence on real databases
+
+Each applicable verifier SHALL compare its observed schema and migration history against the authorized state and preserve the evidence from clean installation, upgrade and transaction probes.
+
+#### Scenario: Install, upgrade and retry
+
+- **WHEN** the trusted migrator installs the candidate from scratch and upgrades a populated baseline, then repeats both paths
+- **THEN** both reach the same approved history and schema, original rows survive, and the repeats preserve data and version counts. A separately failed upgrade preserves the preceding data, catalog and history.
+
+#### Scenario: The live schema is different
+
+- **WHEN** an independent connection observes an unexpected column, constraint, index, policy or missing migration, or a UoW probe uses the old business schema
+- **THEN** the report identifies the database path and difference. Unsupported or incomplete observations block with driver exit 2 even when another job reports the expected schema.
+
+#### Scenario: A new foreign key affects an old probe
+
+- **WHEN** the transition introduces an incoming FK to a table used by an existing fixture
+- **THEN** a reviewed, explicitly enumerated reset and verified minimum grants permit all prior command observations. An existing grant that gains effective privileges on the new table without approval, a broad grant, a changed observer or a fixture that cannot reproduce the original seed blocks.
+
+### Requirement: Prove each participant and mutable precondition
+
+For a bound local multi-owner command the installed checker SHALL identify each participant, its own writes, the shared active transaction and an executable witness for each mutable precondition.
+
+#### Scenario: The caller needs an immediate atomic answer
+
+- **WHEN** Registry calls Access to complete an enrollment on one store
+- **THEN** independent reads show the branch-specific effects on all affected tables after success, refusal, faults after each participant and before commit. Retained operations fail before SQL dispatch both inside the completion rule and after transaction end. After a lost commit reply a retry with the same attempt identity recovers the committed result exactly once.
+
+#### Scenario: A write or precondition escapes verification
+
+- **WHEN** separate controls use another connection, commit a participant early, issue a direct foreign write, change the agreed isolation, omit a participant or only declare a lock
+- **THEN** complete proof of a violation yields driver exit 1. Missing evidence yields exit 2 and retains any confirmed findings. Two-session observations establish the real precondition in both conflict orders for the passing case.
+
+### Requirement: Carry the accepted state through both CI jobs and archive
+
+The Harness SHALL bind independent application and architecture evidence to the exact transition and revisions through conformance, acceptance, archive and separate baseline adoption.
+
+#### Scenario: A complete feature is archived and adopted
+
+- **WHEN** the project submits a reviewed transition, runs the full adopted application inventory without cache and completes approval and archive on the same base
+- **THEN** the join and independent replay establish the effective inputs, real schema observations, participant coverage and artifact identity. Before promotion the checker pinned at B verifies target-side authorization independently of D and runs the next baseline without a selected change.
+
+#### Scenario: Evidence or authority comes from another revision
+
+- **WHEN** a report belongs to a different head, tree, transition or policy, a task is missing, the target branch moved, or D supplies the only checker or decision willing to approve its own new origin
+- **THEN** the join or adoption fails and identifies the mismatched input. A consumed transition cannot be replayed. A mixed finding and missing observation both remain visible.

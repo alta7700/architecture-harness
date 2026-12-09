@@ -1,5 +1,5 @@
 {
-  "revision": "2",
+  "revision": "3",
   "rules": [
     {
       "id": "GOV-01",
@@ -96,7 +96,7 @@
       "kind": "mandatory",
       "owner": "maintainer",
       "scope": "Each command changing persistent business state in an adopting project using a transactional store, including a command with a single write.",
-      "obligation": "Give each atomic outcome one owner-local Unit of Work. Bind its participating repositories to the same active transaction and protect mutable write preconditions through commit. Infrastructure owns completion, rollback, resource release and expiry of the scoped write capability. Expose success only after confirmed commit. Roll back staged work before reporting a refusal that promises unchanged state. Report an unconfirmed outcome when commit acknowledgement is lost. A framework Unit of Work can supply these guarantees. Ordinary read-only queries may use the owner's read adapter.",
+      "obligation": "Give each atomic outcome one owner-local Unit of Work. Bind its participating repositories to the same active transaction and protect mutable write preconditions through commit. Infrastructure owns completion, rollback, resource release and expiry of the scoped write capability. Expose success only after confirmed commit. Roll back staged work before reporting a refusal that promises unchanged state. Report an unconfirmed outcome when commit acknowledgement is lost. A framework Unit of Work can supply these guarantees. Ordinary read-only queries may use the owner's read adapter. An explicitly approved command on one PostgreSQL database may include another context as a participant in the same local transaction. One command owner decides the outcome. Each participant writes only its own datasets through its public operation and a transaction-scoped repository. Infrastructure controls the single transaction and revokes every scoped operation as soon as the application callback returns or throws, before the completion rule and commit or rollback.",
       "evidence": [
         "Project bindings for stores, commands, owners, application ports or framework equivalents, scoped repositories and transaction adapters.",
         "For the reviewed paths, evidence of active transaction participation through each write and its lifetime, a committed success, rollback after a staged write, and the promised outcome under contention or uncertain completion where applicable.",
