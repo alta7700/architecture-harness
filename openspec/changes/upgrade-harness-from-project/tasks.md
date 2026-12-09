@@ -1,0 +1,22 @@
+# Tasks
+
+## 1. Distribute and resolve the launcher (UPG-01)
+
+- [ ] 1.1 Package the standalone 0.3.1 launcher, immutable release catalog and verifiable first-use instructions. Exercise the published bootstrap path on a project-only clone with an empty cache on macOS and Linux. Record the exact upstream identities and launcher digest.
+- [ ] 1.2 Resolve the adopted 0.2.1 release, install both historical distributions and verify their locks, producer, driver and toolchain identities. Exercise unknown versions, changed artifacts, mismatched source pins, a corrupt cache and a verified already-current request.
+
+## 2. Prepare reviewable upgrades (UPG-02)
+
+- [ ] 2.1 Implement target resolution, isolated preparation, local review branches, explicit PR publication and deterministic reports. Test project edits, interrupted network or database work, retry after branch or PR creation, two concurrent writers and a changed target.
+- [ ] 2.2 Derive the target runner, lock and nested toolchain fields. Stage only B's accepted migration inputs on disposable PostgreSQL 18, measure and independently reproduce the full and business catalog and ordered journal. Test drift, unsupported inputs, missing observations and rejection of a non-test database.
+- [ ] 2.3 Implement and document the CI template comparison, conflict reporting and effective policy diff. Test a non-default workflow customization, extra protected paths, local thresholds, historical selector and deliberately incompatible or scope-widening edits.
+
+## 3. Verify and adopt from the trusted target (UPG-03)
+
+- [ ] 3.1 Qualify the workflow-only prerequisite from a legacy target under its ordinary required status. Implement trusted dispatch, proposal re-derivation and old-baseline/prospective checks with real installers, distinct databases and isolated application work. Show that an ordinary feature and a mixed upgrade/feature change cannot enter the upgrade path.
+- [ ] 3.2 Bind the independent review and maintainer authorization to the exact settings candidate. Prove the real adopted baseline, full uncached Nx inventory and independent join before merge and replay on the merged target. Exercise missing or stale authority, extra post-review bytes, moved target, mismatched receipts, wrong artifact and original baseline replay.
+
+## 4. Qualify, review and close
+
+- [ ] 4.1 Run the documented first-use path locally and in hosted CI on a neutral mixed storefront project with a single SQL migration, custom journal, prior accepted feature and project-specific workflow. Publish the exact revisions, statuses, normalized evidence and recovery results. Keep actual consumer adoption separate.
+- [ ] 4.2 Obtain independent implementation review against UPG-01 through UPG-03. Present the exact release and evidence to the maintainer. On acceptance record the decision, synchronize the model and archive the change.
