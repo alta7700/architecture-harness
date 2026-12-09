@@ -127,6 +127,23 @@ try {
       mutate(wrong);
       assert.throws(() => verifyPair(project, base, implementation, wrong, report), undefined, label);
     }
+    const wrongPair = structuredClone([app, report]);
+    wrongPair[0].database.appliedOrder.reverse();
+    wrongPair[1].evidence.database.appliedOrder.reverse();
+    assert.throws(() => verifyPair(project, base, implementation, ...wrongPair));
+    for (const mutate of [
+      (r) => r.evidence.transactions.sharedCommands[0].participants.pop(),
+      (r) => {
+        r.evidence.transactions.sharedCommands[0].recoveries[0].rowMatches = false;
+      },
+      (r) => {
+        r.evidence.migrationQualification.rollback.retained = {};
+      }
+    ]) {
+      const wrong = structuredClone(report);
+      mutate(wrong);
+      assert.throws(() => verifyPair(project, base, implementation, app, wrong));
+    }
     process.env.HARNESS_POSTGRES_URL = migrated;
     const ref = 'refs/heads/accepted';
     const warnings = {
@@ -138,7 +155,10 @@ try {
       implementation,
       checker,
       receipts,
-      run,
+      run: (stage, b, h, c) =>
+        stage === 'check' && b === base && h === implementation && c === change
+          ? report
+          : run(stage, b, h, c),
       ref,
       warnings
     });

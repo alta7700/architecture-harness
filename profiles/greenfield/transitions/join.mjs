@@ -112,11 +112,30 @@ function sharedOutcome(command, tx) {
       'Incomplete expiry evidence for ' + command.command
     );
   }
+  const attempts = [...new Set(successes.map((b) => b.arguments[command.recovery.argumentIndex]))];
+  requireEvidence(
+    actual.recoveries?.length === successes.length,
+    'Incomplete stable attempt recovery inventory'
+  );
   for (const success of successes) {
     const branch = { branch: success.id };
     const last = find('before-commit', branch),
       lost = find('lost-commit', branch),
       retry = find('retry', branch);
+    const recovery = actual.recoveries.find((r) => r.branch === success.id);
+    const lookup = retry.trace.events.find((e) => e.sql === command.recoveryRead && e.recovery);
+    const attempt = 'attempt-' + (attempts.indexOf(success.arguments[command.recovery.argumentIndex]) + 1);
+    requireEvidence(
+      recovery?.attempt === attempt &&
+        recovery.beforeWrites &&
+        recovery.parameterMatches &&
+        recovery.rowMatches &&
+        recovery.rows === 1 &&
+        lookup?.recovery.parameterMatches &&
+        lookup.recovery.rowMatches &&
+        lookup.recovery.rows === 1,
+      'Retry did not identify its original committed attempt for ' + success.id
+    );
     requireEvidence(
       last.trace.injected &&
         same(last.after, command.empty) &&

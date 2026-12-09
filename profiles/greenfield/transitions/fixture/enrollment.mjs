@@ -51,6 +51,7 @@ const recipe = {
   shared: {
     empty,
     unknownResult: { status: 'unknown' },
+    recovery: { table: registrations, argumentIndex: 0, parameterIndex: 0, rowField: 'id' },
     recoveryRead: 'SELECT id FROM public.enrollments WHERE id = $1',
     late: { register: ['late-id'], issue: ['late-id'], exists: ['late-id'], isOpen: [] },
     observations: {
@@ -64,6 +65,14 @@ const recipe = {
         arguments: ['enroll-1'],
         result: confirmed,
         state,
+        participants: ['Registry', 'Access']
+      },
+      {
+        id: 'another-attempt',
+        kind: 'success',
+        arguments: ['enroll-2'],
+        result: confirmed,
+        state: { [registrations]: [{ id: 'enroll-2' }], [passes]: [{ id: 'enroll-2' }] },
         participants: ['Registry', 'Access']
       },
       {

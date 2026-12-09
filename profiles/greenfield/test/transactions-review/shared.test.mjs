@@ -74,7 +74,8 @@ async function verify(mutate = () => {}) {
     expectedPrivileges: enrollmentPrivileges(),
     baseGrants: '',
     baseFiles: [],
-    baseCommands: {}
+    baseCommands: {},
+    extraRecipes: {}
   };
   mutate(c);
   const old = JSON.parse(readFileSync(new URL('../library-profile/ownership.json', import.meta.url), 'utf8'));
@@ -89,7 +90,7 @@ async function verify(mutate = () => {}) {
   const probes = {
     schemaFiles: ['fixture.sql'],
     grants: c.grants,
-    commands: { 'Registry.enroll': c.recipe }
+    commands: { 'Registry.enroll': c.recipe, ...c.extraRecipes }
   };
   const input = {
     files: { ...files, ...manifests, 'fixture.sql': enrollment.sql, ...Object.fromEntries(c.baseFiles) },
@@ -111,7 +112,7 @@ async function verify(mutate = () => {}) {
   const proc = spawnSync(process.execPath, [join(tools, 'worker.mjs'), 'transactions'], {
     input: JSON.stringify(input),
     encoding: 'utf8',
-    timeout: 125000,
+    timeout: 250000,
     maxBuffer: 16000000
   });
   if (proc.error) throw proc.error;
@@ -131,11 +132,18 @@ test('real shared enrollment, refused enrollment, both fault points, retry, cont
     })
   );
   assert.equal(report.schemaTransition.businessSchemaSha256, digest);
-  assert.equal(report.observed.length, 10);
+  assert.equal(report.observed.length, 16);
   const expiry = report.observed.find((o) => o.mode === 'late').trace.expiry;
   for (const when of ['during', 'after'])
     assert.deepEqual(Object.keys(expiry[when]).sort(), Object.keys(enrollment.recipe.shared.late).sort());
   const [shared] = report.sharedCommands;
+  assert.deepEqual(
+    shared.recoveries.map((r) => [r.attempt, r.parameterMatches, r.rowMatches, r.rows, r.beforeWrites]),
+    [
+      ['attempt-1', true, true, 1, true],
+      ['attempt-2', true, true, 1, true]
+    ]
+  );
   assert.deepEqual(
     shared.participants.map((p) => p.owner),
     enrollment.command.participants.map((p) => p.owner)
@@ -147,7 +155,7 @@ test('real shared enrollment, refused enrollment, both fault points, retry, cont
     assert.equal(entry.table, 'public.enrollment_slots');
   assert.deepEqual(
     report.observed.filter((v) => v.mode === 'fault').map((v) => v.faultOwner),
-    shared.participants.map((p) => p.owner)
+    enrollment.recipe.shared.branches.filter((b) => b.kind === 'success').flatMap((b) => b.participants)
   );
   assert.ok(report.observed.filter((o) => o.mode.startsWith('conflict-')).every((o) => o.trace.waited));
 });
@@ -182,12 +190,59 @@ test('an explicit manifest cannot justify reading a write-only participant table
     JSON.stringify(r.gaps)
   );
 });
-test('a different PostgreSQL isolation is a confirmed contract violation', async () => {
+test('an unused browse operation cannot justify additional read access for the real command', async () => {
+  const r = await verify((c) => {
+    c.grants += '; GRANT SELECT ON public.passes TO probe';
+    for (const object of ['table:public.passes', 'column:public.passes.id'])
+      c.expectedPrivileges.push({ role: 'probe', object, privilege: 'SELECT' });
+    const file = 'apps/api/src/modules/access/repository.ts';
+    c.files[file] = c.files[file].replace(
+      '    async save',
+      "    async browse() { return await sql.query('SELECT id FROM public.passes'); },\n    async save"
+    );
+  });
+  assert.equal(r.exit, 2);
+  assert.ok(r.observed.length >= 10);
+  assert.ok(
+    r.gaps.some((g) => g.reason.includes('New probe privilege') && g.reason.includes('public.passes')),
+    JSON.stringify(r.gaps)
+  );
+});
+test('a recipe without a bound command cannot extend the read-only observer scope', async () => {
+  const r = await verify((c) => {
+    c.extraRecipes['Access.browse'] = { ...c.recipe, observe: 'SELECT id FROM public.passes' };
+  });
+  assert.equal(r.exit, 2);
+  assert.ok(
+    r.gaps.some((g) => g.reason.includes('Unbound transaction recipe: Access.browse')),
+    JSON.stringify(r.gaps)
+  );
+});
+test('a single successful use case at a different PostgreSQL isolation is a confirmed violation', async () => {
   const r = await verify((c) => {
     c.command.isolation = 'repeatable read';
+    c.recipe.shared.branches = c.recipe.shared.branches.filter((b) => b.id !== 'another-attempt');
   });
   assert.equal(r.exit, 1, JSON.stringify(r.gaps));
   assert.ok(r.blocking.some((b) => b.reason.includes('isolation')));
+});
+test('a recovery query with the accepted SQL but a different attempt argument is a confirmed violation', async () => {
+  const r = await verify((c) => {
+    const file = 'apps/api/src/modules/registry/repository.ts';
+    c.files[file] = c.files[file].replace(
+      "SELECT id FROM public.enrollments WHERE id = $1', [id]",
+      "SELECT id FROM public.enrollments WHERE id = $1', ['enroll-1']"
+    );
+  });
+  assert.equal(r.exit, 1, JSON.stringify(r.gaps));
+  assert.ok(r.blocking.some((b) => b.reason.includes('did not identify this committed attempt')));
+  assert.deepEqual(
+    r.sharedCommands[0].recoveries.map((v) => [v.parameterMatches, v.rowMatches, v.rows]),
+    [
+      [true, true, 1],
+      [false, false, 0]
+    ]
+  );
 });
 test('a participant opened outside the coordinator is detected on the real command', async () => {
   const r = await verify((c) => {
@@ -250,21 +305,21 @@ test('a reviewed incoming-FK reset preserves every old seeded column on fresh Po
       candidateSql,
       transition: {
         baseGrants: '',
-        baseCommands: { Observe: previous },
+        baseCommands: { 'Fixture.observe': previous },
         baseSchemaFiles: ['old'],
         historyTables: [],
         expectedCatalog: readSchema(candidateSql).sha256,
         expectedPrivileges: []
       },
-      probes: { grants: '', commands: { Observe: updated } },
+      probes: { grants: '', commands: { 'Fixture.observe': updated } },
       files: { old },
-      inventory: { commands: [] },
+      inventory: { commands: [{ owner: 'Fixture', operation: 'observe' }] },
       ownership: { sites: [] }
     };
     const evidence = await inspectFixture(args);
-    assert.match(evidence.seeds.Observe, /^[a-f0-9]{64}$/);
+    assert.match(evidence.seeds['Fixture.observe'], /^[a-f0-9]{64}$/);
     assert.equal(candidateSql('SELECT count(*) FROM public.parent_probe'), '0');
-    args.probes.commands.Observe = {
+    args.probes.commands['Fixture.observe'] = {
       ...updated,
       reset: updated.reset.replace(
         'TRUNCATE public.child_probe',

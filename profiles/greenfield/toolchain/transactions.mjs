@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import ts from 'typescript';
 import { programFor, virtual } from './typescript-project.mjs';
 import { verifyShared } from './shared-transactions.mjs';
-import { inspectFixture } from './transaction-fixtures.mjs';
+import { inspectFixture, verifyObservedPrivileges } from './transaction-fixtures.mjs';
 const postgresImage = 'postgres@sha256:194e55feb2597b1465dbee81cc9fd8d204566cd2eb42c8d22fd6c931a38781b1';
 function docker(args, input, timeout = 90000) {
   const r = spawnSync('docker', args, {
@@ -374,6 +374,20 @@ export async function checkTransactions({
       }
       if (missingScopedWrite && blocking.length === initialViolations)
         gaps.push({ location, reason: id + ' has a write without an observed scoped session' });
+    }
+    if (fixtureEvidence) {
+      try {
+        await verifyObservedPrivileges({
+          probes,
+          inventory,
+          ownership,
+          schema: fixtureEvidence.schema,
+          observed,
+          expectedPrivileges: schemaTransition.expectedPrivileges
+        });
+      } catch (error) {
+        gaps.push({ location: 'UOW-01', reason: error.message });
+      }
     }
     for (const site of ownership.sites ?? [])
       if (site.effects.length && !coveredSites.has(site.location))

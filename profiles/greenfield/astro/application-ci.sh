@@ -14,6 +14,10 @@ git -C "$input/project" fetch -q --no-tags "$project" "$BASE:refs/heads/base" "$
 checker=()
 if [[ "$(node "$kit/start/schema.mjs" mode "$project" "$BASE")" == verified ]]; then
   node "$kit/start/setup.mjs" install-project "$input/checker" "$project" "$BASE"
+  if ! node "$kit/start/schema.mjs" plan "$input/project" "$BASE" "$HEAD" "$input/checker" > /dev/null; then
+    node -e 'console.log(JSON.stringify({base:process.env.BASE, head:process.env.HEAD, stage:"verify migration inputs", tasks:[], verdict:{exit:2,status:"incomplete"}}))' > "$result/application.json"
+    exit 2
+  fi
   checker=(-v "$input/checker:/checker:ro" -e HARNESS_CHECKER=/checker)
 fi
 worker=$(docker build --quiet "$kit/delivery/worker")

@@ -121,6 +121,11 @@ const poolAdapter = {
         const sql = args[0]?.text ?? args[0];
         const locations = sourceLocations();
         const event = { sql, locations, inCallback };
+        const isLookup = mode === 'retry' && inCallback && sql === recipe.shared.recoveryRead;
+        const recovery = recipe.shared.recovery;
+        const identity = isLookup ? branch.arguments[recovery.argumentIndex] : undefined;
+        const parameterMatches =
+          isLookup && (args[0]?.values ?? args[1])?.[recovery.parameterIndex] === identity;
         events.push(event);
         let work = client.query(...args);
         if (mode === 'conflict-contenderFirst' && inCallback && sql === conflict.at && !attempt) {
@@ -133,6 +138,13 @@ const poolAdapter = {
         }
         const result = await work;
         event.command = result.command;
+        if (isLookup && result.command === 'SELECT' && Array.isArray(result.rows)) {
+          event.recovery = {
+            parameterMatches,
+            rows: result.rows.length,
+            rowMatches: result.rows.length === 1 && result.rows[0][recovery.rowField] === identity
+          };
+        }
         if (inCallback || result.command === 'BEGIN') {
           const {
             rows: [row]

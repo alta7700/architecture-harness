@@ -125,10 +125,34 @@ async function inspectCommand(command, recipe, ownership, publicEntries, files) 
     !recipe.shared.recoveryRead
   )
     throw Error('Missing complete success and recovery expectations');
+  const recovery = recipe.shared.recovery;
+  if (
+    !recovery ||
+    !Number.isSafeInteger(recovery.argumentIndex) ||
+    recovery.argumentIndex < 0 ||
+    !Number.isSafeInteger(recovery.parameterIndex) ||
+    recovery.parameterIndex < 0 ||
+    typeof recovery.rowField !== 'string' ||
+    !/^[a-z_][a-z0-9_]*$/.test(recovery.rowField) ||
+    !targets.includes(recovery.table)
+  ) {
+    throw Error('Missing adopted attempt identity and recovery field');
+  }
+  const lookup = await sqlEffects(recipe.shared.recoveryRead);
+  if (!lookup.reads.includes(recovery.table) || lookup.effects.length || lookup.gaps.length) {
+    throw Error('Missing authoritative read of the accepted attempt table');
+  }
+  const attempts = [...new Set(successes.map((b) => b.arguments[recovery.argumentIndex]))];
+  if (
+    !attempts.length ||
+    !attempts.every((v) => (typeof v === 'string' && v.length > 0) || Number.isSafeInteger(v))
+  ) {
+    throw Error('Each recovery probe requires a stable attempt identity');
+  }
   for (const field of ['entry', 'adapter', 'transactions']) declaration(command[field], files);
   const useCase = declaration(command.useCase, files);
   if (!publicEntries[command.owner]?.includes(useCase.file)) throw Error('Missing owning public command');
-  return { specs, branches, successes, useCase };
+  return { specs, branches, successes, attempts, useCase };
 }
 
 export async function verifyShared({
@@ -152,7 +176,7 @@ export async function verifyShared({
     if (w.actor && w.owner && w.actor !== w.owner && command.participants?.some((p) => p.owner === w.actor))
       violation('Foreign write at ' + w.location + ' by ' + w.actor + ' in ' + w.table);
   }
-  const { specs, branches, successes, useCase } = await inspectCommand(
+  const { specs, branches, successes, attempts, useCase } = await inspectCommand(
     command,
     recipe,
     ownership,
@@ -178,6 +202,7 @@ export async function verifyShared({
       commandFirst: false,
       contenderFirst: false
     })),
+    recoveries: [],
     modes: []
   };
   const seenSites = new Set();
@@ -306,12 +331,37 @@ export async function verifyShared({
         violation('Lost commit reply reported a definitive outcome');
     } else if (mode === 'retry') {
       if (!isDeepStrictEqual(result.value, branch.result)) violation('Recovery returned the wrong outcome');
-      const readIndex = statements.findIndex((s) => s.sql === recipe.shared.recoveryRead);
-      if (
-        readIndex < 0 ||
-        statements.slice(0, readIndex).some((s) => ['INSERT', 'UPDATE', 'DELETE'].includes(s.command))
-      ) {
-        gap('No authoritative attempt lookup before recovery writes');
+      const readIndex = statements.findIndex(
+        (s) =>
+          s.sql === recipe.shared.recoveryRead &&
+          s.recovery &&
+          s.inCallback &&
+          s.session === begin.session &&
+          s.transaction === begin.transaction
+      );
+      if (readIndex < 0) {
+        gap('No observed authoritative attempt lookup during recovery');
+      } else {
+        const { parameterMatches, rowMatches, rows } = statements[readIndex].recovery;
+        const beforeWrites = !statements
+          .slice(0, readIndex)
+          .some(
+            (s) =>
+              ['INSERT', 'UPDATE', 'DELETE'].includes(s.command) ||
+              ownership.sites.some((site) => site.sql === s.sql && site.effects.length)
+          );
+        const identity = branch.arguments[recipe.shared.recovery.argumentIndex];
+        shared.recoveries.push({
+          branch: branch.id,
+          attempt: 'attempt-' + (attempts.indexOf(identity) + 1),
+          parameterMatches,
+          rowMatches,
+          rows,
+          beforeWrites
+        });
+        if (!parameterMatches || !rowMatches || rows !== 1)
+          violation('Recovery lookup did not identify this committed attempt');
+        if (!beforeWrites) violation('A write preceded the authoritative attempt lookup');
       }
     } else if (mode.startsWith('conflict-')) {
       shared.preconditions.find((p) => p.table === extra.table)[mode.slice('conflict-'.length)] =

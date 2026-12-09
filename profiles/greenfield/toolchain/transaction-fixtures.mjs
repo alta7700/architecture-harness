@@ -207,38 +207,70 @@ async function columnScope(sql, schema) {
   return { ...effects, selected: reads, inserted: inserts, tables };
 }
 
-async function authorizedObjects(probes, inventory, ownership, schema) {
-  const commands = inventory.commands;
-  const writable = new Set(
-    commands.flatMap((c) => c.participants?.flatMap((p) => p.writes) ?? c.writes ?? [])
-  );
-  const writes = [],
-    observers = [];
-  async function add(sql, scope) {
-    const required = await columnScope(sql, schema);
-    if (!required) throw Error('Unresolved SQL scope for new probe privileges');
-    scope.push(required);
-    return required;
-  }
-  for (const s of ownership.sites ?? []) {
-    if (s.sql && (s.reads?.length || s.effects.length)) await add(s.sql, writes);
-  }
-  for (const recipe of Object.values(probes.commands)) {
+// A detached read-only route can use a table that this command never needs.
+// Accepted recipe entries and static SQL form an upper bound. Only actual,
+// in-scope dispatch and independent observations justify added privileges.
+export async function verifyObservedPrivileges({
+  probes,
+  inventory,
+  ownership,
+  schema,
+  observed,
+  expectedPrivileges
+}) {
+  if (!expectedPrivileges.length) return;
+  const ids = new Set(inventory.commands.map((command) => command.owner + '.' + command.operation));
+  const production = new Set((ownership.sites ?? []).map((s) => s.sql));
+  const writerQueries = new Set(),
+    observerQueries = new Set();
+  for (const run of observed) {
+    if (!ids.has(run.command) || run.trace.failure) continue;
+    const recipe = probes.commands[run.command];
+    if (!recipe) continue;
     if (recipe.shared) {
       for (const [table, query] of Object.entries(recipe.shared.observations)) {
-        const scope = await add(query, observers);
-        if (!scope.reads.includes(table) || scope.effects.length)
-          throw Error('Invalid shared observer: ' + table);
+        if (Object.hasOwn(run.before, table) && Object.hasOwn(run.after, table)) observerQueries.add(query);
       }
-      for (const conflict of Object.values(recipe.shared.conflicts ?? {})) {
-        await add(conflict.sql, writes);
+      if (run.mode.startsWith('conflict-') && run.trace.waited) {
+        const conflict = recipe.shared.conflicts[run.table];
+        if (conflict) writerQueries.add(conflict.sql);
       }
-    } else {
-      const scope = await add(recipe.observe, observers);
-      if (scope.effects.length) throw Error('Unresolved observer scope');
+    } else if (Number.isSafeInteger(run.before) && Number.isSafeInteger(run.after)) {
+      observerQueries.add(recipe.observe);
+    }
+    if (
+      !['success', 'branch', 'retry', 'conflict-commandFirst', 'conflict-contenderFirst'].includes(run.mode)
+    )
+      continue;
+    const events = run.trace.events ?? run.trace.statements;
+    const begin = events.find((e) => e.command === 'BEGIN' && !e.inCallback);
+    if (!begin?.transaction) continue;
+    for (const event of events) {
+      if (
+        event.inCallback &&
+        !event.bypassedRunner &&
+        event.transaction === begin.transaction &&
+        event.session === begin.session &&
+        ['SELECT', 'INSERT', 'UPDATE', 'DELETE'].includes(event.command) &&
+        production.has(event.sql)
+      ) {
+        writerQueries.add(event.sql);
+      }
     }
   }
-  return ({ role, object, privilege }) => {
+  async function classify(queries, reader) {
+    const scopes = [];
+    for (const sql of queries) {
+      const required = await columnScope(sql, schema);
+      if (!required || (reader && required.effects.length))
+        throw Error('Unresolved observed SQL scope for new probe privileges');
+      scopes.push(required);
+    }
+    return scopes;
+  }
+  const writes = await classify(writerQueries, false),
+    observers = await classify(observerQueries, true);
+  function permitted({ role, object, privilege }) {
     const [kind, name] = object.split(':');
     if (!roles.includes(role) || !name) return false;
     const table = kind === 'column' ? name.split('.').slice(0, 2).join('.') : name;
@@ -246,7 +278,6 @@ async function authorizedObjects(probes, inventory, ownership, schema) {
     const scopes = role === 'probe_reader' ? observers : writes;
     if (kind === 'schema') {
       const needed = new Set(scopes.flatMap((s) => [...s.tables]));
-      if (role === 'probe') for (const target of writable) needed.add(target);
       return privilege === 'USAGE' && [...needed].some((t) => t.split('.')[0] === name);
     }
     if (kind === 'sequence') {
@@ -283,7 +314,12 @@ async function authorizedObjects(probes, inventory, ownership, schema) {
           (!column || a.columns?.includes(column))
       )
     );
-  };
+  }
+  const missing = expectedPrivileges.filter((privilege) => !permitted(privilege));
+  if (missing.length)
+    throw Error(
+      'New probe privilege lacks an observed command, conflict or observer: ' + missing.map(key).join(', ')
+    );
 }
 function seedQuery(schema) {
   const quote = (value) => '"' + value.replaceAll('"', '""') + '"';
@@ -326,6 +362,9 @@ export async function inspectFixture({
     typeof baseGrants !== 'string'
   )
     throw Error('Missing transaction fixture transition inputs');
+  const ids = new Set(inventory.commands.map((c) => c.owner + '.' + c.operation));
+  const unbound = Object.keys(probes.commands).find((id) => !ids.has(id));
+  if (unbound) throw Error('Unbound transaction recipe: ' + unbound);
   await verifyOldRecipes(baseCommands, probes.commands, JSON.parse(candidateSql(allForeignKeys)));
   await validateGrants(baseGrants, probes.grants);
   for (const path of baseSchemaFiles) {
@@ -386,9 +425,6 @@ export async function inspectFixture({
       'Effective probe privileges differ from the accepted delta: ' + JSON.stringify({ added, removed })
     );
   }
-  const permitted = await authorizedObjects(probes, inventory, ownership, schema);
-  if (!expectedPrivileges.every(permitted))
-    throw Error('New probe privilege lacks a participant, precondition or observer');
   return {
     schemaVersion: schema.version,
     businessSchemaSha256: schema.sha256,

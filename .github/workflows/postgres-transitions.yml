@@ -124,6 +124,25 @@ jobs:
       - run: npm ci --prefix profiles/greenfield/toolchain --ignore-scripts --no-audit --no-fund
       - run: npm ci --prefix examples/library --ignore-scripts --no-audit --no-fund
       - run: node --test profiles/greenfield/test/schema-transition.test.mjs profiles/greenfield/test/transactions-review/shared.test.mjs
+  unlisted:
+    needs: lifecycle
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services: *postgres
+    env: *database
+    steps:
+      - *checkout
+      - *node
+      - *download
+      - run: |
+          trial="$RUNNER_TEMP/inputs"
+          git clone --quiet "$trial/project.bundle" "$trial/consumer"
+          node profiles/greenfield/start/setup.mjs install-postgres "$RUNNER_TEMP/checker"
+          node profiles/greenfield/transitions/unlisted.mjs "$trial" "$RUNNER_TEMP/checker" "$RUNNER_TEMP/guard"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with: {name: unlisted-both-databases, path: '${{ runner.temp }}/guard/unlisted.json'}
   frontend-profiles:
     runs-on: ubuntu-latest
     timeout-minutes: 55
