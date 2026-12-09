@@ -7,9 +7,25 @@ import { jsonAt } from './project.mjs';
 export async function inspectLegacyObservers(project, base, installed) {
   const policy = jsonAt(project, base, '.architecture/project.json');
   const probes = jsonAt(project, base, policy.greenfield.transactionProbes);
+  const inventory = jsonAt(project, base, policy.greenfield.transactions);
   const { sqlEffects } = await import(pathToFileURL(join(installed.tools, 'sql-effects.mjs')));
+  return assessObservers(inventory, probes, sqlEffects);
+}
+
+export async function assessObservers(inventory, probes, sqlEffects) {
   const observations = [];
-  for (const [command, recipe] of Object.entries(probes.commands)) {
+  const expected = new Set(inventory.commands.map((item) => item.owner + '.' + item.operation));
+  if (!expected.size || expected.size !== inventory.commands.length)
+    throw Error('Empty or ambiguous UoW command inventory');
+  for (const command of new Set([...expected, ...Object.keys(probes.commands)])) {
+    const recipe = probes.commands[command];
+    if (!expected.has(command) || !recipe) {
+      observations.push({
+        command,
+        reasons: [recipe ? 'Unbound transaction recipe' : 'Missing transaction recipe'],
+      });
+      continue;
+    }
     if (recipe.shared) continue;
     const { effects, reads, gaps } = await sqlEffects(recipe.observe);
     const reasons = [...gaps];
@@ -20,6 +36,10 @@ export async function inspectLegacyObservers(project, base, installed) {
     }
     observations.push({ command, reasons });
   }
-  return { rule: 'UOW-01', stage: 'legacy observer compatibility', observations,
-    exit: observations.some(({ reasons }) => reasons.length) ? 2 : 0 };
+  return {
+    rule: 'UOW-01',
+    stage: 'legacy observer compatibility',
+    observations,
+    exit: observations.some(({ reasons }) => reasons.length) ? 2 : 0,
+  };
 }

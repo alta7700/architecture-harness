@@ -14,14 +14,23 @@ export function command(program, args, { cwd, env = process.env, input } = {}) {
 }
 
 export function git(project, args, options = {}) {
-  return command('git', ['--no-replace-objects', '-c', 'core.hooksPath=/dev/null', ...args], { cwd: project, ...options });
+  return command('git', ['--no-replace-objects', '-c', 'core.hooksPath=/dev/null', ...args], {
+    cwd: project,
+    ...options,
+  });
 }
 export function rev(project, ref) {
-  return git(project, ['rev-parse', '--verify', '--end-of-options', ref + '^{commit}']).toString().trim();
+  return git(project, ['rev-parse', '--verify', '--end-of-options', ref + '^{commit}'])
+    .toString()
+    .trim();
 }
 export function regularPath(path) {
-  if (typeof path !== 'string' || path.length > 1024 || !/^[\w.\-/]+$/.test(path) ||
-      path.split('/').some((part) => !part || ['.', '..', '.git'].includes(part.toLowerCase()))) {
+  if (
+    typeof path !== 'string' ||
+    path.length > 1024 ||
+    !/^[\w.\-/]+$/.test(path) ||
+    path.split('/').some((part) => !part || ['.', '..', '.git'].includes(part.toLowerCase()))
+  ) {
     throw Error('Invalid project path');
   }
   return path;
