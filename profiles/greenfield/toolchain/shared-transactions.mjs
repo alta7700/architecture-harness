@@ -118,15 +118,17 @@ async function inspectCommand(command, recipe, ownership, publicEntries, files) 
     )
       throw Error('A successful participant requires an observable committed effect');
   }
-  const successful = branches.find(
-    (b) => b.kind === 'success' && inputs.every((p) => b.participants.includes(p.owner))
-  );
-  if (!successful || !Object.hasOwn(recipe.shared, 'unknownResult') || !recipe.shared.recoveryRead)
+  const successes = branches.filter((b) => b.kind === 'success');
+  if (
+    !inputs.every((p) => successes.some((b) => b.participants.includes(p.owner))) ||
+    !Object.hasOwn(recipe.shared, 'unknownResult') ||
+    !recipe.shared.recoveryRead
+  )
     throw Error('Missing complete success and recovery expectations');
   for (const field of ['entry', 'adapter', 'transactions']) declaration(command[field], files);
   const useCase = declaration(command.useCase, files);
   if (!publicEntries[command.owner]?.includes(useCase.file)) throw Error('Missing owning public command');
-  return { specs, branches, successful, useCase };
+  return { specs, branches, successes, useCase };
 }
 
 export async function verifyShared({
@@ -146,7 +148,11 @@ export async function verifyShared({
   const id = command.owner + '.' + command.operation;
   const gap = (reason) => gaps.push({ location: id, reason });
   const violation = (reason) => blocking.push({ location: id, reason });
-  const { specs, branches, successful, useCase } = await inspectCommand(
+  for (const w of ownership.witnesses ?? []) {
+    if (w.actor && w.owner && w.actor !== w.owner && command.participants?.some((p) => p.owner === w.actor))
+      violation('Foreign write at ' + w.location + ' by ' + w.actor + ' in ' + w.table);
+  }
+  const { specs, branches, successes, useCase } = await inspectCommand(
     command,
     recipe,
     ownership,
@@ -196,9 +202,12 @@ export async function verifyShared({
     shared.modes.push({
       mode,
       branch: branch.id,
-      ...(extra.faultOwner ? { faultOwner: extra.faultOwner } : {})
+      ...(extra.faultOwner ? { faultOwner: extra.faultOwner } : {}),
+      ...(extra.table ? { table: extra.table } : {})
     });
     if (result.failure) {
+      if (['fault', 'before-commit', 'late'].includes(mode) && !isDeepStrictEqual(after, expectedState))
+        violation(mode + ' persisted an unexpected branch outcome');
       gap(mode + ': ' + result.failure);
       return;
     }
@@ -207,8 +216,8 @@ export async function verifyShared({
       if (
         !result.expiry ||
         !['during', 'after'].every((k) =>
-          specs.every(
-            (p) => result.expiry[k]?.[p.operation]?.refused && result.expiry[k][p.operation].dispatched === 0
+          Object.keys(recipe.shared.late).every(
+            (op) => result.expiry[k]?.[op]?.refused && result.expiry[k][op].dispatched === 0
           )
         )
       ) {
@@ -329,33 +338,37 @@ export async function verifyShared({
   }
   for (const site of specs.flatMap((p) => p.sites))
     if (!seenSites.has(site.location)) gap('Unobserved participant write at ' + site.location);
-  for (const p of specs) {
-    const success = observed.find(
-      (o) => o.command === id && o.mode === 'branch' && o.branch === successful.id
-    );
-    const writes = (success?.trace.events ?? []).flatMap((q) =>
-      p.sites.filter((s) => s.sql === q.sql && q.locations.includes(s.location))
-    );
-    const last = writes.at(-1);
-    if (!last) {
-      gap('No observed last participant write for ' + p.owner);
-      continue;
+  for (const successful of successes) {
+    for (const p of specs.filter((p) => successful.participants.includes(p.owner))) {
+      const success = observed.find(
+        (o) => o.command === id && o.mode === 'branch' && o.branch === successful.id
+      );
+      const writes = (success?.trace.events ?? []).flatMap((q) =>
+        p.sites.filter((s) => s.sql === q.sql && q.locations.includes(s.location))
+      );
+      const last = writes.at(-1);
+      if (!last) {
+        gap('No observed last participant write for ' + p.owner);
+        continue;
+      }
+      reset();
+      await check('fault', successful, recipe.shared.empty, {
+        faultOwner: p.owner,
+        faultSite: last,
+        occurrence: writes.filter((s) => s.sql === last.sql && s.location === last.location).length
+      });
     }
     reset();
-    await check('fault', successful, recipe.shared.empty, {
-      faultOwner: p.owner,
-      faultSite: last,
-      occurrence: writes.filter((s) => s.sql === last.sql && s.location === last.location).length
-    });
+    await check('before-commit', successful, recipe.shared.empty);
+    reset();
+    await check('lost-commit', successful, successful.state);
+    await check('retry', successful, successful.state);
   }
   reset();
-  await check('before-commit', successful, recipe.shared.empty);
-  reset();
-  await check('late', successful, recipe.shared.empty);
-  reset();
-  await check('lost-commit', successful, successful.state);
-  await check('retry', successful, successful.state);
+  await check('late', successes[0], recipe.shared.empty);
   for (const [table, conflict] of Object.entries(recipe.shared.conflicts ?? {})) {
+    const successful = conflict.branch ? successes.find((b) => b.id === conflict.branch) : successes[0];
+    if (!successful) throw Error('Missing success branch for precondition ' + table);
     for (const order of ['commandFirst', 'contenderFirst']) {
       const expected = conflict[order];
       if (!expected || !Object.hasOwn(expected, 'result') || !Object.hasOwn(expected, 'state'))

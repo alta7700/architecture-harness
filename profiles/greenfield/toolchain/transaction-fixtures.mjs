@@ -103,7 +103,11 @@ async function validateReset(sql) {
   }
   return rows;
 }
-async function verifyOldRecipes(base, next) {
+const allForeignKeys = `SELECT coalesce(json_agg(json_build_object(
+  'parent',pn.nspname||'.'||p.relname,'child',cn.nspname||'.'||c.relname)), '[]') FROM pg_constraint k
+  JOIN pg_class p ON p.oid=k.confrelid JOIN pg_namespace pn ON pn.oid=p.relnamespace
+  JOIN pg_class c ON c.oid=k.conrelid JOIN pg_namespace cn ON cn.oid=c.relnamespace WHERE k.contype='f'`;
+async function verifyOldRecipes(base, next, foreignKeys) {
   for (const [id, old] of Object.entries(base)) {
     const recipe = next[id];
     if (!recipe || !isDeepStrictEqual({ ...recipe, reset: old.reset }, old))
@@ -123,6 +127,13 @@ async function verifyOldRecipes(base, next) {
         !t.relations.every((r) => u.relations.some((s) => isDeepStrictEqual(r, s)))
       )
         throw Error('Original seed changed: ' + id);
+      const related = new Set(t.relations.map((r) => relationName(r.RangeVar)));
+      // Iterating the Set includes newly discovered transitive FK references.
+      for (const table of related)
+        for (const fk of foreignKeys) if (fk.parent === table) related.add(fk.child);
+      const requested = u.relations.map((r) => relationName(r.RangeVar)).sort();
+      if (!isDeepStrictEqual(requested, [...related].sort()))
+        throw Error('Fixture reset includes unrelated or missing FK tables: ' + id);
     }
   }
   for (const [id, recipe] of Object.entries(next)) if (!base[id]) await validateReset(recipe.reset);
@@ -209,6 +220,26 @@ async function authorizedObjects(probes, inventory, ownership, schema) {
     );
   };
 }
+function seedQuery(schema) {
+  const quote = (value) => '"' + value.replaceAll('"', '""') + '"';
+  const tables = schema.catalog.relations.map(({ name }) => {
+    if (!qualified.test(name)) throw Error('Unsupported original fixture relation: ' + name);
+    const columns = schema.catalog.columns.filter((c) => c.relation === name).map((c) => quote(c.name));
+    if (!columns.length) throw Error('Missing fixture columns: ' + name);
+    return (
+      "'" +
+      name +
+      "', (SELECT coalesce(jsonb_agg(to_jsonb(row) ORDER BY to_jsonb(row)::text COLLATE \"C\"),'[]') FROM (SELECT " +
+      columns.join(',') +
+      ' FROM ' +
+      name.split('.').map(quote).join('.') +
+      ') row)'
+    );
+  });
+  return (
+    'SELECT encode(sha256(convert_to(jsonb_build_object(' + tables.join(',') + ")::text, 'UTF8')), 'hex')"
+  );
+}
 export async function inspectFixture({
   transition,
   probes,
@@ -229,7 +260,7 @@ export async function inspectFixture({
     typeof baseGrants !== 'string'
   )
     throw Error('Missing transaction fixture transition inputs');
-  await verifyOldRecipes(baseCommands, probes.commands);
+  await verifyOldRecipes(baseCommands, probes.commands, JSON.parse(candidateSql(allForeignKeys)));
   await validateGrants(baseGrants, probes.grants);
   for (const path of baseSchemaFiles) {
     if (typeof files[path] !== 'string') throw Error('Missing original fixture schema: ' + path);
@@ -262,6 +293,21 @@ export async function inspectFixture({
   }
   if (baseGrants.trim()) baselineSql(baseGrants);
   const before = JSON.parse(baselineSql(aclQuery)).map(key);
+  const oldSchema = readSchema(baselineSql, historyTables);
+  const query = seedQuery(oldSchema);
+  const seeds = {};
+  for (const [id, previous] of Object.entries(baseCommands)) {
+    const witness = (sql, reset) =>
+      sql('BEGIN;' + reset + ';' + query + ';ROLLBACK')
+        .trim()
+        .split('\n')
+        .at(-1);
+    const expected = witness(baselineSql, previous.reset);
+    if (!/^[a-f0-9]{64}$/.test(expected) || expected !== witness(candidateSql, probes.commands[id].reset)) {
+      throw Error('Original command seed differs on candidate database: ' + id);
+    }
+    seeds[id] = expected;
+  }
   const schema = readSchema(candidateSql, historyTables);
   if (schema.sha256 !== (expectedCatalog?.sha256 ?? expectedCatalog))
     throw Error('Transaction fixture differs from the accepted business schema: ' + schema.sha256);
@@ -281,6 +327,8 @@ export async function inspectFixture({
     schemaVersion: schema.version,
     businessSchemaSha256: schema.sha256,
     addedPrivileges: added,
+    schema,
+    seeds,
     historyTables
   };
 }

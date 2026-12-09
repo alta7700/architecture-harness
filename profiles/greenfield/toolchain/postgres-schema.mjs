@@ -5,10 +5,16 @@ export function canonicalDigest(value) {
   function stable(entry) {
     if (Array.isArray(entry)) return entry.map(stable);
     if (entry && typeof entry === 'object')
-      return Object.fromEntries(Object.keys(entry).sort().map(key => [key, stable(entry[key])]));
+      return Object.fromEntries(
+        Object.keys(entry)
+          .sort()
+          .map((key) => [key, stable(entry[key])])
+      );
     return entry;
   }
-  return createHash('sha256').update(JSON.stringify(stable(value))).digest('hex');
+  return createHash('sha256')
+    .update(JSON.stringify(stable(value)))
+    .digest('hex');
 }
 
 export function qualifiedName(value) {
@@ -18,7 +24,7 @@ export function qualifiedName(value) {
 }
 
 function query(excludeTables) {
-  const hidden = excludeTables.map(name => "'" + qualifiedName(name) + "'").join(',');
+  const hidden = excludeTables.map((name) => "'" + qualifiedName(name) + "'").join(',');
   const objectName = "n.nspname || '.' || c.relname";
   const objects = {
     relations: `SELECT name, relkind, relpersistence, relrowsecurity, relforcerowsecurity, relispartition,
@@ -62,11 +68,29 @@ function query(excludeTables) {
       UNION ALL SELECT r.name || '.' || a.attname,'user-defined column type' FROM rel r
       JOIN pg_attribute a ON a.attrelid=r.oid AND a.attnum>0 AND NOT a.attisdropped
       JOIN pg_type t ON t.oid=a.atttypid WHERE t.typnamespace <> 'pg_catalog'::regnamespace
+      UNION ALL SELECT n.nspname || '.' || t.typname,'user-defined type' FROM pg_type t
+      JOIN local_ns n ON n.oid=t.typnamespace
+      WHERE t.typrelid=0 AND t.typelem=0
+      UNION ALL SELECT s.name,'standalone sequence' FROM objects s WHERE s.relkind='S' AND NOT EXISTS (
+        SELECT FROM pg_depend d WHERE d.classid='pg_class'::regclass AND d.objid=s.oid
+        AND d.refclassid='pg_class'::regclass AND d.refobjsubid>0 AND d.deptype IN ('a','i'))
+      UNION ALL SELECT n.nspname,'empty application namespace' FROM local_ns n WHERE n.nspname<>'public'
+        AND NOT EXISTS (SELECT FROM objects r WHERE r.relnamespace=n.oid)
+      UNION ALL SELECT extname,'extension' FROM pg_extension WHERE extname<>'plpgsql'
+      UNION ALL SELECT pg_describe_object(d.classid,d.objid,d.objsubid),'unclassified schema object'
+        FROM pg_depend d JOIN local_ns n ON n.oid=d.refobjid WHERE d.refclassid='pg_namespace'::regclass
+        AND d.classid NOT IN ('pg_class'::regclass,'pg_type'::regclass,'pg_proc'::regclass,
+          'pg_constraint'::regclass,'pg_extension'::regclass)
       UNION ALL SELECT p.oid::regprocedure::text,'user routine' FROM pg_proc p JOIN local_ns n ON n.oid=p.pronamespace
       UNION ALL SELECT e.evtname,'event trigger' FROM pg_event_trigger e`
   };
-  const collections = Object.entries(objects).map(([name, select]) =>
-    "'" + name + "', (SELECT coalesce(jsonb_agg(x ORDER BY to_jsonb(x)::text COLLATE \"C\"),'[]'::jsonb) FROM (" + select + ') x)'
+  const collections = Object.entries(objects).map(
+    ([name, select]) =>
+      "'" +
+      name +
+      "', (SELECT coalesce(jsonb_agg(x ORDER BY to_jsonb(x)::text COLLATE \"C\"),'[]'::jsonb) FROM (" +
+      select +
+      ') x)'
   );
   return `WITH local_ns AS (SELECT * FROM pg_namespace WHERE nspname !~ '^pg_' AND nspname<>'information_schema'),
     objects AS (SELECT c.*, ${objectName} AS name FROM pg_class c JOIN local_ns n ON n.oid=c.relnamespace),
@@ -75,11 +99,20 @@ function query(excludeTables) {
 }
 
 function snapshot(sql, queries) {
-  const commands = ['BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY', 'SET LOCAL search_path=pg_catalog', ...queries, 'COMMIT'];
-  return sql(commands.join(';')).trim().split('\n').map(line => JSON.parse(line));
+  const commands = [
+    'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY',
+    'SET LOCAL search_path=pg_catalog',
+    ...queries,
+    'COMMIT'
+  ];
+  return sql(commands.join(';'))
+    .trim()
+    .split('\n')
+    .map((line) => JSON.parse(line));
 }
 function receipt(catalog) {
-  if (catalog.unsupported.length) throw Error('Unsupported PostgreSQL catalog object: ' + JSON.stringify(catalog.unsupported));
+  if (catalog.unsupported.length)
+    throw Error('Unsupported PostgreSQL catalog object: ' + JSON.stringify(catalog.unsupported));
   return { version: 1, sha256: canonicalDigest({ version: 1, catalog }), catalog };
 }
 export function readSchema(sql, excludeTables = []) {
@@ -88,16 +121,34 @@ export function readSchema(sql, excludeTables = []) {
 }
 export function readSchemaEvidence(sql, histories) {
   if (!Array.isArray(histories) || !histories.length) throw Error('Missing PostgreSQL migration history');
-  const tables = histories.map(h => qualifiedName(h.table));
+  const tables = histories.map((h) => qualifiedName(h.table));
   const historySql = histories.map(({ table, columns }) => {
-    if (!Array.isArray(columns) || !columns.length || !columns.every(c => typeof c === 'string' && /^[a-z_][a-z0-9_]*$/.test(c)))
+    if (
+      !Array.isArray(columns) ||
+      !columns.length ||
+      !columns.every((c) => typeof c === 'string' && /^[a-z_][a-z0-9_]*$/.test(c))
+    )
       throw Error('Invalid migration journal columns');
-    const names = columns.map(c => '"' + c + '"').join(',');
-    const relation = table.split('.').map(c => '"' + c + '"').join('.');
-    return 'SELECT coalesce(jsonb_agg(h ORDER BY ' + names + "), '[]') FROM (SELECT " + names + ' FROM ' + relation + ') h';
+    const names = columns.map((c) => '"' + c + '"').join(',');
+    const relation = table
+      .split('.')
+      .map((c) => '"' + c + '"')
+      .join('.');
+    return (
+      'SELECT coalesce(jsonb_agg(h ORDER BY ' +
+      names +
+      "), '[]') FROM (SELECT " +
+      names +
+      ' FROM ' +
+      relation +
+      ') h'
+    );
   });
   const [server, full, business, ...applied] = snapshot(sql, [
-    "SELECT to_json(current_setting('server_version_num'))", query([]), query(tables), ...historySql
+    "SELECT to_json(current_setting('server_version_num'))",
+    query([]),
+    query(tables),
+    ...historySql
   ]);
   if (!/^18\d{4}$/.test(server)) throw Error('Expected supported PostgreSQL 18 catalog');
   return { server, full: receipt(full), business: receipt(business), applied };

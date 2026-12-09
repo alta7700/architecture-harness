@@ -86,13 +86,15 @@ jobs:
         run: bash profiles/greenfield/start/ci.sh "$RUNNER_TEMP/project" "$RUNNER_TEMP/checker" "$RUNNER_TEMP/report.json"
       - if: matrix.job == 'application'
         run: bash profiles/greenfield/astro/application-ci.sh "$RUNNER_TEMP/project" "$RUNNER_TEMP/app"
+      - if: always() && matrix.job == 'application'
+        run: cp "$RUNNER_TEMP/app/application.json" "$RUNNER_TEMP/application.json"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
           name: 'schema-${{ matrix.job }}'
           path: |
             ${{ runner.temp }}/report.json
-            ${{ runner.temp }}/app/application.json
+            ${{ runner.temp }}/application.json
           if-no-files-found: error
   join:
     needs: project
@@ -109,7 +111,8 @@ jobs:
       - run: |
           export HARNESS_CHECKER="$RUNNER_TEMP/checker"
           node profiles/greenfield/start/setup.mjs install-project "$HARNESS_CHECKER" "$RUNNER_TEMP/project" "$BASE"
-          node profiles/greenfield/astro/join.mjs "$RUNNER_TEMP/project" "$BASE" "$HEAD" application/app/application.json architecture/report.json | tee joined.json
+          node profiles/greenfield/astro/join.mjs "$RUNNER_TEMP/project" "$BASE" "$HEAD" application/application.json architecture/report.json > joined.json
+          cat joined.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with: { name: schema-joined, path: joined.json }
   postgres-controls:
@@ -139,4 +142,23 @@ jobs:
           node profiles/greenfield/astro/rehearse.mjs --out "$trial" --checker "$checker" --layout "${{ matrix.layout }}" --prepare-only
           base=$(jq -r .base "$trial/history.json")
           node profiles/greenfield/start/schema.mjs prepare "$trial/consumer" "$base" "$base" "$checker" > "$RUNNER_TEMP/db.json"
-          node profiles/greenfield/astro/rehearse.mjs --out "$trial" --checker "$checker" --layout "${{ matrix.layout }}" --cases baseline,style
+          node profiles/greenfield/astro/rehearse.mjs --out "$trial" --checker "$checker" --layout "${{ matrix.layout }}" --cases baseline,style,sdk-stale
+          export BASE="$base" HEAD="$(jq -r '.states.style' "$trial/history.json")"
+          export HARNESS_CHECKER="$checker"
+          psql "$HARNESS_POSTGRES_URL" -Xqw -v ON_ERROR_STOP=1 -c 'CREATE DATABASE frontend_app_test'
+          export DATABASE_URL="postgresql://postgres:fixture@127.0.0.1:5432/frontend_app_test"
+          bash profiles/greenfield/astro/application-ci.sh "$trial/consumer" "$RUNNER_TEMP/application"
+          mkdir "$RUNNER_TEMP/served"
+          tar -xf "$RUNNER_TEMP/application/site.tar" -C "$RUNNER_TEMP/served"
+          git clone --quiet --bare "$trial/consumer" "$RUNNER_TEMP/join.git"
+          node profiles/greenfield/astro/join.mjs "$RUNNER_TEMP/join.git" "$BASE" "$HEAD" "$RUNNER_TEMP/application/application.json" "$trial/style.json" "$RUNNER_TEMP/served" > "$RUNNER_TEMP/joined.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: 'postgres-frontend-${{ matrix.layout }}'
+          path: |
+            ${{ runner.temp }}/trial/baseline.json
+            ${{ runner.temp }}/trial/style.json
+            ${{ runner.temp }}/trial/sdk-stale.json
+            ${{ runner.temp }}/application/application.json
+            ${{ runner.temp }}/joined.json

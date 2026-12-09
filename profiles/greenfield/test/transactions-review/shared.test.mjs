@@ -12,6 +12,7 @@ import { acceptedLibrary } from '../library-profile/accepted-library.mjs';
 const tools =
   process.env.HARNESS_GREENFIELD_TOOLS ?? fileURLToPath(new URL('../../toolchain/', import.meta.url));
 const { readSchema } = await import(pathToFileURL(resolve(tools, 'postgres-schema.mjs')));
+const { inspectFixture } = await import(pathToFileURL(resolve(tools, 'transaction-fixtures.mjs')));
 const { inspectWriteSites } = await import(pathToFileURL(resolve(tools, 'write-sites.mjs')));
 const library = acceptedLibrary();
 const text = (path) => readFileSync(new URL(path, library), 'utf8');
@@ -24,7 +25,7 @@ const manifests = Object.fromEntries(
 );
 const docker = (args, input) => execFileSync('docker', args, { input, encoding: 'utf8' }).trim();
 const image = 'postgres@sha256:194e55feb2597b1465dbee81cc9fd8d204566cd2eb42c8d22fd6c931a38781b1';
-async function schemaDigest() {
+async function withPostgres(work) {
   const db = docker([
     'run',
     '--rm',
@@ -35,8 +36,12 @@ async function schemaDigest() {
     image
   ]);
   try {
-    const sql = (input) =>
-      docker(['exec', '-i', db, 'psql', '-XAtqw', '-v', 'ON_ERROR_STOP=1', '-U', 'postgres'], input);
+    const connection = (database) => (input) =>
+      docker(
+        ['exec', '-i', db, 'psql', '-XAtqw', '-v', 'ON_ERROR_STOP=1', '-U', 'postgres', '-d', database],
+        input
+      );
+    const sql = connection('postgres');
     for (let i = 0; ; i++) {
       if (docker(['exec', db, 'cat', '/proc/1/comm']) === 'postgres') {
         try {
@@ -46,13 +51,15 @@ async function schemaDigest() {
       if (i > 100) throw Error('Fresh independent PostgreSQL failed to start');
       await setTimeout(100);
     }
-    sql(enrollment.sql);
-    return readSchema(sql).sha256;
+    return await work(sql, connection);
   } finally {
     docker(['stop', '-t', '1', db]);
   }
 }
-const digest = await schemaDigest();
+const digest = await withPostgres((sql) => {
+  sql(enrollment.sql);
+  return readSchema(sql).sha256;
+});
 function copy(input) {
   return structuredClone(input);
 }
@@ -125,11 +132,25 @@ test('real shared enrollment, refused enrollment, both fault points, retry, cont
   );
   assert.equal(report.schemaTransition.businessSchemaSha256, digest);
   assert.equal(report.observed.length, 10);
+  const [shared] = report.sharedCommands;
+  assert.deepEqual(
+    shared.participants.map((p) => p.owner),
+    enrollment.command.participants.map((p) => p.owner)
+  );
+  assert.deepEqual(shared.preconditions, [
+    { table: 'public.enrollment_slots', commandFirst: true, contenderFirst: true }
+  ]);
+  for (const entry of report.observed.filter((v) => v.mode.startsWith('conflict-')))
+    assert.equal(entry.table, 'public.enrollment_slots');
+  assert.deepEqual(
+    report.observed.filter((v) => v.mode === 'fault').map((v) => v.faultOwner),
+    shared.participants.map((p) => p.owner)
+  );
   assert.ok(report.observed.filter((o) => o.mode.startsWith('conflict-')).every((o) => o.trace.waited));
 });
 test('retaining a declared table without a concurrency observation is incomplete', async () => {
   const r = await verify((c) => {
-    delete c.recipe.shared.conflicts['public.enrollment_slots'];
+    c.command.preconditions.push('public.passes');
   });
   assert.equal(r.exit, 2);
   assert.ok(r.gaps.some((g) => g.reason.includes('two-session')));
@@ -147,11 +168,9 @@ test('widening an old grant on a future table is observed even if the statement 
 });
 test('a different PostgreSQL isolation is a confirmed contract violation', async () => {
   const r = await verify((c) => {
-    c.files[infra + 'transactions.ts'] = c.files[infra + 'transactions.ts'].replace(
-      'READ COMMITTED',
-      'REPEATABLE READ'
-    );
+    c.command.isolation = 'repeatable read';
   });
+  assert.equal(r.exit, 1, JSON.stringify(r.gaps));
   assert.ok(r.blocking.some((b) => b.reason.includes('isolation')));
 });
 test('a participant opened outside the coordinator is detected on the real command', async () => {
@@ -190,4 +209,52 @@ test('schema and ACL verification detect changes outside the accepted old fixtur
   });
   assert.equal(r.exit, 2);
   assert.ok(r.gaps.some((g) => g.reason.includes('Original seed')));
+});
+
+test('a reviewed incoming-FK reset preserves every old seeded column on fresh PostgreSQL databases', async () => {
+  await withPostgres(async (sql, connection) => {
+    sql('CREATE ROLE probe; CREATE ROLE probe_reader');
+    sql('CREATE DATABASE base_seed');
+    sql('CREATE DATABASE upgraded_seed');
+    const baselineSql = connection('base_seed'),
+      candidateSql = connection('upgraded_seed');
+    const old = 'CREATE TABLE public.parent_probe(id integer primary key, label text not null)';
+    candidateSql(old);
+    candidateSql(
+      'CREATE TABLE public.child_probe(id integer primary key, parent integer references public.parent_probe(id)); CREATE TABLE public.unrelated_probe(id integer)'
+    );
+    const reset = "TRUNCATE public.parent_probe; INSERT INTO public.parent_probe VALUES (7,'preserved')";
+    const previous = { reset, observe: 'SELECT count(*) FROM public.parent_probe' };
+    const updated = {
+      ...previous,
+      reset: reset.replace('TRUNCATE public.parent_probe', 'TRUNCATE public.child_probe, public.parent_probe')
+    };
+    const args = {
+      baselineSql,
+      candidateSql,
+      transition: {
+        baseGrants: '',
+        baseCommands: { Observe: previous },
+        baseSchemaFiles: ['old'],
+        historyTables: [],
+        expectedCatalog: readSchema(candidateSql).sha256,
+        expectedPrivileges: []
+      },
+      probes: { grants: '', commands: { Observe: updated } },
+      files: { old },
+      inventory: { commands: [] },
+      ownership: { sites: [] }
+    };
+    const evidence = await inspectFixture(args);
+    assert.match(evidence.seeds.Observe, /^[a-f0-9]{64}$/);
+    assert.equal(candidateSql('SELECT count(*) FROM public.parent_probe'), '0');
+    args.probes.commands.Observe = {
+      ...updated,
+      reset: updated.reset.replace(
+        'TRUNCATE public.child_probe',
+        'TRUNCATE public.unrelated_probe,public.child_probe'
+      )
+    };
+    await assert.rejects(inspectFixture(args), /unrelated or missing FK tables/);
+  });
 });

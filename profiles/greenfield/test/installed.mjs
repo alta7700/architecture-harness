@@ -252,8 +252,10 @@ try {
   manifest.scripts.contracts = 'echo replaced';
   json(app, 'package.json', manifest);
   const altered = commit(app, 'Attempt unapproved tooling, script and scope changes in the fixture');
-  const drift = run('policy-drift', args(altered), 1);
+  const drift = run('policy-drift', args(altered), 2);
   for (const p of [projectFile, 'package.json']) assert.ok(drift.verdict.blocking.includes('GOV-01:' + p));
+  assert.ok(drift.verdict.incomplete.some((reason) => reason.includes('authorized project policy')));
+  for (const runtime of ['transactions', 'contracts', 'graph']) assert.equal(drift.evidence[runtime], undefined);
   git(app, 'switch', '--quiet', '--detach', approval);
   const rule = 'apps/api/src/modules/storage/domain/shelf.ts';
   put(app, rule, "import '../infrastructure/postgres-shelf.ts';\n" + read(app, rule));

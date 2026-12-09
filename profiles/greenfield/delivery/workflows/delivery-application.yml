@@ -26,6 +26,7 @@ jobs:
           repository: alta7700/architecture-harness
           ref: HARNESS_KIT_REVISION
           path: kit
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:

@@ -1,22 +1,27 @@
 import { parse } from 'libpg-query';
 import { qualifiedName } from './postgres-schema.mjs';
 
-const types = new Set(('int2 int4 int8 numeric float4 float8 bool text varchar bpchar bytea date time timetz ' +
-  'timestamp timestamptz uuid json jsonb').split(' '));
+const types = new Set(
+  (
+    'int2 int4 int8 numeric float4 float8 bool text varchar bpchar bytea date time timetz ' +
+    'timestamp timestamptz uuid json jsonb'
+  ).split(' ')
+);
 const checkOperators = new Set(['=', '<>', '<', '<=', '>', '>=']);
 
 function fields(node, allowed) {
   const keys = new Set(allowed.split(' ').concat('location'));
-  const unknown = Object.keys(node).find(key => !keys.has(key));
+  const unknown = Object.keys(node).find((key) => !keys.has(key));
   if (unknown) throw Error('Unsupported PostgreSQL DDL field ' + unknown);
 }
 function name(value) {
-  if (typeof value !== 'string' || !/^[a-z_][a-z0-9_]{0,62}$/.test(value)) throw Error('Unsupported SQL identifier');
+  if (typeof value !== 'string' || !/^[a-z_][a-z0-9_]{0,62}$/.test(value))
+    throw Error('Unsupported SQL identifier');
   return value;
 }
 function strings(nodes) {
   if (!Array.isArray(nodes)) throw Error('Expected identifiers');
-  return nodes.map(entry => name(entry.String?.sval));
+  return nodes.map((entry) => name(entry.String?.sval));
 }
 function relation(ref) {
   fields(ref, 'schemaname relname inh relpersistence');
@@ -47,21 +52,28 @@ function expression(expr) {
   }
   if (expr?.BoolExpr) {
     fields(expr.BoolExpr, 'boolop args');
-    if (!['AND_EXPR', 'OR_EXPR', 'NOT_EXPR'].includes(expr.BoolExpr.boolop)) throw Error('Unsupported boolean expression');
+    if (!['AND_EXPR', 'OR_EXPR', 'NOT_EXPR'].includes(expr.BoolExpr.boolop))
+      throw Error('Unsupported boolean expression');
     expr.BoolExpr.args.forEach(expression);
     return;
   }
   if (expr?.NullTest) {
     fields(expr.NullTest, 'arg nulltesttype');
-    if (!['IS_NULL', 'IS_NOT_NULL'].includes(expr.NullTest.nulltesttype)) throw Error('Unsupported null test');
+    if (!['IS_NULL', 'IS_NOT_NULL'].includes(expr.NullTest.nulltesttype))
+      throw Error('Unsupported null test');
     return expression(expr.NullTest.arg);
   }
   throw Error('Unsupported PostgreSQL CHECK expression');
 }
 function constraint(c) {
   const allowed = {
-    CONSTR_NULL: '', CONSTR_NOTNULL: '', CONSTR_DEFAULT: 'raw_expr', CONSTR_CHECK: 'raw_expr',
-    CONSTR_IDENTITY: 'generated_when', CONSTR_PRIMARY: 'keys', CONSTR_UNIQUE: 'keys',
+    CONSTR_NULL: '',
+    CONSTR_NOTNULL: '',
+    CONSTR_DEFAULT: 'raw_expr',
+    CONSTR_CHECK: 'raw_expr',
+    CONSTR_IDENTITY: 'generated_when',
+    CONSTR_PRIMARY: 'keys',
+    CONSTR_UNIQUE: 'keys',
     CONSTR_FOREIGN: 'pktable pk_attrs fk_attrs fk_matchtype fk_upd_action fk_del_action'
   };
   if (!c || !Object.hasOwn(allowed, c.contype)) throw Error('Unsupported PostgreSQL constraint');
@@ -70,12 +82,13 @@ function constraint(c) {
   if (c.keys) strings(c.keys);
   if (c.contype === 'CONSTR_CHECK') expression(c.raw_expr);
   if (c.contype === 'CONSTR_DEFAULT') literal(c.raw_expr);
-  if (c.contype === 'CONSTR_IDENTITY' && !['a','d'].includes(c.generated_when)) throw Error('Unsupported identity');
+  if (c.contype === 'CONSTR_IDENTITY' && !['a', 'd'].includes(c.generated_when))
+    throw Error('Unsupported identity');
   if (c.contype === 'CONSTR_FOREIGN') {
     relation(c.pktable);
     if (c.pk_attrs) strings(c.pk_attrs);
     if (c.fk_attrs) strings(c.fk_attrs);
-    if (!['a','r'].includes(c.fk_upd_action) || !['a','r'].includes(c.fk_del_action))
+    if (!['a', 'r'].includes(c.fk_upd_action) || !['a', 'r'].includes(c.fk_del_action))
       throw Error('Expected a non-cascading foreign key');
   }
 }
@@ -95,7 +108,10 @@ function column(c) {
 export async function additiveSql(sql, newTables = new Set(), existingTables = new Set()) {
   // The pinned runner slices SQL at line-oriented migration markers. Restrict its input to one up section.
   const markers = [...sql.matchAll(/^\s*--[\s-]*(up|down)\s+migration/gim)];
-  if (markers.length && (markers.length !== 1 || markers[0].index !== 0 || markers[0][1].toLowerCase() !== 'up'))
+  if (
+    markers.length &&
+    (markers.length !== 1 || markers[0].index !== 0 || markers[0][1].toLowerCase() !== 'up')
+  )
     throw Error('Expected one additive SQL migration section');
   const { stmts } = await parse(sql);
   if (!stmts.length) throw Error('Empty migration');

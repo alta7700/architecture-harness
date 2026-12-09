@@ -11,7 +11,9 @@ git init -q --bare "$work/input"
 git -C "$work/input" fetch -q --no-tags "$source_project" \
   "$SOURCE:refs/heads/candidate" "$POLICY:refs/heads/policy" "$BASE:refs/heads/base"
 checker=()
-if [[ "$(node "$kit/../start/schema.mjs" mode "$source_project" "$POLICY")" == verified ]]; then
+schema_mode=$(node "$kit/../start/schema.mjs" mode "$source_project" "$POLICY")
+if [[ "$schema_mode" == verified ]]; then
+  test "$BASE" = "$POLICY" || { echo "The application and schema jobs must use the same admitted base." >&2; exit 2; }
   node "$kit/../start/setup.mjs" install-project "$work/checker" "$source_project" "$POLICY"
   export HARNESS_CHECKER="$work/checker"
   node "$kit/../start/schema.mjs" plan "$source_project" "$POLICY" "$SOURCE" "$HARNESS_CHECKER" > /dev/null

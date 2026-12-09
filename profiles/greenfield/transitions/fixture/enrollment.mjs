@@ -52,7 +52,7 @@ const recipe = {
     empty,
     unknownResult: { status: 'unknown' },
     recoveryRead: 'SELECT id FROM public.enrollments WHERE id = $1',
-    late: { register: ['late-id'], issue: ['late-id'] },
+    late: { register: ['late-id'], issue: ['late-id'], exists: ['late-id'], isOpen: [] },
     observations: {
       [registrations]: 'SELECT id FROM public.enrollments ORDER BY id',
       [passes]: 'SELECT id FROM public.passes ORDER BY id'

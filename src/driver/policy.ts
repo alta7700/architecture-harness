@@ -184,6 +184,11 @@ export function resolvePolicy(
   if (policy.runnerLock !== lockFile)
     throw Error('A different runner lock requires adoption of a new origin');
   validate(policy, adoption);
+  if (transition?.mode === 'baseline' && transition.files.has(policyFile)) {
+    const future: Policy = JSON.parse(transition.files.get(policyFile)!.toString());
+    validate(future, adoption);
+    greenfieldInputs(future);
+  }
   if (isGreenfield(policy.profile)) {
     for (const p of greenfieldInputs(policy))
       if (!overrides.has(p)) throw Error('New greenfield input needs scoped adoption: ' + p);

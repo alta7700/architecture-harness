@@ -111,14 +111,17 @@ async function check() {
       record('ownership', () =>
         projectOwnership(head, effective.policy, identity, required, effective.overrides)
       );
-      if (policyFindings.some(f => f.severity === 'error') || problems.length)
+      if (policyFindings.some((f) => f.severity === 'error') || problems.length)
         throw Error('Candidate execution requires an authorized project policy');
       const schema = await postgresPlan(base, head, effective);
       evidence.schema = schema.receipt;
       try {
         evidence.database = await observePostgres(schema);
         if (schema.candidate)
-          evidence.migrationQualification = await schema.migrationRunner.qualifyMigration(schema.qualification, process.env.HARNESS_POSTGRES_URL);
+          evidence.migrationQualification = await schema.migrationRunner.qualifyMigration(
+            schema.qualification,
+            process.env.HARNESS_POSTGRES_URL
+          );
       } catch (error) {
         problems.push('PostgreSQL: ' + (error instanceof Error ? error.message : String(error)));
       }

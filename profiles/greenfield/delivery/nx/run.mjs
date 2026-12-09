@@ -210,7 +210,10 @@ async function run() {
   report.protectedChanges = protectedPaths(base);
   report.policyMismatches =
     acceptedPolicy === base ? report.protectedChanges : protectedPaths(acceptedPolicy);
-  if (resolved) report.policyMismatches = report.policyMismatches.filter(file => !resolved.approvedPaths.includes(file));
+  if (resolved)
+    report.policyMismatches = report.policyMismatches.filter(
+      (file) => !resolved.approvedPaths.includes(file)
+    );
   if (report.policyMismatches.length)
     throw Error(
       'Candidate differs from the accepted verification policy: ' + report.policyMismatches.join(', ')
@@ -225,15 +228,16 @@ async function run() {
   const inputs = report.changedFiles.filter((file) => !match(file, policy.documentation));
   const uncached = isolated || Boolean(resolved && (values.full || resolved.schema.transition));
   report.uncached = uncached;
-  let fallback = (values.full || resolved?.schema.transition)
-    ? 'Complete application requested for the candidate tree'
-    : report.protectedChanges.length
-      ? 'Protected settings changed since the comparison base and match the accepted policy revision'
-      : !report.mergeBase
-        ? 'Comparison history has no unique merge base'
-        : unclassified.length
-          ? 'Shared or unclassified inputs: ' + unclassified.join(', ')
-          : '';
+  let fallback =
+    values.full || resolved?.schema.transition
+      ? 'Complete application requested for the candidate tree'
+      : report.protectedChanges.length
+        ? 'Protected settings changed since the comparison base and match the accepted policy revision'
+        : !report.mergeBase
+          ? 'Comparison history has no unique merge base'
+          : unclassified.length
+            ? 'Shared or unclassified inputs: ' + unclassified.join(', ')
+            : '';
   if (!fallback && inputs.length === 0) {
     report.mode = 'none';
     report.tasks = [];
@@ -266,9 +270,10 @@ async function run() {
       const directory = join(cwd, dirname(manifest));
       writableDirectory(join(directory, 'node_modules/.vite-temp'));
       if (manifest !== 'package.json') writableDirectory(join(directory, 'dist'));
-      const pkg = JSON.parse(readFileSync(join(cwd,manifest),'utf8'));
+      const pkg = JSON.parse(readFileSync(join(cwd, manifest), 'utf8'));
       if (policy.storefrontEvidenceTarget && (pkg.dependencies?.astro || pkg.devDependencies?.astro)) {
-        for(const cache of ['.astro','node_modules/.astro','node_modules/.vite']) writableDirectory(join(directory,cache));
+        for (const cache of ['.astro', 'node_modules/.astro', 'node_modules/.vite'])
+          writableDirectory(join(directory, cache));
       }
     }
     checked(process.execPath, [

@@ -56,11 +56,15 @@ export function bind(project, installation, layout) {
   probes.grants += ' GRANT USAGE ON SCHEMA catalog TO probe; GRANT UPDATE (title) ON catalog.books TO probe;';
   write('.architecture/transaction-probes.json', probes);
   const own = read('.architecture/ownership.json');
-  const installed = JSON.parse(readFileSync(join(installation,'node_modules/architecture-harness/package.json')));
-  if (installed.version === '0.3.0') own.databaseSchema = {
-    version:1,schemaSha256:'62d2ce79419d9e22cdbb5fcc734fa74db4d9fbf1df5736d29faef019c38d1269',
-    businessSchemaSha256:'543e5477dfc4064cbe7238e98f12d10c3996c8628d473a9e8e8cbc97d0ed9a0b'
-  };
+  const installed = JSON.parse(
+    readFileSync(join(installation, 'node_modules/architecture-harness/package.json'))
+  );
+  if (installed.version === '0.3.0')
+    own.databaseSchema = {
+      version: 1,
+      schemaSha256: '62d2ce79419d9e22cdbb5fcc734fa74db4d9fbf1df5736d29faef019c38d1269',
+      businessSchemaSha256: '543e5477dfc4064cbe7238e98f12d10c3996c8628d473a9e8e8cbc97d0ed9a0b'
+    };
   if (!own.externals?.includes('node:crypto')) {
     if (Array.isArray(own.externals)) own.externals.push('node:crypto');
   }

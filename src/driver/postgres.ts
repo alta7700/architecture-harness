@@ -36,7 +36,8 @@ function migrationEntries(snapshot: Snapshot, directory: string, inputs: string[
     if (!entry) continue;
     const bytes = snapshot.read(path);
     entries[path] = {
-      mode: entry.mode, sha256: createHash('sha256').update(bytes).digest('hex'),
+      mode: entry.mode,
+      sha256: createHash('sha256').update(bytes).digest('hex'),
       content: new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes)
     };
   }
@@ -46,51 +47,104 @@ function migrationEntries(snapshot: Snapshot, directory: string, inputs: string[
 export async function postgresPlan(base: Snapshot, head: Snapshot, effective: Effective) {
   ancestor(base.commit, head.commit);
   const config = effective.policy.greenfield;
-  if (!config || !isGreenfield(effective.policy.profile)) throw Error('Expected a greenfield PostgreSQL project');
+  if (!config || !isGreenfield(effective.policy.profile))
+    throw Error('Expected a greenfield PostgreSQL project');
   const pin = verifyInstallation(base.read('.architecture/runner.json'));
   const root = realpathSync(process.env.HARNESS_GREENFIELD_TOOLS ?? '');
-  if (!isDeepStrictEqual(greenfieldToolchain(root), config.toolchain)) throw Error('PostgreSQL toolchain pin mismatch');
+  if (!isDeepStrictEqual(greenfieldToolchain(root), config.toolchain))
+    throw Error('PostgreSQL toolchain pin mismatch');
   const tools = await import(pathToFileURL(join(root, 'postgres-migrations.mjs')).href);
   const migrationRunner = await import(pathToFileURL(join(root, 'postgres-qualification.mjs')).href);
   const installed = JSON.parse(readFileSync(join(root, 'npm-shrinkwrap.json'), 'utf8'));
   const projectLock = base.json('package-lock.json');
   const migrator = 'node_modules/node-pg-migrate';
-  if (!installed.packages[migrator]?.integrity || projectLock.packages?.[migrator]?.integrity !== installed.packages[migrator].integrity)
+  if (
+    !installed.packages[migrator]?.integrity ||
+    projectLock.packages?.[migrator]?.integrity !== installed.packages[migrator].integrity
+  )
     throw Error('The project and checker must pin the same PostgreSQL migrator');
   const ownership = JSON.parse(effective.overrides.get(config.ownership)!.toString());
   const baseOwnership = base.json(config.ownership);
   const migrations = base.json('.architecture/migrations.json');
   const directory: string = tools.inferMigrationDirectory(migrations);
   const paths = [...Object.keys(baseOwnership.migrations), ...Object.keys(ownership.migrations)];
-  const baseEntries = migrationEntries(base, directory, paths), headEntries = migrationEntries(head, directory, paths);
+  const baseEntries = migrationEntries(base, directory, paths),
+    headEntries = migrationEntries(head, directory, paths);
   const active = effective.transition;
   const candidate = active?.mode === 'candidate' ? active : null;
-  const retired = adoptedTransition(base);
+  adoptedTransition(base);
   if (active?.mode === 'baseline') {
     const projected = { ...baseEntries };
     for (const migration of active.migrationAdditions) {
-      projected[migration.path] = { mode: '100644', sha256: migration.sha256, content: active.files.get(migration.path)!.toString() };
+      projected[migration.path] = {
+        mode: '100644',
+        sha256: migration.sha256,
+        content: active.files.get(migration.path)!.toString()
+      };
     }
     const future = JSON.parse(active.files.get(config.ownership)!.toString());
-    await tools.verifyMigrationPlan({base:baseEntries, head:projected, migrations, baseOwnership, ownership:future, transition:active});
+    await tools.verifyMigrationPlan({
+      base: baseEntries,
+      head: projected,
+      migrations,
+      baseOwnership,
+      ownership: future,
+      transition: active
+    });
   }
   const transition = candidate;
   const catalog = candidate?.catalog ?? ownership.databaseSchema;
-  if (!catalog || catalog.version !== 1 || ![catalog.schemaSha256,catalog.businessSchemaSha256].every((s:unknown) => typeof s === 'string' && /^[a-f0-9]{64}$/.test(s)))
+  if (
+    !catalog ||
+    catalog.version !== 1 ||
+    ![catalog.schemaSha256, catalog.businessSchemaSha256].every(
+      (s: unknown) => typeof s === 'string' && /^[a-f0-9]{64}$/.test(s)
+    )
+  )
     throw Error('Missing reviewed version 1 PostgreSQL catalog fingerprints');
-  const headPlan: Plan = await tools.verifyMigrationPlan({ base: baseEntries, head: headEntries, baseOwnership, ownership, migrations, transition });
+  const headPlan: Plan = await tools.verifyMigrationPlan({
+    base: baseEntries,
+    head: headEntries,
+    baseOwnership,
+    ownership,
+    migrations,
+    transition
+  });
   const basePlan: Plan = candidate
-    ? await tools.verifyMigrationPlan({ base: baseEntries, head: baseEntries, baseOwnership, ownership: baseOwnership, migrations })
+    ? await tools.verifyMigrationPlan({
+        base: baseEntries,
+        head: baseEntries,
+        baseOwnership,
+        ownership: baseOwnership,
+        migrations
+      })
     : headPlan;
-  const target = candidate ?? retired;
   const receipt = {
-    version: 1, origin: effective.adoption.origin, effectivePolicySha256: effective.policyHash,
-    producer: pin.producer.revision, transition: candidate?.identity ?? null,
-    migration: headPlan, expected: catalog, history: ownership.histories
+    version: 1,
+    origin: effective.adoption.origin,
+    effectivePolicySha256: effective.policyHash,
+    producer: pin.producer.revision,
+    transition: candidate?.identity ?? null,
+    migration: headPlan,
+    expected: catalog,
+    history: ownership.histories
   };
   return {
-    tools, migrationRunner, root, receipt, candidate, target, qualification: {
-      basePlan, headPlan, baseEntries, headEntries, baseOwnership, ownership, transition, migrations, packageRoot: root
+    tools,
+    migrationRunner,
+    root,
+    receipt,
+    candidate,
+    qualification: {
+      basePlan,
+      headPlan,
+      baseEntries,
+      headEntries,
+      baseOwnership,
+      ownership,
+      transition,
+      migrations,
+      packageRoot: root
     }
   };
 }
@@ -98,31 +152,52 @@ export async function postgresPlan(base: Snapshot, head: Snapshot, effective: Ef
 export type PostgresPlan = Awaited<ReturnType<typeof postgresPlan>>;
 
 export async function observePostgres(context: PostgresPlan) {
-  const {tools, qualification, receipt} = context;
-  return tools.observeMigrationDatabase(process.env.HARNESS_POSTGRES_URL, qualification.ownership, receipt.expected);
+  const { tools, qualification, receipt } = context;
+  return tools.observeMigrationDatabase(
+    process.env.HARNESS_POSTGRES_URL,
+    qualification.ownership,
+    receipt.expected
+  );
 }
 
 export async function postgresCommand(args: string[]) {
   try {
-    const {positionals, values} = parseArgs({args, allowPositionals: true, options: {
-      base: {type: 'string'}, head: {type:'string'}, change:{type:'string'}, format:{type:'string'}
-    }});
+    const { positionals, values } = parseArgs({
+      args,
+      allowPositionals: true,
+      options: {
+        base: { type: 'string' },
+        head: { type: 'string' },
+        change: { type: 'string' },
+        format: { type: 'string' }
+      }
+    });
     const [stage] = positionals;
-    if (positionals.length !== 1 || !['plan','prepare','observe','qualify'].includes(stage) || values.format !== 'json')
+    if (
+      positionals.length !== 1 ||
+      !['plan', 'prepare', 'observe', 'qualify'].includes(stage) ||
+      values.format !== 'json'
+    )
       throw Error('Expected schema plan, prepare, observe or qualify with explicit Git revisions');
-    const base = new Snapshot(values.base ?? ''), head = new Snapshot(values.head ?? '');
-    const selected = base.entries.has('.architecture/active-change') ? base.read('.architecture/active-change').toString().trim() : null;
+    const base = new Snapshot(values.base ?? ''),
+      head = new Snapshot(values.head ?? '');
+    const selected = base.entries.has('.architecture/active-change')
+      ? base.read('.architecture/active-change').toString().trim()
+      : null;
     const change = values.change ?? (base.commit === head.commit ? null : selected);
     if (change && change !== selected) throw Error('Change differs from the accepted selector');
-    const findings: Finding[] = [], problems: string[] = [];
+    const findings: Finding[] = [],
+      problems: string[] = [];
     const effective = resolvePolicy(base, head, change, findings, problems);
-    if (findings.length || problems.length) throw Error([...findings.map(f => f.id), ...problems].join(', '));
+    if (findings.length || problems.length)
+      throw Error([...findings.map((f) => f.id), ...problems].join(', '));
     const context = await postgresPlan(base, head, effective);
     const { receipt, candidate, qualification, migrationRunner } = context;
     const { headPlan, headEntries, migrations, packageRoot } = qualification;
     const connection = process.env.HARNESS_POSTGRES_URL;
     let observed, verification;
-    if (stage === 'prepare') await migrationRunner.applyMigration(headPlan, headEntries, migrations, packageRoot, connection);
+    if (stage === 'prepare')
+      await migrationRunner.applyMigration(headPlan, headEntries, migrations, packageRoot, connection);
     if (stage === 'qualify') {
       if (!candidate) throw Error('Qualification requires an active schema transition');
       verification = await migrationRunner.qualifyMigration(qualification, connection);
@@ -133,15 +208,54 @@ export async function postgresCommand(args: string[]) {
     const bindings = effective.policy.greenfield!;
     const transactions = JSON.parse(effective.overrides.get(bindings.transactions)!.toString());
     const probes = JSON.parse(effective.overrides.get(bindings.transactionProbes)!.toString());
-    const shared = transactions.commands.filter((c: {participants?:unknown}) => c.participants).map(
-      (c: {owner:string;operation:string;participants:{owner:string}[];preconditions:string[];isolation:string}) => {
-        const command = c.owner + '.' + c.operation;
-        const recipe = probes.commands[command]?.shared;
-        if (!recipe) throw Error('Missing reviewed shared-transaction recipe for ' + command);
-        return { command, participants:c.participants, preconditions:c.preconditions, isolation:c.isolation, branches:recipe.branches };
-      });
-    const result = { shared,
-      base: base.commit, head: head.commit, tree: head.tree, change, schema: receipt, observed, verification,
+    const shared = transactions.commands
+      .filter((c: { participants?: unknown }) => c.participants)
+      .map(
+        (c: {
+          owner: string;
+          operation: string;
+          participants: { owner: string }[];
+          preconditions: string[];
+          isolation: string;
+        }) => {
+          const command = c.owner + '.' + c.operation;
+          const recipe = probes.commands[command]?.shared;
+          if (!recipe) throw Error('Missing reviewed shared-transaction recipe for ' + command);
+          return {
+            ...recipe,
+            command,
+            participants: c.participants,
+            preconditions: c.preconditions,
+            isolation: c.isolation
+          };
+        }
+      );
+    const first = headPlan.added[0];
+    const firstTable = first
+      ? [
+          ...(await (
+            await import(pathToFileURL(join(packageRoot, 'postgres-ddl.mjs')).href)
+          ).additiveSql(headEntries[first].content))
+        ][0]
+      : null;
+    const qualificationInputs = {
+      firstTable,
+      priorCatalog: qualification.baseOwnership.databaseSchema,
+      priorHistory: qualification.baseOwnership.histories,
+      priorTables: Object.keys(qualification.baseOwnership.owners),
+      allTables: Object.keys(qualification.ownership.owners),
+      seeds: candidate?.qualification ?? null
+    };
+    const result = {
+      shared,
+      qualificationInputs,
+      base: base.commit,
+      head: head.commit,
+      tree: head.tree,
+      change,
+      schema: receipt,
+      observed,
+      verification,
       approvedPaths: candidate ? [...candidate.files.keys()] : [],
       nx: nxBytes ? JSON.parse(nxBytes.toString()) : null,
       receiptSha256: digest(receipt)

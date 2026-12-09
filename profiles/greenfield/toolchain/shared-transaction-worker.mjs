@@ -7,7 +7,7 @@ import { setTimeout } from 'node:timers/promises';
 
 Error.stackTraceLimit = 64;
 const { Pool, Client } = createRequire('/toolchain/package.json')('pg');
-const { command, recipe, mode, password, branch, specs, faultSite, occurrence, conflict } = JSON.parse(
+const { command, recipe, mode, password, branch, faultSite, occurrence, conflict } = JSON.parse(
   readFileSync(0, 'utf8')
 );
 const root = '/scratch/project';
@@ -42,6 +42,7 @@ function label(index, key) {
   return index.get(key);
 }
 let inCallback = false,
+  checkingExpiry = false,
   injected = false,
   committed = false,
   waited = false,
@@ -76,7 +77,8 @@ Pool.prototype.query = function (...args) {
 // sources on that connection too, so we can attribute a confirmed escape.
 Client.prototype.query = function (...args) {
   const locations = [...new Set([...(origin.getStore() ?? []), ...sourceLocations()])];
-  if (controlledClients.has(this) || !locations.length || !inCallback) return actualQuery.apply(this, args);
+  if (controlledClients.has(this) || !locations.length || (!inCallback && !checkingExpiry))
+    return actualQuery.apply(this, args);
   const event = {
     sql: args[0]?.text ?? args[0],
     locations,
@@ -198,17 +200,33 @@ try {
     let retained;
     async function probeRetained() {
       const witnesses = {};
-      for (const p of specs) {
-        const count = events.length;
-        let refused = false;
-        if (typeof retained?.[p.operation] !== 'function')
-          throw Error('Missing retained operation ' + p.operation);
-        try {
-          await retained[p.operation](...recipe.shared.late[p.operation]);
-        } catch {
-          refused = true;
+      const operations = new Set();
+      for (let layer = retained; layer && layer !== Object.prototype; layer = Object.getPrototypeOf(layer)) {
+        for (const key of Reflect.ownKeys(layer)) {
+          if (key !== 'constructor' && typeof retained[key] === 'function') operations.add(key);
         }
-        witnesses[p.operation] = { refused, dispatched: events.length - count };
+      }
+      if (
+        !operations.size ||
+        [...operations].some((op) => typeof op !== 'string' || !Array.isArray(recipe.shared.late[op])) ||
+        Object.keys(recipe.shared.late).some((op) => !operations.has(op))
+      ) {
+        throw Error('Every retained operation requires an expiry probe');
+      }
+      checkingExpiry = true;
+      try {
+        for (const op of operations) {
+          const count = events.length;
+          let refused = false;
+          try {
+            await retained[op](...recipe.shared.late[op]);
+          } catch {
+            refused = true;
+          }
+          witnesses[op] = { refused, dispatched: events.length - count };
+        }
+      } finally {
+        checkingExpiry = false;
       }
       return witnesses;
     }

@@ -262,19 +262,28 @@ export function projectTransactions(
   const schemaTransition = {
     expectedCatalog: schema.receipt.expected.businessSchemaSha256,
     historyTables: schema.qualification.ownership.histories.map((h: { table: string }) => h.table),
-    baseSchemaFiles: oldProbes.schemaFiles, baseGrants: oldProbes.grants,
-    baseCommands: oldProbes.commands, expectedPrivileges: schema.candidate?.expectedPrivileges ?? []
+    baseSchemaFiles: oldProbes.schemaFiles,
+    baseGrants: oldProbes.grants,
+    baseCommands: oldProbes.commands,
+    expectedPrivileges: schema.candidate?.expectedPrivileges ?? []
   };
-  const publicEntries = Object.fromEntries(Object.entries(policy.contexts).map(([name, c]) => [name, [c.publicEntry, ...(c.publicEntries ?? [])]]));
+  const publicEntries = Object.fromEntries(
+    Object.entries(policy.contexts).map(([name, c]) => [name, [c.publicEntry, ...(c.publicEntries ?? [])]])
+  );
   const files = {
     ...manifests,
     ...sources,
-    ...Object.fromEntries(schemas.map(p => {
-      const entry = schema.qualification.headEntries[p];
-      if (!entry || !schema.receipt.migration.inputs.some(row => row.path === p && row.sha256 === entry.sha256))
-        throw Error('Transaction schema is outside the verified migration plan: ' + p);
-      return [p, entry.content];
-    }))
+    ...Object.fromEntries(
+      schemas.map((p) => {
+        const entry = schema.qualification.headEntries[p];
+        if (
+          !entry ||
+          !schema.receipt.migration.inputs.some((row) => row.path === p && row.sha256 === entry.sha256)
+        )
+          throw Error('Transaction schema is outside the verified migration plan: ' + p);
+        return [p, entry.content];
+      })
+    )
   };
   const raw = runWorker(
     'transactions',

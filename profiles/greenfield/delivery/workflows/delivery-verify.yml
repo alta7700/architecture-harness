@@ -60,8 +60,26 @@ jobs:
           fi
           unset GH_TOKEN
           kit="$PWD/kit/profiles/greenfield"
-          node "$kit/delivery/guard.mjs" project "$POLICY" "$SOURCE"
           git -C project checkout --quiet --detach "$POLICY"
+          schema_mode=$(node "$kit/start/schema.mjs" mode project "$POLICY")
+          if [[ "$schema_mode" == verified ]]; then
+            test "$BASE" = "$POLICY" || { echo "The application and schema jobs must use the same admitted base." >&2; exit 2; }
+            export HARNESS_CHECKER="$RUNNER_TEMP/checker"
+            node "$kit/start/setup.mjs" install-project "$HARNESS_CHECKER" project "$BASE"
+            node "$kit/delivery/guard.mjs" project "$BASE" "$SOURCE"
+            node "$kit/start/schema.mjs" prepare project "$BASE" "$SOURCE" "$HARNESS_CHECKER" > "$RUNNER_TEMP/verification/schema.json"
+            stage=check
+            if [[ "$BASE" = "$SOURCE" ]]; then stage=baseline; fi
+            node "$kit/start/run.mjs" "$stage" --project project --checker "$HARNESS_CHECKER" --base "$BASE" --head "$SOURCE" > "$RUNNER_TEMP/verification/architecture.json"
+            test "$RESULT" = success
+            site=()
+            if [[ -d "$RUNNER_TEMP/upstream/application.json.site" ]]; then site=("$RUNNER_TEMP/upstream/application.json.site"); fi
+            node "$kit/astro/join.mjs" project "$BASE" "$SOURCE" "$RUNNER_TEMP/upstream/application.json" "$RUNNER_TEMP/verification/architecture.json" "${site[@]}" > "$RUNNER_TEMP/verification/joined.json"
+            # The separately adopted composition verifier is qualified only for the historical kit.
+            echo "Delivery composition needs a verifier qualified for this PostgreSQL distribution. Project CI evidence is in delivery-verification." >&2
+            exit 2
+          fi
+          node "$kit/delivery/guard.mjs" project "$POLICY" "$SOURCE"
           git -C project show "refs/remotes/origin/harness-delivery-inputs:candidates/$SOURCE.json" > "$RUNNER_TEMP/manifest.json"
           node "$kit/start/setup.mjs" install "$RUNNER_TEMP/checker"
           (cd project && npm ci --ignore-scripts && node "$kit/start/migrate.mjs")

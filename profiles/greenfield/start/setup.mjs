@@ -131,17 +131,20 @@ try {
   else if (command === 'install-postgres' && arg && !extra.length)
     await install(arg, JSON.parse(readFileSync(join(kit, '../transitions/release.json'))));
   else if (command === 'install-project' && arg && extra.length === 2 && /^[a-f0-9]{40}$/.test(extra[1])) {
-    const adopted = JSON.parse(run('git',['show', extra[1] + ':.architecture/runner.json'], extra[0]));
-    const releases = [{producer, archives}, JSON.parse(readFileSync(join(kit,'../astro/release.json')))];
-    const file = join(kit,'../transitions/release.json');
+    const adopted = JSON.parse(run('git', ['show', extra[1] + ':.architecture/runner.json'], extra[0]));
+    const releases = [{ producer, archives }, JSON.parse(readFileSync(join(kit, '../astro/release.json')))];
+    const file = join(kit, '../transitions/release.json');
     if (existsSync(file)) releases.push(JSON.parse(readFileSync(file)));
-    const release = releases.find(r => r.producer === adopted.producer?.revision &&
-      Object.values(r.archives)[0] === adopted.packageSha256 && Object.values(r.archives)[1] === adopted.toolPackageSha256);
+    const release = releases.find(
+      (r) =>
+        r.producer === adopted.producer?.revision &&
+        Object.values(r.archives)[0] === adopted.packageSha256 &&
+        Object.values(r.archives)[1] === adopted.toolPackageSha256
+    );
     if (!release) throw Error('Target revision has not adopted a distribution published by this kit');
     await install(arg, release);
-  }
-  else if (command === 'pack-postgres' && arg && extra.length === 1 && /^[a-f0-9]{40}$/.test(extra[0]))
-    await install(arg, {producer:extra[0], version:'0.3.0',archives:{}}, true);
+  } else if (command === 'pack-postgres' && arg && extra.length === 1 && /^[a-f0-9]{40}$/.test(extra[0]))
+    await install(arg, { producer: extra[0], version: '0.3.0', archives: {} }, true);
   else if (command === 'install-astro' && arg && !extra.length)
     await install(arg, JSON.parse(readFileSync(join(kit, '../astro/release.json'))));
   else if (command === 'pack-astro' && arg && extra.length === 1 && /^[a-f0-9]{40}$/.test(extra[0])) {
