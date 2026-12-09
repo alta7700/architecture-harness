@@ -2,6 +2,8 @@ import { execFileSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync, renameSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { readPostgres } from '../../toolchain/postgres-catalog.mjs';
+import { readSchemaEvidence } from '../../toolchain/postgres-schema.mjs';
 import { commit, git, json, read, root } from '../../../../scripts/history.mjs';
 
 // Change only the disposable library's owner-module path and physical SQL namespace.
@@ -40,7 +42,6 @@ export function checkRenamedProject(app, base, run) {
       binding = JSON.parse(read(app, file));
     for (const p of Object.keys(binding.migrations)) binding.migrations[p] = hash(p);
     binding.histories.find((h) => h.table === 'public.library_migrations').rows[0].digest = after;
-    json(app, file, binding);
     symlinkSync(join(root, 'examples/library/node_modules'), join(app, 'node_modules'), 'dir');
     execFileSync('npm', ['run', 'db:migrate'], {
       cwd: app,
@@ -48,6 +49,9 @@ export function checkRenamedProject(app, base, run) {
       stdio: 'pipe'
     });
     unlinkSync(join(app, 'node_modules'));
+    const { full, business } = readSchemaEvidence(q => readPostgres(address.href, q), binding.histories);
+    binding.databaseSchema = { version: 1, schemaSha256: full.sha256, businessSchemaSha256: business.sha256 };
+    json(app, file, binding);
     const origin = commit(app, 'Rebind the synthetic module and physical datasets');
     const adoption = JSON.parse(read(app, '.architecture/adoption.json'));
     json(app, '.architecture/adoption.json', { ...adoption, id: 'renamed-fixture', origin });

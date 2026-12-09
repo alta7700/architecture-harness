@@ -173,7 +173,18 @@ async function run() {
   report.tree = git('rev-parse', `${head}^{tree}`);
   revision(base);
   if (acceptedPolicy !== base) revision(acceptedPolicy);
-  const policy = JSON.parse(git('show', `${acceptedPolicy}:.architecture/nx-tasks.json`));
+  const { usesSchemaPlan, schemaReceipt } = await import(
+    existsSync('/kit-start/schema.mjs') && isolated ? '/kit-start/schema.mjs' : '../../start/schema.mjs'
+  );
+  let resolved;
+  if (usesSchemaPlan(project, acceptedPolicy)) {
+    if (acceptedPolicy !== base) throw Error('Schema verification requires the trusted comparison base');
+    resolved = schemaReceipt('observe', project, base, head);
+    report.schema = resolved.schema;
+    report.database = resolved.observed;
+    report.change = resolved.change;
+  }
+  const policy = resolved?.nx ?? JSON.parse(git('show', `${acceptedPolicy}:.architecture/nx-tasks.json`));
   if (
     policy.schemaVersion !== 1 ||
     !/^[\w-]+$/.test(policy.project) ||
@@ -199,6 +210,7 @@ async function run() {
   report.protectedChanges = protectedPaths(base);
   report.policyMismatches =
     acceptedPolicy === base ? report.protectedChanges : protectedPaths(acceptedPolicy);
+  if (resolved) report.policyMismatches = report.policyMismatches.filter(file => !resolved.approvedPaths.includes(file));
   if (report.policyMismatches.length)
     throw Error(
       'Candidate differs from the accepted verification policy: ' + report.policyMismatches.join(', ')
@@ -211,7 +223,9 @@ async function run() {
     (file) => !match(file, [...policy.affectedPaths, ...policy.documentation])
   );
   const inputs = report.changedFiles.filter((file) => !match(file, policy.documentation));
-  let fallback = values.full
+  const uncached = isolated || Boolean(resolved && (values.full || resolved.schema.transition));
+  report.uncached = uncached;
+  let fallback = (values.full || resolved?.schema.transition)
     ? 'Complete application requested for the candidate tree'
     : report.protectedChanges.length
       ? 'Protected settings changed since the comparison base and match the accepted policy revision'
@@ -355,7 +369,7 @@ async function run() {
       t.id,
       '--excludeTaskDependencies',
       '--outputStyle=static',
-      ...(isolated ? ['--skipNxCache'] : [])
+      ...(uncached ? ['--skipNxCache'] : [])
     ]);
     if (publicPage) {
       delete taskEnv.ASTRO_REPORT;

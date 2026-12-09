@@ -9,6 +9,8 @@ import { analyze } from '../profile/public.js';
 import { Snapshot } from './git.js';
 import { verifyInstallation } from './installation.js';
 import { resolvePolicy } from './policy.js';
+import { postgresPlan, observePostgres, postgresCommand } from './postgres.js';
+import { adoptCommand } from './adopt.js';
 import { onboard } from './onboard.js';
 import { approvalEvidence, changeDirectory } from './obligations.js';
 import { lifecycleResult, reviewEvidence } from './lifecycle.js';
@@ -20,9 +22,11 @@ import {
 } from './greenfield.js';
 
 if (process.argv[2] === 'onboard') onboard(process.argv.slice(3));
-else check();
+else if (process.argv[2] === 'schema') await postgresCommand(process.argv.slice(3));
+else if (process.argv[2] === 'adopt') await adoptCommand(process.argv.slice(3));
+else await check();
 
-function check() {
+async function check() {
   const exceptions = new Map<string, string>();
   const problems: string[] = [],
     policyFindings: Finding[] = [];
@@ -107,6 +111,17 @@ function check() {
       record('ownership', () =>
         projectOwnership(head, effective.policy, identity, required, effective.overrides)
       );
+      if (policyFindings.some(f => f.severity === 'error') || problems.length)
+        throw Error('Candidate execution requires an authorized project policy');
+      const schema = await postgresPlan(base, head, effective);
+      evidence.schema = schema.receipt;
+      try {
+        evidence.database = await observePostgres(schema);
+        if (schema.candidate)
+          evidence.migrationQualification = await schema.migrationRunner.qualifyMigration(schema.qualification, process.env.HARNESS_POSTGRES_URL);
+      } catch (error) {
+        problems.push('PostgreSQL: ' + (error instanceof Error ? error.message : String(error)));
+      }
       record('contracts', () =>
         projectContracts(base, head, effective.policy, identity, required, effective.overrides, feature)
       );
@@ -117,7 +132,8 @@ function check() {
           identity,
           required,
           effective.overrides,
-          evidence.ownership
+          evidence.ownership,
+          schema
         )
       );
     }

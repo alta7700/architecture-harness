@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
 import { matchesGlob, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { usesSchemaPlan, schemaReceipt } from '../start/schema.mjs';
+import { verifySchemaPair } from '../transitions/join.mjs';
 import { artifactDigest } from '../delivery/nx/artifact.mjs';
 
 export function verifyPair(project, base, head, application, harness, site) {
@@ -11,6 +13,8 @@ export function verifyPair(project, base, head, application, harness, site) {
     throw Error('Expected independent base and head commits');
   const tree = git('rev-parse', head + '^{tree}');
   const adoption = JSON.parse(git('show', base + ':.architecture/adoption.json'));
+  const profile = JSON.parse(git('show',base + ':.architecture/project.json')).profile;
+  const strict = usesSchemaPlan(project,base);
   if (
     application.base !== base ||
     application.head !== head ||
@@ -20,7 +24,8 @@ export function verifyPair(project, base, head, application, harness, site) {
     harness.input?.headCommit !== head ||
     harness.input?.headTree !== tree ||
     harness.evidence?.adoption?.origin !== adoption.origin ||
-    harness.input?.profile !== 'greenfield-astro@0.1.0'
+    harness.input?.profile !== profile ||
+    !(profile === 'greenfield-astro@0.1.0' || (strict && profile === 'greenfield-typescript@0.1.0'))
   )
     throw Error('Application and Harness revision or policy mismatch');
   const acceptedRunner = JSON.parse(git('show', base + ':.architecture/runner.json'));
@@ -33,12 +38,17 @@ export function verifyPair(project, base, head, application, harness, site) {
     throw Error('Installed policy or distribution mismatch');
   if (application.verdict?.exit !== 0 || harness.verdict?.exit !== 0 || harness.verdict.status !== 'pass')
     throw Error('Required verification failed');
-  const policy = JSON.parse(git('show', base + ':.architecture/nx-tasks.json'));
+  const expected = strict ? schemaReceipt('plan',project,base,head) : null;
+  if (expected) verifySchemaPair(expected,application,harness);
+  const proof = expected ? {schemaSha256:expected.observed?.schemaSha256 ?? expected.schema.expected.schemaSha256,
+    migrationSha256:expected.schema.migration.sha256, effectivePolicySha256:expected.schema.effectivePolicySha256,
+    transition:expected.schema.transition, change:expected.change, tree} : {};
+  const policy = expected?.nx ?? JSON.parse(git('show', base + ':.architecture/nx-tasks.json'));
   const target = policy.project + ':' + policy.storefrontEvidenceTarget;
   const ids = new Set(policy.targets.map((name) => policy.project + ':' + name));
   const tasks = application.tasks;
   if (
-    !ids.has(target) ||
+    (profile === 'greenfield-astro@0.1.0' && !ids.has(target)) ||
     !Array.isArray(tasks) ||
     !['none', 'affected', 'full'].includes(application.mode) ||
     new Set(tasks.map((t) => t.id)).size !== tasks.length ||
@@ -61,7 +71,7 @@ export function verifyPair(project, base, head, application, harness, site) {
     return {
       base,
       head,
-      policyOrigin: adoption.origin,
+      policyOrigin: adoption.origin, ...proof,
       mode: application.mode,
       targets: tasks.map((t) => t.id),
       exit: 0
@@ -88,7 +98,7 @@ export function verifyPair(project, base, head, application, harness, site) {
   return {
     base,
     head,
-    policyOrigin: adoption.origin,
+    policyOrigin: adoption.origin, ...proof,
     effectivePolicySha256: harness.input.effectivePolicySha256,
     artifactSha256: application.storefront.artifactSha256,
     firstScreen: application.storefront.firstScreen,

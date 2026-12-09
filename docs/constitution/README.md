@@ -2,6 +2,8 @@
 
 The [rule catalog](rules.json) is the authoritative policy. To answer “may this change proceed?”, start with the project's binding, read the applicable rule IDs, then compare the evidence for the proposed revision with each rule's consequence. Each rule has an owner, scope, obligation and evidence requirement. Revision `2` adds UOW-01 for persistent commands in transactional stores. The [adoption decision](../adr/0004-owner-local-unit-of-work.md) identifies the change and its first library binding.
 
+Revision `3` adds explicitly approved participants on one PostgreSQL database to UOW-01. The command owner decides the outcome and each participant writes its own data. [Maintainer decision](https://github.com/alta7700/architecture-harness/blob/2845d1a/openspec/changes/verify-postgres-schema-transitions/approval.md)
+
 ## Bind a rule to the project
 
 Here is a **synthetic project binding**, `Library/B1`. In an actual project the maintainer records these choices in Git. These values apply only to the worked cases.

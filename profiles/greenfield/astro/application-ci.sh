@@ -11,6 +11,11 @@ input=$(mktemp -d)
 trap 'rm -rf -- "$input"' EXIT
 git init -q --bare "$input/project"
 git -C "$input/project" fetch -q --no-tags "$project" "$BASE:refs/heads/base" "$HEAD:refs/heads/candidate"
+checker=()
+if [[ "$(node "$kit/start/schema.mjs" mode "$project" "$BASE")" == verified ]]; then
+  node "$kit/start/setup.mjs" install-project "$input/checker" "$project" "$BASE"
+  checker=(-v "$input/checker:/checker:ro" -e HARNESS_CHECKER=/checker)
+fi
 worker=$(docker build --quiet "$kit/delivery/worker")
 network=host
 if [[ "$(uname -s)" == Darwin ]]; then network=bridge; fi
@@ -18,7 +23,7 @@ docker run --rm --init --network "$network" --shm-size=1g \
   -v "$kit/delivery:/kit:ro" -v "$kit/start:/kit-start:ro" \
   -v "$input/project:/input:ro" -v "$result:/result:rw" \
   -e BASE -e "SOURCE=$HEAD" -e "POLICY=$BASE" -e EVENT=pull_request -e STAGE=checks \
-  -e DATABASE_URL "$worker" /bin/bash /kit/worker/run.sh
+  "${checker[@]}" -e DATABASE_URL "$worker" /bin/bash /kit/worker/run.sh
 if [[ -d "$result/application.json.site" ]]; then
   tar -C "$result/application.json.site" -cf "$result/site.tar" .
 fi

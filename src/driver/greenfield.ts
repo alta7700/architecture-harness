@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { digest, safePath } from '../core/public.js';
 import type { Finding, Input, Policy, Required, Result } from '../core/public.js';
 import { Snapshot } from './git.js';
+import type { PostgresPlan } from './postgres.js';
 
 const sha = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex');
 
@@ -237,7 +238,8 @@ export function projectTransactions(
   input: Input,
   rows: Required[],
   approved: Map<string, Buffer>,
-  ownership: unknown
+  ownership: unknown,
+  schema: PostgresPlan
 ) {
   const config = policy.greenfield!;
   const row = rows.find((r) => r.rule === 'UOW-01' && r.check === 'transaction-participation');
@@ -255,14 +257,28 @@ export function projectTransactions(
   if (!Array.isArray(probes.schemaFiles) || !probes.schemaFiles.length || !probes.schemaFiles.every(safePath))
     throw Error('Missing reviewed transaction fixture schemas');
   const origin = new Snapshot(input.baseCommit);
+  const oldProbes = origin.json(config.transactionProbes);
+  const schemas = [...new Set<string>([...probes.schemaFiles, ...oldProbes.schemaFiles])];
+  const schemaTransition = {
+    expectedCatalog: schema.receipt.expected.businessSchemaSha256,
+    historyTables: schema.qualification.ownership.histories.map((h: { table: string }) => h.table),
+    baseSchemaFiles: oldProbes.schemaFiles, baseGrants: oldProbes.grants,
+    baseCommands: oldProbes.commands, expectedPrivileges: schema.candidate?.expectedPrivileges ?? []
+  };
+  const publicEntries = Object.fromEntries(Object.entries(policy.contexts).map(([name, c]) => [name, [c.publicEntry, ...(c.publicEntries ?? [])]]));
   const files = {
     ...manifests,
     ...sources,
-    ...Object.fromEntries(probes.schemaFiles.map((p: string) => [p, origin.read(p).toString()]))
+    ...Object.fromEntries(schemas.map(p => {
+      const entry = schema.qualification.headEntries[p];
+      if (!entry || !schema.receipt.migration.inputs.some(row => row.path === p && row.sha256 === entry.sha256))
+        throw Error('Transaction schema is outside the verified migration plan: ' + p);
+      return [p, entry.content];
+    }))
   };
   const raw = runWorker(
     'transactions',
-    { files, sources, manifests, inventory, probes, ownership },
+    { files, sources, manifests, inventory, probes, ownership, schemaTransition, publicEntries },
     config.toolchain
   );
   const result: Result = {

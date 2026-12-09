@@ -113,6 +113,10 @@ jobs:
         with: { name: application-report, path: application }
       - name: Compare job receipts and downloaded artifact
         run: |
+          if [[ "$(node kit/profiles/greenfield/start/schema.mjs mode project "$BASE")" == verified ]]; then
+            export HARNESS_CHECKER="$RUNNER_TEMP/checker"
+            node kit/profiles/greenfield/start/setup.mjs install-project "$HARNESS_CHECKER" project "$BASE"
+          fi
           site=()
           if [[ -f application/site.tar ]]; then
             mkdir served

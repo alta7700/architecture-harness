@@ -1,0 +1,286 @@
+import { isDeepStrictEqual } from 'node:util';
+import { parse } from 'libpg-query';
+import { sqlEffects } from './sql-effects.mjs';
+
+function cleanLocations(value) {
+  if (Array.isArray(value)) return value.map(cleanLocations);
+  if (!value || typeof value !== 'object') return value;
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter(([key]) => key !== 'location')
+      .map(([key, item]) => [key, cleanLocations(item)])
+  );
+}
+async function statements(sql) {
+  if (typeof sql !== 'string') throw Error('Missing fixture SQL');
+  if (!sql.trim()) return [];
+  return (await parse(sql)).stmts.map(({ stmt }) => cleanLocations(stmt));
+}
+
+const relationName = (node) => [node?.schemaname, node?.relname].join('.');
+const qualified = /^[a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*$/;
+const roles = ['probe', 'probe_reader'];
+const grantTypes = {
+  OBJECT_SCHEMA: ['usage'],
+  OBJECT_SEQUENCE: ['select', 'usage', 'update'],
+  OBJECT_TABLE: ['select', 'insert', 'update', 'delete']
+};
+
+async function validateGrants(previous, next) {
+  const before = await statements(previous);
+  const after = await statements(next);
+  // A broad old statement may be replaced with narrower explicit grants.
+  // The actual ACL comparison below also checks that no old privilege disappears.
+  for (const statement of after) {
+    if (before.some((old) => isDeepStrictEqual(old, statement))) continue;
+    const grant = statement.GrantStmt;
+    if (
+      !grant?.is_grant ||
+      grant.targtype !== 'ACL_TARGET_OBJECT' ||
+      grant.grant_option ||
+      !grant.privileges?.length ||
+      !grant.objects?.length ||
+      !grant.grantees?.length ||
+      !grant.privileges.every(({ AccessPriv: p }) => grantTypes[grant.objtype]?.includes(p.priv_name)) ||
+      !grant.grantees.every(
+        ({ RoleSpec: role }) =>
+          roles.includes(role?.rolename) &&
+          role.roletype === 'ROLESPEC_CSTRING' &&
+          (role.rolename !== 'probe_reader' ||
+            grant.privileges.every(({ AccessPriv: p }) => ['select', 'usage'].includes(p.priv_name)))
+      )
+    ) {
+      throw Error('A new probe grant must name an approved role, object and privilege');
+    }
+    if (
+      grant.objtype !== 'OBJECT_SCHEMA' &&
+      !grant.objects.every(({ RangeVar: r }) => qualified.test(relationName(r)))
+    ) {
+      throw Error('Probe relation grants must name qualified relations');
+    }
+  }
+}
+
+function finiteSeed(node) {
+  if (Array.isArray(node)) return node.every(finiteSeed);
+  if (!node || typeof node !== 'object') return true;
+  return Object.entries(node).every(([key, value]) => {
+    if (
+      ['FuncCall', 'SubLink', 'SQLValueFunction', 'A_Expr', 'ParamRef', 'TypeCast', 'ColumnRef'].includes(
+        key
+      ) ||
+      key.endsWith('Stmt')
+    )
+      return false;
+    return finiteSeed(value);
+  });
+}
+async function validateReset(sql) {
+  const rows = await statements(sql);
+  if (!rows.length) throw Error('Missing fixture reset');
+  for (const stmt of rows) {
+    const t = stmt.TruncateStmt;
+    if (
+      t?.behavior === 'DROP_RESTRICT' &&
+      t.relations?.length &&
+      t.relations.every(({ RangeVar: r }) => qualified.test(relationName(r)))
+    )
+      continue;
+    const i = stmt.InsertStmt;
+    const data = i?.selectStmt?.SelectStmt;
+    if (
+      i &&
+      qualified.test(relationName(i.relation)) &&
+      data?.valuesLists?.length &&
+      !i.withClause &&
+      !i.onConflictClause &&
+      !i.returningList &&
+      !data.fromClause &&
+      finiteSeed(data.valuesLists)
+    )
+      continue;
+    throw Error('Fixture reset requires an explicit non-cascading TRUNCATE or literal INSERT');
+  }
+  return rows;
+}
+async function verifyOldRecipes(base, next) {
+  for (const [id, old] of Object.entries(base)) {
+    const recipe = next[id];
+    if (!recipe || !isDeepStrictEqual({ ...recipe, reset: old.reset }, old))
+      throw Error('Original transaction probe changed: ' + id);
+    if (recipe.reset === old.reset) continue;
+    const original = await validateReset(old.reset);
+    const changed = await validateReset(recipe.reset);
+    if (original.length !== changed.length) throw Error('Original seed changed: ' + id);
+    for (const [index, statement] of original.entries()) {
+      if (isDeepStrictEqual(statement, changed[index])) continue;
+      const t = statement.TruncateStmt,
+        u = changed[index].TruncateStmt;
+      if (
+        !t ||
+        !u ||
+        !isDeepStrictEqual(t, { ...u, relations: t.relations }) ||
+        !t.relations.every((r) => u.relations.some((s) => isDeepStrictEqual(r, s)))
+      )
+        throw Error('Original seed changed: ' + id);
+    }
+  }
+  for (const [id, recipe] of Object.entries(next)) if (!base[id]) await validateReset(recipe.reset);
+}
+
+// Query effective privileges rather than comparing GRANT text. PostgreSQL also
+// confers column rights through table grants. Journal objects are included.
+const aclQuery = `
+WITH namespaces AS (
+  SELECT oid,nspname FROM pg_namespace WHERE nspname NOT LIKE 'pg_%' AND nspname <> 'information_schema'
+), relations AS (
+  SELECT c.oid,c.relkind,n.nspname||'.'||c.relname AS name FROM pg_class c JOIN namespaces n ON n.oid=c.relnamespace
+), subjects(role) AS (VALUES ('probe'),('probe_reader')), privileges AS (
+  SELECT role, 'schema:'||nspname AS object, p AS privilege FROM subjects CROSS JOIN namespaces
+    CROSS JOIN unnest(ARRAY['CREATE','USAGE']) p WHERE has_schema_privilege(role,oid,p)
+  UNION ALL SELECT role,'table:'||name,p FROM subjects CROSS JOIN relations
+    CROSS JOIN unnest(ARRAY['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER','MAINTAIN']) p
+    WHERE relkind IN ('r','p','v','m','f') AND has_table_privilege(role,oid,p)
+  UNION ALL SELECT role,'column:'||r.name||'.'||a.attname,p FROM subjects CROSS JOIN relations r
+    JOIN pg_attribute a ON a.attrelid=r.oid AND a.attnum>0 AND NOT a.attisdropped
+    CROSS JOIN unnest(ARRAY['SELECT','INSERT','UPDATE','REFERENCES']) p
+    WHERE r.relkind IN ('r','p','v','m','f') AND has_column_privilege(role,r.oid,a.attnum,p)
+  UNION ALL SELECT role,'sequence:'||name,p FROM subjects CROSS JOIN relations
+    CROSS JOIN unnest(ARRAY['SELECT','UPDATE','USAGE']) p WHERE relkind='S' AND has_sequence_privilege(role,oid,p)
+) SELECT coalesce(json_agg(privileges ORDER BY role,object,privilege),'[]') FROM privileges`;
+const key = (p) => [p.role, p.object, p.privilege].join('|');
+
+async function authorizedObjects(probes, inventory, ownership, schema) {
+  const commands = inventory.commands;
+  const writable = new Set(
+    commands.flatMap((c) => c.participants?.flatMap((p) => p.writes) ?? c.writes ?? [])
+  );
+  const reads = new Set((ownership.sites ?? []).flatMap((s) => s.reads ?? []));
+  const actions = (ownership.sites ?? []).flatMap((s) => s.effects);
+  const observed = new Set();
+  for (const recipe of Object.values(probes.commands)) {
+    if (recipe.shared) {
+      for (const [table, query] of Object.entries(recipe.shared.observations)) {
+        const scope = await sqlEffects(query);
+        if (!scope.reads.includes(table) || scope.effects.length || scope.gaps.length)
+          throw Error('Invalid shared observer: ' + table);
+        for (const name of scope.reads) observed.add(name);
+      }
+      for (const conflict of Object.values(recipe.shared.conflicts ?? {})) {
+        const scope = await sqlEffects(conflict.sql);
+        if (scope.gaps.length) throw Error('Unresolved competing write');
+        actions.push(...scope.effects);
+        for (const name of scope.reads) reads.add(name);
+      }
+    } else {
+      const scope = await sqlEffects(recipe.observe);
+      if (scope.effects.length || scope.gaps.length) throw Error('Unresolved observer scope');
+      for (const name of scope.reads) observed.add(name);
+    }
+  }
+  const touched = new Set([...writable, ...reads, ...actions.map((e) => e.table)]);
+  return ({ role, object, privilege }) => {
+    const [kind, name] = object.split(':');
+    if (!roles.includes(role) || !name) return false;
+    const table = kind === 'column' ? name.split('.').slice(0, 2).join('.') : name;
+    if (kind === 'schema') {
+      return (
+        privilege === 'USAGE' &&
+        [...(role === 'probe_reader' ? observed : touched)].some((t) => t.split('.')[0] === name)
+      );
+    }
+    if (role === 'probe_reader')
+      return privilege === 'SELECT' && ['table', 'column'].includes(kind) && observed.has(table);
+    if (kind === 'sequence') {
+      return (
+        ['SELECT', 'USAGE'].includes(privilege) &&
+        schema.catalog.sequences.some(
+          (s) => s.name === name && actions.some((a) => a.table === s.owner_table && a.action === 'insert')
+        )
+      );
+    }
+    if (!['table', 'column'].includes(kind)) return false;
+    if (privilege === 'SELECT') return touched.has(table);
+    return actions.some(
+      (a) =>
+        a.table === table &&
+        a.action.toUpperCase() === privilege &&
+        (kind !== 'column' || !a.columns || a.columns.includes(name.split('.').at(-1)))
+    );
+  };
+}
+export async function inspectFixture({
+  transition,
+  probes,
+  files,
+  inventory,
+  ownership,
+  baselineSql,
+  candidateSql
+}) {
+  const { readSchema } = await import('./postgres-schema.mjs');
+  const { baseGrants, baseCommands, baseSchemaFiles, historyTables, expectedPrivileges, expectedCatalog } =
+    transition;
+  if (
+    !Array.isArray(baseSchemaFiles) ||
+    !Array.isArray(historyTables) ||
+    !Array.isArray(expectedPrivileges) ||
+    !baseCommands ||
+    typeof baseGrants !== 'string'
+  )
+    throw Error('Missing transaction fixture transition inputs');
+  await verifyOldRecipes(baseCommands, probes.commands);
+  await validateGrants(baseGrants, probes.grants);
+  for (const path of baseSchemaFiles) {
+    if (typeof files[path] !== 'string') throw Error('Missing original fixture schema: ' + path);
+    baselineSql(files[path]);
+  }
+  // Existing projects recorded their read-only observers before a distinct audit
+  // role existed. Reconstruct only the read scope of those immutable queries.
+  const readerTables = new Set();
+  for (const recipe of Object.values(baseCommands)) {
+    if (recipe.shared) continue;
+    const selection = await sqlEffects(recipe.observe);
+    if (
+      selection.gaps.length ||
+      selection.effects.length ||
+      !selection.reads.length ||
+      selection.reads.some((t) => !qualified.test(t))
+    )
+      throw Error('Unresolved legacy observer scope');
+    for (const table of selection.reads) readerTables.add(table);
+  }
+  for (const table of readerTables) {
+    const grant =
+      'GRANT USAGE ON SCHEMA ' +
+      table.split('.')[0] +
+      ' TO probe_reader; GRANT SELECT ON ' +
+      table +
+      ' TO probe_reader';
+    baselineSql(grant);
+    candidateSql(grant);
+  }
+  if (baseGrants.trim()) baselineSql(baseGrants);
+  const before = JSON.parse(baselineSql(aclQuery)).map(key);
+  const schema = readSchema(candidateSql, historyTables);
+  if (schema.sha256 !== (expectedCatalog?.sha256 ?? expectedCatalog))
+    throw Error('Transaction fixture differs from the accepted business schema: ' + schema.sha256);
+  candidateSql(probes.grants);
+  const after = JSON.parse(candidateSql(aclQuery)).map(key);
+  const added = after.filter((v) => !before.includes(v)).sort();
+  const removed = before.filter((v) => !after.includes(v));
+  if (removed.length || !isDeepStrictEqual(expectedPrivileges.map(key).sort(), added)) {
+    throw Error(
+      'Effective probe privileges differ from the accepted delta: ' + JSON.stringify({ added, removed })
+    );
+  }
+  const permitted = await authorizedObjects(probes, inventory, ownership, schema);
+  if (!expectedPrivileges.every(permitted))
+    throw Error('New probe privilege lacks a participant, precondition or observer');
+  return {
+    schemaVersion: schema.version,
+    businessSchemaSha256: schema.sha256,
+    addedPrivileges: added,
+    historyTables
+  };
+}

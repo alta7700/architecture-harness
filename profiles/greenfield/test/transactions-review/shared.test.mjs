@@ -1,0 +1,193 @@
+import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { setTimeout } from 'node:timers/promises';
+import test from 'node:test';
+import { enrollment, enrollmentPrivileges } from '../../transitions/fixture/enrollment.mjs';
+import { acceptedLibrary } from '../library-profile/accepted-library.mjs';
+
+const tools =
+  process.env.HARNESS_GREENFIELD_TOOLS ?? fileURLToPath(new URL('../../toolchain/', import.meta.url));
+const { readSchema } = await import(pathToFileURL(resolve(tools, 'postgres-schema.mjs')));
+const { inspectWriteSites } = await import(pathToFileURL(resolve(tools, 'write-sites.mjs')));
+const library = acceptedLibrary();
+const text = (path) => readFileSync(new URL(path, library), 'utf8');
+const infra = 'apps/api/src/infrastructure/postgres/';
+const manifests = Object.fromEntries(
+  ['package.json', 'package-lock.json', 'apps/api/package.json', 'apps/web/package.json'].map((p) => [
+    p,
+    text(p)
+  ])
+);
+const docker = (args, input) => execFileSync('docker', args, { input, encoding: 'utf8' }).trim();
+const image = 'postgres@sha256:194e55feb2597b1465dbee81cc9fd8d204566cd2eb42c8d22fd6c931a38781b1';
+async function schemaDigest() {
+  const db = docker([
+    'run',
+    '--rm',
+    '-d',
+    '--network=none',
+    '-e',
+    'POSTGRES_PASSWORD=' + randomBytes(20).toString('hex'),
+    image
+  ]);
+  try {
+    const sql = (input) =>
+      docker(['exec', '-i', db, 'psql', '-XAtqw', '-v', 'ON_ERROR_STOP=1', '-U', 'postgres'], input);
+    for (let i = 0; ; i++) {
+      if (docker(['exec', db, 'cat', '/proc/1/comm']) === 'postgres') {
+        try {
+          if (sql('SELECT 1') === '1') break;
+        } catch {}
+      }
+      if (i > 100) throw Error('Fresh independent PostgreSQL failed to start');
+      await setTimeout(100);
+    }
+    sql(enrollment.sql);
+    return readSchema(sql).sha256;
+  } finally {
+    docker(['stop', '-t', '1', db]);
+  }
+}
+const digest = await schemaDigest();
+function copy(input) {
+  return structuredClone(input);
+}
+async function verify(mutate = () => {}) {
+  const files = { ...enrollment.sources };
+  for (const file of ['unit-of-work.ts', 'transactions.ts']) files[infra + file] = text(infra + file);
+  const c = {
+    files,
+    command: copy(enrollment.command),
+    recipe: copy(enrollment.recipe),
+    grants: enrollment.grants,
+    expectedPrivileges: enrollmentPrivileges(),
+    baseGrants: '',
+    baseFiles: [],
+    baseCommands: {}
+  };
+  mutate(c);
+  const old = JSON.parse(readFileSync(new URL('../library-profile/ownership.json', import.meta.url), 'utf8'));
+  const binding = {
+    contexts: { Registry: 'apps/api/src/modules/registry', Access: 'apps/api/src/modules/access' },
+    requiredPaths: Object.keys(files),
+    externals: ['pg'],
+    transports: old.transports
+  };
+  const ownership = await inspectWriteSites(files, binding);
+  ownership.witnesses = ownership.writes.map((w) => ({ ...w, owner: enrollment.owners[w.table]?.[0] }));
+  const probes = {
+    schemaFiles: ['fixture.sql'],
+    grants: c.grants,
+    commands: { 'Registry.enroll': c.recipe }
+  };
+  const input = {
+    files: { ...files, ...manifests, 'fixture.sql': enrollment.sql, ...Object.fromEntries(c.baseFiles) },
+    sources: files,
+    manifests,
+    publicEntries: enrollment.publicEntries,
+    schemaTransition: {
+      baseGrants: c.baseGrants,
+      baseCommands: c.baseCommands,
+      baseSchemaFiles: c.baseFiles.map(([p]) => p),
+      historyTables: [],
+      expectedCatalog: digest,
+      expectedPrivileges: c.expectedPrivileges
+    },
+    probes,
+    inventory: { commands: [c.command] },
+    ownership
+  };
+  const proc = spawnSync(process.execPath, [join(tools, 'worker.mjs'), 'transactions'], {
+    input: JSON.stringify(input),
+    encoding: 'utf8',
+    timeout: 125000,
+    maxBuffer: 16000000
+  });
+  if (proc.error) throw proc.error;
+  const report = JSON.parse(proc.stdout);
+  assert.equal(proc.status, report.exit, proc.stderr);
+  return report;
+}
+test('real shared enrollment, refused enrollment, both fault points, retry, contention and scope expiry', async () => {
+  const report = await verify();
+  assert.equal(
+    report.exit,
+    0,
+    JSON.stringify({
+      gaps: report.gaps,
+      blocking: report.blocking,
+      observed: report.observed.map((o) => [o.mode, o.trace.failure])
+    })
+  );
+  assert.equal(report.schemaTransition.businessSchemaSha256, digest);
+  assert.equal(report.observed.length, 10);
+  assert.ok(report.observed.filter((o) => o.mode.startsWith('conflict-')).every((o) => o.trace.waited));
+});
+test('retaining a declared table without a concurrency observation is incomplete', async () => {
+  const r = await verify((c) => {
+    delete c.recipe.shared.conflicts['public.enrollment_slots'];
+  });
+  assert.equal(r.exit, 2);
+  assert.ok(r.gaps.some((g) => g.reason.includes('two-session')));
+});
+test('widening an old grant on a future table is observed even if the statement is unchanged', async () => {
+  const r = await verify((c) => {
+    c.baseGrants = 'GRANT SELECT ON ALL TABLES IN SCHEMA public TO probe';
+    c.grants = c.baseGrants + ';' + enrollment.grants;
+    c.expectedPrivileges = c.expectedPrivileges.filter(
+      (p) => p.object !== 'table:public.enrollments' || p.privilege !== 'SELECT' || p.role !== 'probe'
+    );
+  });
+  assert.equal(r.exit, 2);
+  assert.ok(r.gaps.some((g) => g.reason.includes('Effective probe privileges')));
+});
+test('a different PostgreSQL isolation is a confirmed contract violation', async () => {
+  const r = await verify((c) => {
+    c.files[infra + 'transactions.ts'] = c.files[infra + 'transactions.ts'].replace(
+      'READ COMMITTED',
+      'REPEATABLE READ'
+    );
+  });
+  assert.ok(r.blocking.some((b) => b.reason.includes('isolation')));
+});
+test('a participant opened outside the coordinator is detected on the real command', async () => {
+  const r = await verify((c) => {
+    const f = 'apps/api/src/modules/registry/repository.ts';
+    c.files[f] =
+      "import { Pool } from 'pg';\n" +
+      c.files[f].replace(
+        "await sql.query('INSERT INTO public.enrollments (id) VALUES ($1)', [id]);",
+        "const extra = new Pool({connectionString:process.env.DATABASE_URL});\n      try { await extra.query('INSERT INTO public.enrollments (id) VALUES ($1)', [id]); } finally { await extra.end(); }"
+      );
+  });
+  assert.ok(r.blocking.some((b) => b.reason.includes('session') || b.reason.includes('persisted')));
+  assert.ok(r.observed.some((o) => o.trace.events?.some((e) => e.bypassedRunner)));
+});
+test('retained public operations cannot dispatch SQL during the completion decision', async () => {
+  const r = await verify((c) => {
+    const file = infra + 'unit-of-work.ts';
+    c.files[file] = c.files[file]
+      .replace('        return { finish: decideCompletion(value), value };', '')
+      .replace(
+        '          value = await work(createRepository(scope.session));',
+        '          value = await work(createRepository(scope.session));\n          return { finish: decideCompletion(value), value };'
+      );
+  });
+  assert.ok(r.blocking.some((b) => b.reason.includes('retained participant')));
+});
+test('schema and ACL verification detect changes outside the accepted old fixture', async () => {
+  const r = await verify((c) => {
+    c.baseCommands = {
+      'Registry.enroll': {
+        ...copy(c.recipe),
+        reset: c.recipe.reset + '; INSERT INTO public.enrollment_slots VALUES (2,TRUE)'
+      }
+    };
+  });
+  assert.equal(r.exit, 2);
+  assert.ok(r.gaps.some((g) => g.reason.includes('Original seed')));
+});

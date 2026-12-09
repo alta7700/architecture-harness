@@ -76,6 +76,15 @@ try {
   const bindings = join(root, 'profiles/greenfield/test/library-profile');
   for (const name of ['ownership', 'contracts', 'uow', 'transaction-probes'])
     cpSync(join(bindings, name + '.json'), join(app, '.architecture', name + '.json'));
+  const ownershipPath = '.architecture/ownership.json';
+  const binding = JSON.parse(read(app, ownershipPath));
+  binding.databaseSchema = {
+    version: 1,
+    schemaSha256: '62d2ce79419d9e22cdbb5fcc734fa74db4d9fbf1df5736d29faef019c38d1269',
+    businessSchemaSha256: '543e5477dfc4064cbe7238e98f12d10c3996c8628d473a9e8e8cbc97d0ed9a0b'
+  };
+  json(app, ownershipPath, binding);
+  cpSync(join(root, 'examples/library/.architecture/migrations.json'), join(app, '.architecture/migrations.json'));
   cpSync(join(pkg, 'npm-shrinkwrap.json'), join(app, '.architecture/runner-shrinkwrap.json'));
   json(app, '.architecture/runner.json', release);
   json(app, '.architecture/project.json', libraryPolicy(greenfieldToolchain(toolDir)));

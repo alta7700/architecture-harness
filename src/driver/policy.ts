@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs';
 import {
   adoptionFile,
-  canonical,
   digest,
   isGreenfield,
   storefrontProfile,
@@ -13,6 +12,7 @@ import {
 } from '../core/public.js';
 import type { Budget, Finding, Policy } from '../core/public.js';
 import { git, Snapshot } from './git.js';
+import { changedPointers, planTransition } from './transition.js';
 
 interface Approval {
   id: string;
@@ -47,16 +47,6 @@ function approved(a: Approval) {
     [a.id, a.reviewer, a.maintainer].every((x) => typeof x === 'string' && x.trim()) &&
     a.reviewer !== a.maintainer
   );
-}
-function changes(a: unknown, b: unknown, path = ''): string[] {
-  if (canonical(a) === canonical(b)) return [];
-  if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b))
-    return [path];
-  const old = a as Record<string, unknown>,
-    next = b as Record<string, unknown>;
-  return [...new Set([...Object.keys(old), ...Object.keys(next)])]
-    .sort()
-    .flatMap((k) => changes(old[k], next[k], path + '/' + k.replaceAll('~', '~0').replaceAll('/', '~1')));
 }
 function validate(p: Policy, adoption: Adoption) {
   if (
@@ -134,6 +124,7 @@ export function resolvePolicy(
       reason: 'Input amendment lacks a matching base decision'
     });
   if (base.entries.get(adoptionFile)?.oid !== head.entries.get(adoptionFile)?.oid) amendments(adoptionFile);
+  const transition = planTransition(base, head, change);
   const overrides = new Map<string, Buffer>();
   const originPolicy: Policy = origin.json(policyFile);
   const lockFile = originPolicy.runnerLock;
@@ -148,12 +139,18 @@ export function resolvePolicy(
       throw Error('Base does not match adopted origin for ' + file);
     overrides.set(file, old);
     if (base.entries.get(file)?.oid === head.entries.get(file)?.oid) continue;
+    if (transition?.mode === 'candidate') {
+      const expected = transition.files.get(file);
+      if (!expected) throw Error('Transition omits protected input ' + file);
+      overrides.set(file, expected);
+      continue;
+    }
     let allowed = false;
     try {
       const proposed = head.read(file),
         before = JSON.parse(old.toString()),
         after = JSON.parse(proposed.toString());
-      const paths = changes(before, after);
+      const paths = changedPointers(before, after);
       allowed =
         !!change &&
         paths.length > 0 &&
@@ -174,6 +171,12 @@ export function resolvePolicy(
     }
     if (!allowed) amendments(file);
   }
+  if (transition?.mode === 'candidate') {
+    for (const [file, value] of transition.files) {
+      // SQL is checked by migration inventory, not by JSON policy hashing.
+      if (!transition.migrationAdditions.some((entry) => entry.path === file)) overrides.set(file, value);
+    }
+  }
   const lock = overrides.get(lockFile)!;
   const installed = readFileSync(new URL('../../npm-shrinkwrap.json', import.meta.url));
   if (!installed.equals(lock)) problems.push('Installed runner lock differs from the effective lock');
@@ -187,6 +190,7 @@ export function resolvePolicy(
   }
   return {
     policy,
+    transition,
     overrides,
     policyHash: digest(
       Object.fromEntries(
