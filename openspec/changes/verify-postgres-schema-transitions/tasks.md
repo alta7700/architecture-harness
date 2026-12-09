@@ -8,7 +8,7 @@
 - [ ] 2.1 Implement feature-scoped resolution using existing adoption and exact-JSON rules plus immutable migration files and policy projection. Test B/B, Apply, H with the new modules and all positive/negative authorization cases. Show the prior baseline remains verifiable.
 - [ ] 2.2 Verify fixture resets and actual privilege deltas including old grants that widen on a new schema. Replay every original command and refused, committed and late result with its original observer.
 - [ ] 2.3 Integrate full uncached Nx selection, independent join and portable replay. Check each Git, policy, transition, DB, task and applicable artifact identity. Exercise fresh positive pairs and negative cases with independently wrong inputs.
-- [ ] 2.4 Exercise acceptance, both archive states and adoption D/D using the trusted base, exact archived revision and consumed transition. Include candidate-only authority, stale base and replay controls.
+- [ ] 2.4 Exercise acceptance, both archive states and adoption D/D using the trusted base, exact archived revision and consumed transition. Run the final check from B’s pinned kit against independent approval. Include a D-only checker or decision, a stale base and replay controls.
 
 ## 3. Prove a multi-owner atomic outcome
 

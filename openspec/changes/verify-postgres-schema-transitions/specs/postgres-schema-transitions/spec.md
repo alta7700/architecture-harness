@@ -72,9 +72,9 @@ The Harness SHALL bind independent application and architecture evidence to the 
 #### Scenario: A complete feature is archived and adopted
 
 - **WHEN** the project submits a reviewed transition, runs the full adopted application inventory without cache and completes approval and archive on the same base
-- **THEN** the join and independent replay establish the effective inputs, real schema observations, participant coverage and artifact identity. The next baseline passes without a selected change after a separate trusted adoption of the exact archived tree.
+- **THEN** the join and independent replay establish the effective inputs, real schema observations, participant coverage and artifact identity. Before promotion the checker pinned at B verifies target-side authorization independently of D and runs the next baseline without a selected change.
 
 #### Scenario: Evidence or authority comes from another revision
 
-- **WHEN** a report belongs to a different head, tree, transition or policy, a task is missing, the target branch moved, or a candidate purports to approve its own new origin
+- **WHEN** a report belongs to a different head, tree, transition or policy, a task is missing, the target branch moved, or D supplies the only checker or decision willing to approve its own new origin
 - **THEN** the join or adoption fails and identifies the mismatched input. A consumed transition cannot be replayed. A mixed finding and missing observation both remain visible.
