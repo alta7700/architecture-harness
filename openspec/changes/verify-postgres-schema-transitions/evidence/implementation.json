@@ -1,0 +1,714 @@
+{
+  "codeRevision": "6bdb2cbf4eb43b7c6de087b5252f0357ec775b66",
+  "designRevision": "a11d1b4b914cdb1d45c6bd34119be36c04ba2291",
+  "release": {
+    "producer": "88bf2d3d5f08d22edcb6024c1ebd10dfb5169d1a",
+    "version": "0.3.0",
+    "archives": {
+      "architecture-harness-0.3.0.tgz": "f8ed1950f511fc4c190775ea072fb52fedd9e71259e3e167f1c5a65d833da28b",
+      "architecture-harness-greenfield-tools-0.3.0.tgz": "cd3377885cc5aa8d68c6558212863920bc90cbb19fc393834469defbcf21b6e3"
+    },
+    "installedSha256": "8954deb679ad86a4ad12cf638c97f73bd8474b6b8c06cc855baa79d672b7527f"
+  },
+  "consumer": {
+    "original": "8ff6b90ece7f6be7d1193d39bb2b2606a658b385",
+    "base": "75b0eb2f241a1a5b74abb545eac314b9442d29af",
+    "implementation": "f5be1745b98a1ff9587a6459598f832f9696c2c2",
+    "archive": "aef71b0a85ccf602ae9e76d4507e77169d07ebb1",
+    "adoption": "cb573cfbfc5196387f74ec99ae39a7e0949f9c4b",
+    "catalog": {
+      "version": 1,
+      "server": "180007",
+      "schemaSha256": "2c50e1d831bbde26af9490d38be6b33dcb634a2067585a8b18a0fc0f9b1d6a47",
+      "businessSchemaSha256": "32a2db4c9d89d2e94b7a0075202952906714f7106bc08604b2a7f1602af4c1cf",
+      "applied": [
+        [
+          {
+            "digest": "13bf8b047ce8d08a0bf0071389b39319f98022b5d6ff47afe51a7454854f28dd",
+            "version": 1
+          }
+        ],
+        [
+          {
+            "name": "001-baseline"
+          },
+          {
+            "name": "002-enrollment"
+          },
+          {
+            "name": "003-pass"
+          }
+        ]
+      ],
+      "appliedOrder": [
+        "001-baseline",
+        "002-enrollment",
+        "003-pass"
+      ]
+    },
+    "authorizedMigration": {
+      "version": 1,
+      "store": "library",
+      "directory": "db/migrations",
+      "ordered": [
+        {
+          "path": "db/migrations/001-baseline.mjs",
+          "sha256": "2f87bf490a5aa435b1eb2c635ef9445bcc8dd09ab46cbd0fbe5c4fcc0146b683",
+          "mode": "100644",
+          "version": 1
+        },
+        {
+          "path": "db/migrations/002-enrollment.sql",
+          "sha256": "5124e5a8f0131c553212531fa9e2f87ba72360a1936c34e67c1b9bd1d485a2e4",
+          "mode": "100644",
+          "version": 2
+        },
+        {
+          "path": "db/migrations/003-pass.sql",
+          "sha256": "7f62ec916739cbb789a78ff5e772182c540690898d7cd24d34915abbc56b0a1c",
+          "mode": "100644",
+          "version": 3
+        }
+      ],
+      "inputs": [
+        {
+          "path": "db/001-baseline.sql",
+          "sha256": "13bf8b047ce8d08a0bf0071389b39319f98022b5d6ff47afe51a7454854f28dd",
+          "mode": "100644"
+        },
+        {
+          "path": "db/collection.json",
+          "sha256": "c50a1b45fe2953835ab1d326f18acd9f0b99d73460c291e075dabc475abd43d9",
+          "mode": "100644"
+        },
+        {
+          "path": "db/migrations/001-baseline.mjs",
+          "sha256": "2f87bf490a5aa435b1eb2c635ef9445bcc8dd09ab46cbd0fbe5c4fcc0146b683",
+          "mode": "100644"
+        },
+        {
+          "path": "db/migrations/002-enrollment.sql",
+          "sha256": "5124e5a8f0131c553212531fa9e2f87ba72360a1936c34e67c1b9bd1d485a2e4",
+          "mode": "100644"
+        },
+        {
+          "path": "db/migrations/003-pass.sql",
+          "sha256": "7f62ec916739cbb789a78ff5e772182c540690898d7cd24d34915abbc56b0a1c",
+          "mode": "100644"
+        }
+      ],
+      "added": [
+        "db/migrations/002-enrollment.sql",
+        "db/migrations/003-pass.sql"
+      ],
+      "sha256": "06173b684c2e0eae2cc303548f260acee37ff38f1c03d122bf5a7987751b52e3"
+    },
+    "manifestSha256": "17eb797bb11e26c4ef34501268e9958cf3335afdf297fccf651e828165ad24ad",
+    "migrationQualification": {
+      "clean": true,
+      "seededUpgrade": true,
+      "rollbackSqlstate": "22012",
+      "rollbackFirstTable": "public.enrollments"
+    },
+    "transactions": [
+      {
+        "command": "Registry.enroll",
+        "isolation": "read committed",
+        "participants": [
+          {
+            "owner": "Registry",
+            "operation": "register",
+            "writes": [
+              "public.enrollments"
+            ],
+            "observations": [
+              {
+                "branch": "open",
+                "sites": [
+                  "apps/api/src/modules/registry/repository.ts:14"
+                ],
+                "targets": [
+                  "public.enrollments"
+                ],
+                "isolation": "read committed",
+                "sameTransaction": true
+              },
+              {
+                "branch": "another-attempt",
+                "sites": [
+                  "apps/api/src/modules/registry/repository.ts:14"
+                ],
+                "targets": [
+                  "public.enrollments"
+                ],
+                "isolation": "read committed",
+                "sameTransaction": true
+              }
+            ]
+          },
+          {
+            "owner": "Access",
+            "operation": "issue",
+            "writes": [
+              "public.passes"
+            ],
+            "observations": [
+              {
+                "branch": "open",
+                "sites": [
+                  "apps/api/src/modules/access/repository.ts:6"
+                ],
+                "targets": [
+                  "public.passes"
+                ],
+                "isolation": "read committed",
+                "sameTransaction": true
+              },
+              {
+                "branch": "another-attempt",
+                "sites": [
+                  "apps/api/src/modules/access/repository.ts:6"
+                ],
+                "targets": [
+                  "public.passes"
+                ],
+                "isolation": "read committed",
+                "sameTransaction": true
+              }
+            ]
+          }
+        ],
+        "preconditions": [
+          {
+            "table": "public.enrollment_slots",
+            "commandFirst": true,
+            "contenderFirst": true
+          }
+        ],
+        "recoveries": [
+          {
+            "branch": "open",
+            "attempt": "attempt-1",
+            "parameterMatches": true,
+            "rowMatches": true,
+            "rows": 1,
+            "beforeWrites": true
+          },
+          {
+            "branch": "another-attempt",
+            "attempt": "attempt-2",
+            "parameterMatches": true,
+            "rowMatches": true,
+            "rows": 1,
+            "beforeWrites": true
+          }
+        ],
+        "modes": [
+          {
+            "mode": "branch",
+            "branch": "open"
+          },
+          {
+            "mode": "branch",
+            "branch": "another-attempt"
+          },
+          {
+            "mode": "branch",
+            "branch": "empty-identifier"
+          },
+          {
+            "mode": "fault",
+            "branch": "open",
+            "faultOwner": "Registry"
+          },
+          {
+            "mode": "fault",
+            "branch": "open",
+            "faultOwner": "Access"
+          },
+          {
+            "mode": "before-commit",
+            "branch": "open"
+          },
+          {
+            "mode": "lost-commit",
+            "branch": "open"
+          },
+          {
+            "mode": "retry",
+            "branch": "open"
+          },
+          {
+            "mode": "fault",
+            "branch": "another-attempt",
+            "faultOwner": "Registry"
+          },
+          {
+            "mode": "fault",
+            "branch": "another-attempt",
+            "faultOwner": "Access"
+          },
+          {
+            "mode": "before-commit",
+            "branch": "another-attempt"
+          },
+          {
+            "mode": "lost-commit",
+            "branch": "another-attempt"
+          },
+          {
+            "mode": "retry",
+            "branch": "another-attempt"
+          },
+          {
+            "mode": "late",
+            "branch": "open"
+          },
+          {
+            "mode": "conflict-commandFirst",
+            "branch": "open",
+            "table": "public.enrollment_slots"
+          },
+          {
+            "mode": "conflict-contenderFirst",
+            "branch": "open",
+            "table": "public.enrollment_slots"
+          }
+        ]
+      }
+    ],
+    "checks": [
+      {
+        "stage": "accept-readiness",
+        "base": "75b0eb2f241a1a5b74abb545eac314b9442d29af",
+        "head": "0514fa9028ac42abd8b14c632caf372a46f51dc3",
+        "tree": "8e593539378fa23fef097f9f5be0fa88808a6517",
+        "exit": 0,
+        "rawFile": "accept-readiness-0514fa9028ac42abd8b14c632caf372a46f51dc3.json",
+        "rawSha256": "5e23d82a56d361243a6e09291c6a1d24c221f87d9a2d0f0aeb971ec3e353dcba"
+      },
+      {
+        "stage": "apply",
+        "base": "75b0eb2f241a1a5b74abb545eac314b9442d29af",
+        "head": "75b0eb2f241a1a5b74abb545eac314b9442d29af",
+        "tree": "65fec5a08a637a436f9dbc9c09ede2fdf3ecae5c",
+        "exit": 0,
+        "rawFile": "apply-75b0eb2f241a1a5b74abb545eac314b9442d29af.json",
+        "rawSha256": "c07f41592a76f70d78e8bba1b423f71305e7291e372c7443c906616e9f2d46b6"
+      },
+      {
+        "stage": "archive",
+        "base": "75b0eb2f241a1a5b74abb545eac314b9442d29af",
+        "head": "5e2db3bfea7961569f943c62e309cb125dd75c44",
+        "tree": "b32b1fbd8aa3874ac72009ec003c175f5d363e8d",
+        "exit": 0,
+        "rawFile": "archive-5e2db3bfea7961569f943c62e309cb125dd75c44.json",
+        "rawSha256": "ea20292abba41bd17c2d5cc5028135e8491a6cfb5f304b9eefe5c049733d2f2f"
+      },
+      {
+        "stage": "archive",
+        "base": "75b0eb2f241a1a5b74abb545eac314b9442d29af",
+        "head": "aef71b0a85ccf602ae9e76d4507e77169d07ebb1",
+        "tree": "f8cafed2eecaffc0bca14932dbc82919169e7207",
+        "exit": 0,
+        "rawFile": "archive-aef71b0a85ccf602ae9e76d4507e77169d07ebb1.json",
+        "rawSha256": "516b647dabc15526ed467de107e47a8263f239bf740c8fba325107318f5be2c5"
+      },
+      {
+        "stage": "baseline",
+        "base": "75b0eb2f241a1a5b74abb545eac314b9442d29af",
+        "head": "75b0eb2f241a1a5b74abb545eac314b9442d29af",
+        "tree": "65fec5a08a637a436f9dbc9c09ede2fdf3ecae5c",
+        "exit": 0,
+        "rawFile": "baseline-75b0eb2f241a1a5b74abb545eac314b9442d29af.json",
+        "rawSha256": "a4595dae82a981eb5f512f8f17dc01e20dcd904e35d0d0a11fe9896431026b90"
+      },
+      {
+        "stage": "baseline",
+        "base": "8ff6b90ece7f6be7d1193d39bb2b2606a658b385",
+        "head": "8ff6b90ece7f6be7d1193d39bb2b2606a658b385",
+        "tree": "bf5c3646ad59dd74624c5db479d1021ee4bd3321",
+        "exit": 0,
+        "rawFile": "baseline-8ff6b90ece7f6be7d1193d39bb2b2606a658b385.json",
+        "rawSha256": "76e43a933a783591f92c3f8f73e68c6d797df6d2d2548736ec5c45414964d12c"
+      },
+      {
+        "stage": "baseline",
+        "base": "cb573cfbfc5196387f74ec99ae39a7e0949f9c4b",
+        "head": "cb573cfbfc5196387f74ec99ae39a7e0949f9c4b",
+        "tree": "a11cd009cbcd77e05f09d3a89ebc025dc34709b4",
+        "exit": 0,
+        "rawFile": "baseline-cb573cfbfc5196387f74ec99ae39a7e0949f9c4b.json",
+        "rawSha256": "82ea99dbc78980e37e6f4faf194c43d1d375e0583c56d8d63c6419dfcf91a04e"
+      },
+      {
+        "stage": "check",
+        "base": "75b0eb2f241a1a5b74abb545eac314b9442d29af",
+        "head": "f5be1745b98a1ff9587a6459598f832f9696c2c2",
+        "tree": "4faa402a38fd20cca2ba7c713628025236b8a172",
+        "exit": 0,
+        "rawFile": "check-f5be1745b98a1ff9587a6459598f832f9696c2c2.json",
+        "rawSha256": "dc35a7e1d07d43805d5a8b16a061c1df391cc8a70f4fa28bd68e796745104788"
+      }
+    ],
+    "application": [
+      {
+        "id": "library-checks:api-types",
+        "status": "passed",
+        "exit": 0
+      },
+      {
+        "id": "library-checks:application",
+        "status": "passed",
+        "exit": 0
+      },
+      {
+        "id": "library-checks:architecture",
+        "status": "passed",
+        "exit": 0
+      },
+      {
+        "id": "library-checks:contract",
+        "status": "passed",
+        "exit": 0
+      },
+      {
+        "id": "library-checks:domain",
+        "status": "passed",
+        "exit": 0
+      },
+      {
+        "id": "library-checks:format-check",
+        "status": "passed",
+        "exit": 0
+      },
+      {
+        "id": "library-checks:http",
+        "status": "passed",
+        "exit": 0
+      },
+      {
+        "id": "library-checks:lint",
+        "status": "passed",
+        "exit": 0
+      },
+      {
+        "id": "library-checks:postgres",
+        "status": "passed",
+        "exit": 0
+      },
+      {
+        "id": "library-checks:tooling",
+        "status": "passed",
+        "exit": 0
+      },
+      {
+        "id": "library-checks:web-types",
+        "status": "passed",
+        "exit": 0
+      },
+      {
+        "id": "library-checks:web-build",
+        "status": "passed",
+        "exit": 0
+      },
+      {
+        "id": "library-checks:ui",
+        "status": "passed",
+        "exit": 0
+      }
+    ],
+    "candidateJoin": {
+      "base": "75b0eb2f241a1a5b74abb545eac314b9442d29af",
+      "head": "f5be1745b98a1ff9587a6459598f832f9696c2c2",
+      "policyOrigin": "ab630b9f5027204753891d8a01792f8fda0c6f3e",
+      "schemaSha256": "2c50e1d831bbde26af9490d38be6b33dcb634a2067585a8b18a0fc0f9b1d6a47",
+      "migrationSha256": "06173b684c2e0eae2cc303548f260acee37ff38f1c03d122bf5a7987751b52e3",
+      "effectivePolicySha256": "4adea2f9a15e9ffbe9ddc21ec347cdf4c3485b08012242e63ba6ef21f2040dab",
+      "transition": {
+        "origin": "ab630b9f5027204753891d8a01792f8fda0c6f3e",
+        "change": "confirm-enrollment",
+        "manifestSha256": "17eb797bb11e26c4ef34501268e9958cf3335afdf297fccf651e828165ad24ad",
+        "packageCommit": "449738cfe462468e5076de8dd22b15297fa143ab",
+        "reviewCommit": "4646871d0a7918f3f1788cbbf415b800ec57a7a2",
+        "decisionCommit": "75b0eb2f241a1a5b74abb545eac314b9442d29af",
+        "approvalCommit": "71bd63c0f34e2c921b10091fa8ec421d399c3b8d"
+      },
+      "change": "confirm-enrollment",
+      "tree": "4faa402a38fd20cca2ba7c713628025236b8a172",
+      "mode": "full",
+      "targets": [
+        "library-checks:api-types",
+        "library-checks:application",
+        "library-checks:architecture",
+        "library-checks:contract",
+        "library-checks:domain",
+        "library-checks:format-check",
+        "library-checks:http",
+        "library-checks:lint",
+        "library-checks:postgres",
+        "library-checks:tooling",
+        "library-checks:web-types",
+        "library-checks:web-build",
+        "library-checks:ui"
+      ],
+      "exit": 0
+    },
+    "adoptedJoin": {
+      "base": "cb573cfbfc5196387f74ec99ae39a7e0949f9c4b",
+      "head": "cb573cfbfc5196387f74ec99ae39a7e0949f9c4b",
+      "policyOrigin": "aef71b0a85ccf602ae9e76d4507e77169d07ebb1",
+      "schemaSha256": "2c50e1d831bbde26af9490d38be6b33dcb634a2067585a8b18a0fc0f9b1d6a47",
+      "migrationSha256": "06173b684c2e0eae2cc303548f260acee37ff38f1c03d122bf5a7987751b52e3",
+      "effectivePolicySha256": "4adea2f9a15e9ffbe9ddc21ec347cdf4c3485b08012242e63ba6ef21f2040dab",
+      "transition": null,
+      "change": null,
+      "tree": "a11cd009cbcd77e05f09d3a89ebc025dc34709b4",
+      "mode": "full",
+      "targets": [
+        "library-checks:api-types",
+        "library-checks:application",
+        "library-checks:architecture",
+        "library-checks:contract",
+        "library-checks:domain",
+        "library-checks:format-check",
+        "library-checks:http",
+        "library-checks:lint",
+        "library-checks:postgres",
+        "library-checks:tooling",
+        "library-checks:web-types",
+        "library-checks:web-build",
+        "library-checks:ui"
+      ],
+      "exit": 0
+    },
+    "promotion": {
+      "ref": "refs/heads/accepted",
+      "base": "75b0eb2f241a1a5b74abb545eac314b9442d29af",
+      "archive": "aef71b0a85ccf602ae9e76d4507e77169d07ebb1",
+      "decision": "cb573cfbfc5196387f74ec99ae39a7e0949f9c4b",
+      "manifestSha256": "17eb797bb11e26c4ef34501268e9958cf3335afdf297fccf651e828165ad24ad",
+      "admissionSha256": "284a54c4d15df42e51a499da453f9abe1ee078e1f44817bc3851961e032f0b2a"
+    },
+    "baselineReplay": {
+      "rawBaseline": "b4275cfb65807545b0f5b24a7e9a72a9b83bde78d69b18d29dc2eb5040dadb73",
+      "rawReplay": "82ea99dbc78980e37e6f4faf194c43d1d375e0583c56d8d63c6419dfcf91a04e",
+      "portableEqualityCheckedBy": "adopt"
+    },
+    "beforeArchiveSha256": "ea20292abba41bd17c2d5cc5028135e8491a6cfb5f304b9eefe5c049733d2f2f",
+    "afterArchiveSha256": "516b647dabc15526ed467de107e47a8263f239bf740c8fba325107318f5be2c5"
+  },
+  "unlisted": [
+    {
+      "base": "71bd63c0f34e2c921b10091fa8ec421d399c3b8d",
+      "head": "c7802826f9317b92eeadb1dbe75d6392ddc4f2de",
+      "state": "original",
+      "job": "architecture",
+      "before": [
+        false,
+        [
+          "001-baseline"
+        ]
+      ],
+      "after": [
+        false,
+        [
+          "001-baseline"
+        ]
+      ],
+      "exit": 2,
+      "stage": "resolve and migrate the disposable verification database"
+    },
+    {
+      "base": "71bd63c0f34e2c921b10091fa8ec421d399c3b8d",
+      "head": "c7802826f9317b92eeadb1dbe75d6392ddc4f2de",
+      "state": "original",
+      "job": "application",
+      "before": [
+        false,
+        [
+          "001-baseline"
+        ]
+      ],
+      "after": [
+        false,
+        [
+          "001-baseline"
+        ]
+      ],
+      "exit": 2,
+      "stage": "verify migration inputs"
+    },
+    {
+      "base": "71bd63c0f34e2c921b10091fa8ec421d399c3b8d",
+      "head": "c7802826f9317b92eeadb1dbe75d6392ddc4f2de",
+      "state": "already-migrated",
+      "job": "architecture",
+      "before": [
+        true,
+        [
+          "001-baseline",
+          "002-unlisted"
+        ]
+      ],
+      "after": [
+        true,
+        [
+          "001-baseline",
+          "002-unlisted"
+        ]
+      ],
+      "exit": 2,
+      "stage": "resolve and migrate the disposable verification database"
+    },
+    {
+      "base": "71bd63c0f34e2c921b10091fa8ec421d399c3b8d",
+      "head": "c7802826f9317b92eeadb1dbe75d6392ddc4f2de",
+      "state": "already-migrated",
+      "job": "application",
+      "before": [
+        true,
+        [
+          "001-baseline",
+          "002-unlisted"
+        ]
+      ],
+      "after": [
+        true,
+        [
+          "001-baseline",
+          "002-unlisted"
+        ]
+      ],
+      "exit": 2,
+      "stage": "verify migration inputs"
+    }
+  ],
+  "historical": {
+    "layout": "astro",
+    "producer": "75b4867551e5727e25f4a28e24689c24993922dd",
+    "base": "8a9970018bfbc0c55cd71b23e28ba671eb2f2d4c",
+    "implementation": "a6bad9acbe1ddf571818d6d4ab1ad646f9142ef7",
+    "stages": [
+      {
+        "name": "baseline",
+        "head": "ba69f0a8112a4d4ee8f9182e33a7e0bbebbe6de1",
+        "exit": 0,
+        "reportSha256": "061d867d99aa56b72993a31534ec7cb23cbc8fa052d47cc1be744b64410595f5"
+      },
+      {
+        "name": "apply",
+        "head": "8a9970018bfbc0c55cd71b23e28ba671eb2f2d4c",
+        "exit": 0,
+        "reportSha256": "87dd5de1e7226053bdb9563abc81e0cd0d8b7e44beb2a5ca0a0264d12484ce96"
+      },
+      {
+        "name": "check",
+        "head": "a6bad9acbe1ddf571818d6d4ab1ad646f9142ef7",
+        "exit": 0,
+        "reportSha256": "e33a22e10703838a0db3b0f6920c3f951e0d4e67769296822fd65864c4785aee"
+      },
+      {
+        "name": "readiness",
+        "head": "7d7392fa6b41a35eecc883a0ed971fdc0791b470",
+        "exit": 0,
+        "reportSha256": "b32495c9bffd8876dce762131069cbe58896398a7d7d9a062b4b58d6f8903436"
+      },
+      {
+        "name": "archive",
+        "head": "ce906a427bcbb5ab7190d3f998b5bbfd288ea5ed",
+        "exit": 0,
+        "reportSha256": "1fa74b51ee85fb91e1a58631289ce3c31f8b27fcc45ff7eebb4301c736166dfc"
+      },
+      {
+        "name": "relocated",
+        "head": "f3900131c373150da62257d2dbf24d8e8a729d46",
+        "exit": 0,
+        "reportSha256": "3a1f7b7034893dfc492c8a0480484b6bfb5bba199e55b2283ad4e54317c9c987"
+      },
+      {
+        "name": "file",
+        "head": "8434721940bfcd5019bcfcd1e399e856140afc10",
+        "exit": 1,
+        "reportSha256": "e92cbfb35487148f0ad6cbf7c2eae96d9e8a10f4d8991fde172ab6d2f17f8629"
+      },
+      {
+        "name": "config",
+        "head": "623314f2e9cfc12db8882811499f8e5de99df0ca",
+        "exit": 1,
+        "reportSha256": "2e2d02a835047f2ec7e89d46589432c4c560075e9c965fb6b7f173c08b240219"
+      },
+      {
+        "name": "malformed",
+        "head": "7606ba8d05d901213eb1681974adbb952297a4f7",
+        "exit": 2,
+        "reportSha256": "e6baa511787880364fd3de4f7528770a136752da78b270d8178c201c218910ae"
+      }
+    ]
+  },
+  "hosted": {
+    "promotion": {
+      "ref": "refs/heads/accepted",
+      "base": "75b0eb2f241a1a5b74abb545eac314b9442d29af",
+      "archive": "a13c8ee16765f4ff6249f5f017b0789cc2c24c81",
+      "decision": "7d95f785751cc27381cccc2edca57f81006b1464",
+      "manifestSha256": "17eb797bb11e26c4ef34501268e9958cf3335afdf297fccf651e828165ad24ad",
+      "admissionSha256": "ffeaa0407a2c70d5238c2762570d24de21da07bf5869239350e148fa912d21f8"
+    },
+    "candidateRawSha256": "f6fa5bdfae452f8a2a0a6e63b6116fbeefb496425c65d43c63a584c56e8b70c8",
+    "portableCandidateEqualsLocal": true,
+    "candidateJoinEqualsLocal": true,
+    "unlistedEqualsLocal": true,
+    "run": "https://github.com/alta7700/architecture-harness/actions/runs/48411551473",
+    "jobs": [
+      {
+        "id": 148688237170,
+        "name": "frontend-profiles (mixed)",
+        "conclusion": "success",
+        "url": "https://github.com/alta7700/architecture-harness/actions/runs/48411551473/job/148688237170"
+      },
+      {
+        "id": 148688237802,
+        "name": "lifecycle",
+        "conclusion": "success",
+        "url": "https://github.com/alta7700/architecture-harness/actions/runs/48411551473/job/148688237802"
+      },
+      {
+        "id": 148688237877,
+        "name": "frontend-profiles (astro)",
+        "conclusion": "success",
+        "url": "https://github.com/alta7700/architecture-harness/actions/runs/48411551473/job/148688237877"
+      },
+      {
+        "id": 148688238274,
+        "name": "postgres-controls",
+        "conclusion": "success",
+        "url": "https://github.com/alta7700/architecture-harness/actions/runs/48411551473/job/148688238274"
+      },
+      {
+        "id": 148693725729,
+        "name": "unlisted",
+        "conclusion": "success",
+        "url": "https://github.com/alta7700/architecture-harness/actions/runs/48411551473/job/148693725729"
+      },
+      {
+        "id": 148693725899,
+        "name": "project (architecture)",
+        "conclusion": "success",
+        "url": "https://github.com/alta7700/architecture-harness/actions/runs/48411551473/job/148693725899"
+      },
+      {
+        "id": 148693726072,
+        "name": "project (application)",
+        "conclusion": "success",
+        "url": "https://github.com/alta7700/architecture-harness/actions/runs/48411551473/job/148693726072"
+      },
+      {
+        "id": 148695566037,
+        "name": "join",
+        "conclusion": "success",
+        "url": "https://github.com/alta7700/architecture-harness/actions/runs/48411551473/job/148695566037"
+      }
+    ]
+  }
+}
