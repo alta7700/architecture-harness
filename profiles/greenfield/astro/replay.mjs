@@ -109,12 +109,16 @@ for (const [label, patch, expected] of [
   git(cwd, 'update-ref', 'refs/heads/control-' + label, reviewCommit);
   const result = run(label, 'accept-readiness', reviewCommit, expected);
   const { blockers, gaps } = result.evidence.conformance;
+  // An unrelated missing adapter can also yield exit 2. Require the exact causes.
+  assert.deepEqual(result.verdict.blocking, blockers.map(reason => 'APR-01:' + reason));
+  assert.deepEqual(result.verdict.incomplete, gaps);
   if (expected === 1) {
     assert.deepEqual(blockers, ['Reviewed mechanical evidence differs from the submitted inputs or result']);
     assert.deepEqual(gaps, []);
   } else {
     assert.deepEqual(blockers, []);
-    assert.match(gaps.join(' '), /graph\.native\[\d+\]: Invalid Astro file path/);
+    assert.equal(gaps.length, 1);
+    assert.match(gaps[0], /^graph\.native\[\d+\]: Invalid Astro file path$/);
   }
 }
 checkout(relocated);

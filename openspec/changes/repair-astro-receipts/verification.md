@@ -19,6 +19,8 @@ Each history stores the actual portable report, binds a synthetic review to its 
 
 An early fixture had an insufficiently descriptive Purpose. The final history includes a concrete purpose before synthetic approval. A delayed worker on the last Astro-only adverse case prompted an isolated retry and then a complete replay. All nine raw reports from that complete replay matched the separately checked results byte for byte.
 
+The delayed worker eventually returned an additional contract gap alongside the expected unsafe path. The qualification now requires the entire verdict to match the expected comparison result. This rejects the contaminated run even though it also exited 2. The recorded clean replay contains only the indexed path error. This test refinement leaves both packages, the installer and the consumer workflow unchanged.
+
 ## Regression scope
 
 - `npm test` passed 25 tests, including five portable-report tests. The Astro onboarding suite passed. `npm run verify:package` returned 0 across 44 controls with their expected exits.
