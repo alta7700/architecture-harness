@@ -63,7 +63,7 @@ function setup() {
   put(
     project,
     dir + '/' + spec,
-    '## ADDED Requirements\n\n### Requirement: Browse the catalog\nThe catalog SHALL serve its public edition.\n\n#### Scenario: Open\n- **WHEN** a reader opens the catalog\n- **THEN** it displays the books.\n'
+    '## Purpose\n\nReaders can browse the current public edition of the library catalog.\n\n## ADDED Requirements\n\n### Requirement: Browse the catalog\nThe catalog SHALL serve its public edition.\n\n#### Scenario: Open\n- **WHEN** a reader opens the catalog\n- **THEN** it displays the books.\n'
   );
   json(project, dir + '/obligations.json', {
     change,

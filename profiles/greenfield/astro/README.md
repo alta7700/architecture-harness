@@ -59,7 +59,14 @@ node "$ASTRO/rehearse.mjs" --out "$OUT" --checker "$CHECKER" --layout "$LAYOUT" 
 (cd "$OUT/consumer" && npm run db:migrate && node_modules/.bin/playwright install chromium)
 node "$ASTRO/rehearse.mjs" --out "$OUT" --checker "$CHECKER" --layout "$LAYOUT" --cases baseline,style,api,foreign-write,unknown-owner,uow-escape
 node "$ASTRO/application.mjs" "$OUT" style,api
+node "$ASTRO/replay.mjs" "$OUT" "$CHECKER"
 ```
+
+### Portable receipts and lifecycle replay
+
+The 0.2.1 Astro distribution preserves the compiler's ordered file inventory and configuration alongside the dependency-cruiser diagnostics. Use the [installed evidence procedure](../start/decisions.md) for a real project. Keep the original raw report. A change of checker requires its own settings review and a fresh baseline.
+
+The last command above uses OpenSpec 2.2.0 and the disposable fixture database. It creates a new local clone of the synthetic catalog, verifies the baseline, Apply and style change, and records the portable evidence. It exercises acceptance readiness, model sync, archive, native relocation and a second archive check. It then independently rehashes two changed inventories and a malformed receipt. The first two controls must block comparison (exit 1). The invalid path must make the review incomplete (exit 2). The command writes the raw reports and a summary in `$OUT/replay.json`. All decisions in that history are synthetic.
 
 Set `PLAYWRIGHT_BROWSERS_PATH` to the same absolute cache directory during browser installation and the Nx run. From the consumer, `node scripts/exercise.mjs --controls` builds two public catalog editions against a real Hono server. It validates raw HTML without JavaScript, the sitemap, canonical and robots rules, links, hero and HTTP 404. Chromium checks the filter and retry, cached edition A in an existing tab, edition B in a new tab and the 410 result when A expires. Preview and production serve the same bytes with their configured indexing headers. The receipt includes browser version, viewport, cold initial JavaScript transfer and hero request. Set `ASTRO_ARTIFACT` and `ASTRO_REPORT` to retain the served files and JSON outside the checkout. The build origin, edition and credential marker live only for this run.
 
