@@ -132,6 +132,9 @@ test('real shared enrollment, refused enrollment, both fault points, retry, cont
   );
   assert.equal(report.schemaTransition.businessSchemaSha256, digest);
   assert.equal(report.observed.length, 10);
+  const expiry = report.observed.find((o) => o.mode === 'late').trace.expiry;
+  for (const when of ['during', 'after'])
+    assert.deepEqual(Object.keys(expiry[when]).sort(), Object.keys(enrollment.recipe.shared.late).sort());
   const [shared] = report.sharedCommands;
   assert.deepEqual(
     shared.participants.map((p) => p.owner),
@@ -165,6 +168,19 @@ test('widening an old grant on a future table is observed even if the statement 
   });
   assert.equal(r.exit, 2);
   assert.ok(r.gaps.some((g) => g.reason.includes('Effective probe privileges')));
+});
+test('an explicit manifest cannot justify reading a write-only participant table', async () => {
+  const r = await verify((c) => {
+    c.grants += '; GRANT SELECT ON public.passes TO probe';
+    for (const object of ['table:public.passes', 'column:public.passes.id']) {
+      c.expectedPrivileges.push({ role: 'probe', object, privilege: 'SELECT' });
+    }
+  });
+  assert.equal(r.exit, 2);
+  assert.ok(
+    r.gaps.some((g) => g.reason.includes('New probe privilege')),
+    JSON.stringify(r.gaps)
+  );
 });
 test('a different PostgreSQL isolation is a confirmed contract violation', async () => {
   const r = await verify((c) => {

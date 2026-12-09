@@ -123,7 +123,7 @@ async function check() {
             process.env.HARNESS_POSTGRES_URL
           );
       } catch (error) {
-        problems.push('PostgreSQL: ' + (error instanceof Error ? error.message : String(error)));
+        throw Error('PostgreSQL: ' + (error instanceof Error ? error.message : String(error)));
       }
       record('contracts', () =>
         projectContracts(base, head, effective.policy, identity, required, effective.overrides, feature)

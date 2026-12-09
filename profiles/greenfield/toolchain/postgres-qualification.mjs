@@ -151,9 +151,11 @@ export async function qualifyMigration(input, connection) {
     url.pathname = '/' + name;
     return url.href;
   }
+  const observeOld = (url) =>
+    observeMigrationDatabase(url, baseOwnership, baseOwnership.databaseSchema, basePlan, migrations);
   async function prepareOld(url) {
     await runStaged(basePlan, baseEntries, migrations, runner, url);
-    observeMigrationDatabase(url, baseOwnership);
+    observeOld(url);
     const client = new Client({ connectionString: url });
     await client.connect();
     try {
@@ -164,7 +166,7 @@ export async function qualifyMigration(input, connection) {
   }
   const oldTables = Object.keys(baseOwnership.owners).sort(),
     allTables = Object.keys(ownership.owners).sort();
-  const observe = (url) => observeMigrationDatabase(url, ownership, transition.catalog);
+  const observe = (url) => observeMigrationDatabase(url, ownership, transition.catalog, headPlan, migrations);
   async function stableRerun(url) {
     const first = observe(url),
       rows = sample(url, allTables);
@@ -197,7 +199,7 @@ export async function qualifyMigration(input, connection) {
     const rollback = await fresh('rollback');
     await prepareOld(rollback);
     const initialData = sample(rollback, oldTables);
-    const initial = observeMigrationDatabase(rollback, baseOwnership);
+    const initial = observeOld(rollback);
     const firstFile = headPlan.added[0];
     const { additiveSql } = await import('./postgres-ddl.mjs');
     const [firstTable] = await additiveSql(headEntries[firstFile].content);
@@ -222,11 +224,7 @@ export async function qualifyMigration(input, connection) {
       witnessedFailure = true;
     }
     if (!witnessedFailure) throw Error('The second migration did not fail as expected');
-    compareRetention(
-      initial,
-      observeMigrationDatabase(rollback, baseOwnership),
-      'failed upgrade schema and history'
-    );
+    compareRetention(initial, observeOld(rollback), 'failed upgrade schema and history');
     compareRetention(initialData, sample(rollback, oldTables), 'failed upgrade data');
     return {
       version: 1,

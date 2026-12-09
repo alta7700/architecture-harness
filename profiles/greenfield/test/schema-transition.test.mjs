@@ -160,7 +160,7 @@ test('PostgreSQL 18 compares three independent paths with its real migration jou
   }
   const port = docker('port', id, '5432/tcp').split(':').pop();
   const url = (db) => 'postgresql://postgres:' + pass + '@127.0.0.1:' + port + '/' + db;
-  for (const name of ['initial_test', 'expected_test', 'wrong_test', 'library_test'])
+  for (const name of ['initial_test', 'expected_test', 'wrong_test', 'library_test', 'numeric_order_test'])
     docker('exec', id, 'createdb', '-U', 'postgres', name);
   const oldPlan = await verifyMigrationPlan({ base, head: base, migrations: migration, ownership: old });
   const newPlan = await verifyMigrationPlan(candidate());
@@ -194,6 +194,40 @@ test('PostgreSQL 18 compares three independent paths with its real migration jou
   assert.equal(observed.upgraded.rows['public.entries'].count, 1);
   assert.equal(observed.cleanInstall.rows['public.entries'].count, 0);
   assert.deepEqual(observed.cleanInstall.observation, observed.upgraded.observation);
+  const numericFiles = {
+    'db/migrations/2-entries.sql': head[paths[0]],
+    'db/migrations/10-passes.sql': head[paths[1]]
+  };
+  const numericBinding = structuredClone(migration);
+  numericBinding.bindings.events.source = 'db/migrations/2-entries.sql';
+  numericBinding.bindings.events.history.version = '2-entries';
+  const numericOwner = ownership(numericFiles, {
+    'public.entries': ['Registry'],
+    'public.passes': ['Access']
+  });
+  numericOwner.histories[0].rows = [{ name: '10-passes' }, { name: '2-entries' }];
+  const numericPlan = await verifyMigrationPlan({
+    base: numericFiles,
+    head: numericFiles,
+    migrations: numericBinding,
+    ownership: numericOwner
+  });
+  numericOwner.databaseSchema = await measure(
+    numericPlan,
+    numericFiles,
+    'numeric_order_test',
+    numericOwner,
+    numericBinding
+  );
+  const numeric = observeMigrationDatabase(
+    url('numeric_order_test'),
+    numericOwner,
+    numericOwner.databaseSchema,
+    numericPlan,
+    numericBinding
+  );
+  assert.deepEqual(numeric.applied[0], numericOwner.histories[0].rows);
+  assert.deepEqual(numeric.appliedOrder, ['2-entries', '10-passes']);
   const withOne = Object.fromEntries(Object.entries(head).slice(0, 2));
   const oneOwner = ownership(withOne, { ...old.owners, 'public.passes': ['Access'] });
   const oneTransition = {
@@ -225,6 +259,8 @@ test('PostgreSQL 18 compares three independent paths with its real migration jou
     url('admin_test')
   );
   assert.equal(one.rollback.firstTable, 'public.passes');
+  const observeAt = (db, owner, plan) =>
+    observeMigrationDatabase(url(db), owner, owner.databaseSchema, plan, migration);
   // A column-only drift is invisible to the original ownership schema inventory.
   docker(
     'exec',
@@ -238,12 +274,13 @@ test('PostgreSQL 18 compares three independent paths with its real migration jou
     '-c',
     'ALTER TABLE entries ADD COLUMN label text'
   );
-  assert.throws(
-    () => observeMigrationDatabase(url('initial_test'), old),
-    /differs from the accepted catalog/
-  );
-  assert.throws(() => observeMigrationDatabase(url('initial_test'), current), /journal differs/);
+  assert.throws(() => observeAt('initial_test', old, oldPlan), /differs from the accepted catalog/);
+  assert.throws(() => observeAt('initial_test', current, newPlan), /journal differs/);
   const mutate = (sql) => docker('exec', id, 'psql', '-Xq', '-U', 'postgres', '-d', 'wrong_test', '-c', sql);
+  mutate("UPDATE public.versions SET run_on = '2000-01-01' WHERE name = '002-passes'");
+  assert.throws(() => observeAt('wrong_test', oneOwner, onePlan), /migration order differs/);
+  mutate("UPDATE public.versions SET run_on = '2099-01-01' WHERE name = '002-passes'");
+  assert.deepEqual(observeAt('wrong_test', oneOwner, onePlan).appliedOrder, ['001-entries', '002-passes']);
   for (const [change, restore] of [
     ['CREATE INDEX entry_name_idx ON public.entries(name)', 'DROP INDEX public.entry_name_idx'],
     [
@@ -256,18 +293,12 @@ test('PostgreSQL 18 compares three independent paths with its real migration jou
     ]
   ]) {
     mutate(change);
-    assert.throws(
-      () => observeMigrationDatabase(url('wrong_test'), oneOwner),
-      /differs from the accepted catalog/
-    );
+    assert.throws(() => observeAt('wrong_test', oneOwner, onePlan), /differs from the accepted catalog/);
     mutate(restore);
-    observeMigrationDatabase(url('wrong_test'), oneOwner);
+    observeAt('wrong_test', oneOwner, onePlan);
   }
   mutate("CREATE TYPE public.unbound_tag AS ENUM ('plain')");
-  assert.throws(
-    () => observeMigrationDatabase(url('wrong_test'), oneOwner),
-    /Unsupported PostgreSQL catalog object/
-  );
+  assert.throws(() => observeAt('wrong_test', oneOwner, onePlan), /Unsupported PostgreSQL catalog object/);
   const read = (rel) => JSON.parse(readFileSync(join(root, '../../..', rel), 'utf8'));
   const libraryOwner = read('profiles/greenfield/test/library-profile/ownership.json');
   const libraryBinding = read('examples/library/.architecture/migrations.json');

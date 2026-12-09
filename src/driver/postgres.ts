@@ -156,7 +156,9 @@ export async function observePostgres(context: PostgresPlan) {
   return tools.observeMigrationDatabase(
     process.env.HARNESS_POSTGRES_URL,
     qualification.ownership,
-    receipt.expected
+    receipt.expected,
+    qualification.headPlan,
+    qualification.migrations
   );
 }
 
@@ -241,6 +243,8 @@ export async function postgresCommand(args: string[]) {
     const qualificationInputs = {
       firstTable,
       priorCatalog: qualification.baseOwnership.databaseSchema,
+      previousCommands: Object.keys(base.json(bindings.transactionProbes).commands),
+      privileges: candidate?.expectedPrivileges ?? [],
       priorHistory: qualification.baseOwnership.histories,
       priorTables: Object.keys(qualification.baseOwnership.owners),
       allTables: Object.keys(qualification.ownership.owners),

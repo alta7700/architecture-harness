@@ -1,3 +1,4 @@
+import { basename, extname } from 'node:path';
 import { adoptionFile, digest, policyFile, finish, requirements } from '../core/public.js';
 import type { Finding } from '../core/public.js';
 import { resolvePolicy } from './policy.js';
@@ -117,12 +118,17 @@ async function requirePass(
     )
   );
   const expectedSchema = await resolveSchema(base, head, effective);
-  const schema = report.evidence.schema as { expected: unknown; history: unknown };
+  const schema = report.evidence.schema as {
+    expected: unknown;
+    history: unknown;
+    migration: { ordered: { path: string }[] };
+  };
   const observed = report.evidence.database as {
     version: number;
     schemaSha256: string;
     businessSchemaSha256: string;
     applied: unknown;
+    appliedOrder: string[];
   };
   const ownership = JSON.parse(effective.overrides.get(effective.policy.greenfield!.ownership)!.toString());
   if (
@@ -140,6 +146,9 @@ async function requirePass(
     observed.version !== 1 ||
     observed.schemaSha256 !== ownership.databaseSchema.schemaSha256 ||
     observed.businessSchemaSha256 !== ownership.databaseSchema.businessSchemaSha256 ||
+    !Array.isArray(observed.appliedOrder) ||
+    digest(observed.appliedOrder) !==
+      digest(schema.migration.ordered.map(({ path }) => basename(path, extname(path)))) ||
     digest(observed.applied) !== digest(ownership.histories.map((h: { rows: unknown }) => h.rows))
   )
     throw Error('Receipt is missing the adopted scope, effective policy or observed PostgreSQL schema');

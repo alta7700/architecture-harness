@@ -1,4 +1,5 @@
 import { isDeepStrictEqual as same } from 'node:util';
+import { canonicalDigest } from '../toolchain/postgres-schema.mjs';
 
 function requireEvidence(ok, message) {
   if (!ok) throw Error(message);
@@ -103,6 +104,14 @@ function sharedOutcome(command, tx) {
       'Missing scoped operation expiry for ' + participant.owner
     );
   }
+  const expiry = find('late').trace.expiry;
+  for (const stage of ['during', 'after']) {
+    requireEvidence(
+      same(Object.keys(expiry[stage]).sort(), Object.keys(command.late).sort()) &&
+        Object.values(expiry[stage]).every((v) => v.refused && v.dispatched === 0),
+      'Incomplete expiry evidence for ' + command.command
+    );
+  }
   for (const success of successes) {
     const branch = { branch: success.id };
     const last = find('before-commit', branch),
@@ -153,6 +162,15 @@ export function verifySchemaPair(expected, application, harness) {
       db.schemaSha256 === schema.expected.schemaSha256 &&
       db.businessSchemaSha256 === schema.expected.businessSchemaSha256 &&
       same(
+        db.appliedOrder,
+        schema.migration.ordered.map((row) =>
+          row.path
+            .split('/')
+            .at(-1)
+            .replace(/\.[^.]+$/, '')
+        )
+      ) &&
+      same(
         db.applied,
         schema.history.map((h) => h.rows)
       ),
@@ -167,6 +185,20 @@ export function verifySchemaPair(expected, application, harness) {
         schema.history.map((h) => h.table)
       ),
     'Missing independent transaction fixture observation'
+  );
+  const fixture = tx.schemaTransition;
+  const { privileges, previousCommands } = expected.qualificationInputs;
+  requireEvidence(
+    fixture.schema?.version === 1 &&
+      fixture.schema?.sha256 === db.businessSchemaSha256 &&
+      canonicalDigest({ version: 1, catalog: fixture.schema.catalog }) === db.businessSchemaSha256 &&
+      same(
+        fixture.addedPrivileges,
+        [...privileges].map((p) => [p.role, p.object, p.privilege].join('|')).sort()
+      ) &&
+      same(Object.keys(fixture.seeds).sort(), [...previousCommands].sort()) &&
+      Object.values(fixture.seeds).every((v) => /^[a-f0-9]{64}$/.test(v)),
+    'Missing fixture schema, old command seed or privilege evidence'
   );
   if (schema.transition) {
     qualifiedUpgrade(expected, evidence.migrationQualification, db);

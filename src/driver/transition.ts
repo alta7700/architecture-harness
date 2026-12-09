@@ -305,7 +305,18 @@ function projection(
     const next = ownership.histories[i];
     if (!equal(old.columns, next.columns) || old.table !== next.table)
       fail('Migration journal binding changed');
-    appendOnly(old.rows, next.rows);
+    if (!Array.isArray(next.rows)) fail('Missing migration journal rows');
+    // The catalog sorts by the bound columns, so a newer name like "10" can precede "2".
+    const retained = new Set(old.rows.map(canonical));
+    const rows = next.rows.map(canonical);
+    if (
+      new Set(rows).size !== rows.length ||
+      !equal(
+        rows.filter((row: string) => retained.has(row)),
+        old.rows.map(canonical)
+      )
+    )
+      fail('Existing migration journal rows changed');
   }
   for (const path of files.keys()) {
     if (path === policyFile || path === config.ownership || migrations.has(path)) continue;

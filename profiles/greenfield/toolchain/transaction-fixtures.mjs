@@ -161,62 +161,127 @@ WITH namespaces AS (
 ) SELECT coalesce(json_agg(privileges ORDER BY role,object,privilege),'[]') FROM privileges`;
 const key = (p) => [p.role, p.object, p.privilege].join('|');
 
+async function columnScope(sql, schema) {
+  const effects = await sqlEffects(sql);
+  if (effects.gaps.length) return null;
+  const tables = new Set([...effects.reads, ...effects.effects.map((e) => e.table)]);
+  const reads = new Map(),
+    inserts = new Map(),
+    aliases = new Map();
+  const columns = (name) => schema.catalog.columns.filter((c) => c.relation === name).map((c) => c.name);
+  const grant = (map, table, column) => {
+    if (!map.has(table)) map.set(table, new Set());
+    map.get(table).add(column);
+  };
+  const walk = (value, visit) => {
+    if (!value || typeof value !== 'object') return;
+    for (const [type, node] of Object.entries(value)) {
+      visit(type, node);
+      walk(node, visit);
+    }
+  };
+  const ast = (await parse(sql)).stmts;
+  walk(ast, (kind, r) => {
+    if (kind === 'RangeVar' || kind === 'relation') {
+      if (r?.schemaname && r.relname) {
+        const table = relationName(r);
+        aliases.set(r.alias?.aliasname ?? r.relname, table);
+      }
+    }
+    if (kind === 'InsertStmt') {
+      const table = relationName(r.relation);
+      for (const column of r.cols?.map((t) => t.ResTarget.name) ?? columns(table))
+        grant(inserts, table, column);
+    }
+  });
+  walk(ast, (kind, node) => {
+    if (kind !== 'ColumnRef') return;
+    const names = node.fields.map((f) => (f.A_Star ? '*' : f.String?.sval));
+    const column = names.at(-1),
+      qualifier = names.slice(0, -1).join('.');
+    const candidates = qualifier ? [aliases.get(qualifier) ?? qualifier] : tables;
+    for (const table of candidates) {
+      for (const name of columns(table)) if (name === column || column === '*') grant(reads, table, name);
+    }
+  });
+  return { ...effects, selected: reads, inserted: inserts, tables };
+}
+
 async function authorizedObjects(probes, inventory, ownership, schema) {
   const commands = inventory.commands;
   const writable = new Set(
     commands.flatMap((c) => c.participants?.flatMap((p) => p.writes) ?? c.writes ?? [])
   );
-  const reads = new Set((ownership.sites ?? []).flatMap((s) => s.reads ?? []));
-  const actions = (ownership.sites ?? []).flatMap((s) => s.effects);
-  const observed = new Set();
+  const writes = [],
+    observers = [];
+  async function add(sql, scope) {
+    const required = await columnScope(sql, schema);
+    if (!required) throw Error('Unresolved SQL scope for new probe privileges');
+    scope.push(required);
+    return required;
+  }
+  for (const s of ownership.sites ?? []) {
+    if (s.sql && (s.reads?.length || s.effects.length)) await add(s.sql, writes);
+  }
   for (const recipe of Object.values(probes.commands)) {
     if (recipe.shared) {
       for (const [table, query] of Object.entries(recipe.shared.observations)) {
-        const scope = await sqlEffects(query);
-        if (!scope.reads.includes(table) || scope.effects.length || scope.gaps.length)
+        const scope = await add(query, observers);
+        if (!scope.reads.includes(table) || scope.effects.length)
           throw Error('Invalid shared observer: ' + table);
-        for (const name of scope.reads) observed.add(name);
       }
       for (const conflict of Object.values(recipe.shared.conflicts ?? {})) {
-        const scope = await sqlEffects(conflict.sql);
-        if (scope.gaps.length) throw Error('Unresolved competing write');
-        actions.push(...scope.effects);
-        for (const name of scope.reads) reads.add(name);
+        await add(conflict.sql, writes);
       }
     } else {
-      const scope = await sqlEffects(recipe.observe);
-      if (scope.effects.length || scope.gaps.length) throw Error('Unresolved observer scope');
-      for (const name of scope.reads) observed.add(name);
+      const scope = await add(recipe.observe, observers);
+      if (scope.effects.length) throw Error('Unresolved observer scope');
     }
   }
-  const touched = new Set([...writable, ...reads, ...actions.map((e) => e.table)]);
   return ({ role, object, privilege }) => {
     const [kind, name] = object.split(':');
     if (!roles.includes(role) || !name) return false;
     const table = kind === 'column' ? name.split('.').slice(0, 2).join('.') : name;
+    const column = kind === 'column' ? name.split('.').at(-1) : null;
+    const scopes = role === 'probe_reader' ? observers : writes;
     if (kind === 'schema') {
-      return (
-        privilege === 'USAGE' &&
-        [...(role === 'probe_reader' ? observed : touched)].some((t) => t.split('.')[0] === name)
-      );
+      const needed = new Set(scopes.flatMap((s) => [...s.tables]));
+      if (role === 'probe') for (const target of writable) needed.add(target);
+      return privilege === 'USAGE' && [...needed].some((t) => t.split('.')[0] === name);
     }
-    if (role === 'probe_reader')
-      return privilege === 'SELECT' && ['table', 'column'].includes(kind) && observed.has(table);
     if (kind === 'sequence') {
+      // INSERT needs sequence USAGE only when it consumes an owned nextval
+      // default. PostgreSQL handles generated identity values internally.
+      const sequence = schema.catalog.sequences.find((s) => s.name === name);
+      const column = schema.catalog.columns.find(
+        (c) => c.relation === sequence?.owner_table && c.name === sequence?.owner_column
+      );
       return (
-        ['SELECT', 'USAGE'].includes(privilege) &&
-        schema.catalog.sequences.some(
-          (s) => s.name === name && actions.some((a) => a.table === s.owner_table && a.action === 'insert')
+        role === 'probe' &&
+        privilege === 'USAGE' &&
+        column?.default_expression === "nextval('" + name + "'::regclass)" &&
+        writes.some(
+          (w) =>
+            w.inserted.has(sequence.owner_table) &&
+            !w.inserted.get(sequence.owner_table).has(sequence.owner_column)
         )
       );
     }
     if (!['table', 'column'].includes(kind)) return false;
-    if (privilege === 'SELECT') return touched.has(table);
-    return actions.some(
-      (a) =>
-        a.table === table &&
-        a.action.toUpperCase() === privilege &&
-        (kind !== 'column' || !a.columns || a.columns.includes(name.split('.').at(-1)))
+    // A table grant confers its privilege on every column. Each resulting
+    // column is checked separately in the measured effective ACL delta.
+    if (privilege === 'SELECT')
+      return scopes.some((s) => s.selected.has(table) && (!column || s.selected.get(table).has(column)));
+    if (role !== 'probe') return false;
+    if (privilege === 'INSERT')
+      return writes.some((s) => s.inserted.has(table) && (!column || s.inserted.get(table).has(column)));
+    return writes.some((s) =>
+      s.effects.some(
+        (a) =>
+          a.table === table &&
+          a.action.toUpperCase() === privilege &&
+          (!column || a.columns?.includes(column))
+      )
     );
   };
 }
@@ -227,18 +292,19 @@ function seedQuery(schema) {
     const columns = schema.catalog.columns.filter((c) => c.relation === name).map((c) => quote(c.name));
     if (!columns.length) throw Error('Missing fixture columns: ' + name);
     return (
-      "'" +
+      "SELECT '" +
       name +
-      "', (SELECT coalesce(jsonb_agg(to_jsonb(row) ORDER BY to_jsonb(row)::text COLLATE \"C\"),'[]') FROM (SELECT " +
+      "' AS name, (SELECT coalesce(jsonb_agg(to_jsonb(row) ORDER BY to_jsonb(row)::text COLLATE \"C\"),'[]') FROM (SELECT " +
       columns.join(',') +
       ' FROM ' +
       name.split('.').map(quote).join('.') +
-      ') row)'
+      ') row) AS rows'
     );
   });
-  return (
-    'SELECT encode(sha256(convert_to(jsonb_build_object(' + tables.join(',') + ")::text, 'UTF8')), 'hex')"
-  );
+  const retained = tables.length
+    ? '(SELECT jsonb_object_agg(name, rows) FROM (' + tables.join(' UNION ALL ') + ') states)'
+    : "'{}'::jsonb";
+  return 'SELECT encode(sha256(convert_to(' + retained + "::text, 'UTF8')), 'hex')";
 }
 export async function inspectFixture({
   transition,

@@ -23,3 +23,5 @@ architecture-harness adopt --base "$B" --pre-archive "$X" --archive "$A" \
 ```
 
 `HARNESS_TARGET_AUTHORIZATION_SHA256` pins the bytes of the decision file. `HARNESS_GREENFIELD_TOOLS` locates the B-pinned installed analyzer. The target job obtains the reports from its independently run jobs. The command recomputes policy and migration inventories and advances the ref using B as its expected old value.
+
+The standalone project CI workflow verifies this single-change protocol. In the delivery workflow the strict jobs also retain the architecture and join reports. Deployment requires separate qualification of the delivery composition verifier for the selected release. Its existing approval covers the historical 7cf05a2 distribution.

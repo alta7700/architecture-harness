@@ -115,6 +115,16 @@ function identities(catalog) {
   )
     throw Error('Missing adopted v1 PostgreSQL schema digests');
 }
+function expectedRunnerHistory(ownership, binding, ordered) {
+  const journals = ownership.histories?.filter((journal) => journal.table === binding.history?.table);
+  if (binding.history?.column !== 'name' || journals?.length !== 1 || !journals[0].columns.includes('name'))
+    throw Error('Expected the accepted node-pg-migrate journal name projection');
+  const names = ordered.map(({ path }) => posix.basename(path, posix.extname(path)));
+  const bound = journals[0].rows.map((row) => row.name);
+  if (!isDeepStrictEqual([...names].sort(), bound.sort()))
+    throw Error('Expected migration journal names to match the verified source plan');
+  return names;
+}
 
 export async function verifyMigrationPlan({
   base,
@@ -127,6 +137,7 @@ export async function verifyMigrationPlan({
   const { id: store, directory, binding } = migrationStore(migrations);
   const previous = inventory(base, baseOwnership.migrations, directory);
   const { ordered, inputs } = inventory(head, ownership.migrations, directory);
+  expectedRunnerHistory(ownership, binding, ordered);
   if (!Object.hasOwn(baseOwnership.migrations, binding.source))
     throw Error('Missing bound migration source: ' + binding.source);
   const oldInputs = new Map(previous.inputs.map((row) => [row.path, row]));
@@ -200,13 +211,17 @@ export function stageMigrationInputs(plan, entries, destination) {
   }
 }
 
-export function observeMigrationDatabase(connection, ownership, expected = ownership.databaseSchema) {
+export function observeMigrationDatabase(connection, ownership, expected, plan, migrations) {
   identities(expected);
   if (!connection) throw Error('A disposable PostgreSQL target is required');
   const database = new URL(connection).pathname;
-  const { server, applied, full, business } = readSchemaEvidence(
+  const { id, binding, directory } = migrationStore(migrations);
+  if (id !== plan.store || directory !== plan.directory) throw Error('Migration store mismatch');
+  const ordered = expectedRunnerHistory(ownership, binding, plan.ordered);
+  const { server, applied, full, business, appliedOrder } = readSchemaEvidence(
     (sql) => readPostgres(connection, sql),
-    ownership.histories
+    ownership.histories,
+    binding.history.table
   );
   for (const [index, journal] of ownership.histories.entries()) {
     if (!isDeepStrictEqual(journal.rows, applied[index]))
@@ -217,6 +232,13 @@ export function observeMigrationDatabase(connection, ownership, expected = owner
           JSON.stringify({ table: journal.table, expected: journal.rows, observed: applied[index] })
       );
   }
+  if (!isDeepStrictEqual(ordered, appliedOrder))
+    throw Error(
+      'Applied PostgreSQL migration order differs from the accepted plan on ' +
+        database +
+        ': ' +
+        JSON.stringify({ table: binding.history.table, expected: ordered, observed: appliedOrder })
+    );
   if (full.sha256 !== expected.schemaSha256 || business.sha256 !== expected.businessSchemaSha256)
     throw Error(
       'Live PostgreSQL schema differs from the accepted catalog on ' +
@@ -227,5 +249,12 @@ export function observeMigrationDatabase(connection, ownership, expected = owner
           observed: { full: full.sha256, business: business.sha256 }
         })
     );
-  return { version: 1, server, schemaSha256: full.sha256, businessSchemaSha256: business.sha256, applied };
+  return {
+    version: 1,
+    server,
+    schemaSha256: full.sha256,
+    businessSchemaSha256: business.sha256,
+    applied,
+    appliedOrder
+  };
 }

@@ -161,7 +161,18 @@ test('archived transition needs independent authority and two archive gates befo
       installation: runner,
       adoption: effective.adoption,
       schema: expectedSchema(base, head, effective),
-      database: { ...ownership.databaseSchema, applied: ownership.histories.map((h) => h.rows) },
+      database: {
+        ...ownership.databaseSchema,
+        applied: ownership.histories.map((h) => h.rows),
+        appliedOrder: Object.keys(ownership.migrations)
+          .sort()
+          .map((p) =>
+            p
+              .split('/')
+              .pop()
+              .replace(/\.sql$/, '')
+          )
+      },
       fixture: 'unit input'
     };
     const results = required.map((row) => ({

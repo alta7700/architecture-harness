@@ -119,7 +119,7 @@ export function readSchema(sql, excludeTables = []) {
   const [catalog] = snapshot(sql, [query(excludeTables)]);
   return receipt(catalog);
 }
-export function readSchemaEvidence(sql, histories) {
+export function readSchemaEvidence(sql, histories, runnerJournal) {
   if (!Array.isArray(histories) || !histories.length) throw Error('Missing PostgreSQL migration history');
   const tables = histories.map((h) => qualifiedName(h.table));
   const historySql = histories.map(({ table, columns }) => {
@@ -144,6 +144,15 @@ export function readSchemaEvidence(sql, histories) {
       ') h'
     );
   });
+  // node-pg-migrate 9 determines applied order from these two columns, even when
+  // the accepted journal projection contains only stable migration names.
+  if (runnerJournal) {
+    const table = qualifiedName(runnerJournal)
+      .split('.')
+      .map((part) => '"' + part + '"')
+      .join('.');
+    historySql.push("SELECT coalesce(jsonb_agg(name ORDER BY run_on,id),'[]') FROM " + table);
+  }
   const [server, full, business, ...applied] = snapshot(sql, [
     "SELECT to_json(current_setting('server_version_num'))",
     query([]),
@@ -151,5 +160,6 @@ export function readSchemaEvidence(sql, histories) {
     ...historySql
   ]);
   if (!/^18\d{4}$/.test(server)) throw Error('Expected supported PostgreSQL 18 catalog');
-  return { server, full: receipt(full), business: receipt(business), applied };
+  const appliedOrder = runnerJournal ? applied.pop() : undefined;
+  return { server, full: receipt(full), business: receipt(business), applied, appliedOrder };
 }
