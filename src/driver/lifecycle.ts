@@ -1,4 +1,4 @@
-import { digest, inside, safePath } from '../core/public.js';
+import { digest, inside, safePath, storefrontProfile } from '../core/public.js';
 import type { Input, Required, Result, finish } from '../core/public.js';
 import { Snapshot } from './git.js';
 import { ancestor, changeDirectory, lastChange, selected } from './obligations.js';
@@ -31,17 +31,46 @@ export function lifecycleResult(row: Required, input: Input, raw: Lifecycle) {
   return { result, raw };
 }
 
+function portableDiagnostic(stdout: string) {
+  let diagnostic;
+  try {
+    diagnostic = JSON.parse(stdout);
+  } catch {
+    throw Error('Invalid dependency-cruiser JSON');
+  }
+  if (!Array.isArray(diagnostic?.modules)) throw Error('Missing dependency-cruiser modules');
+  if (diagnostic.summary?.environment?.osVersionFound)
+    diagnostic.summary.environment.osVersionFound = '<host operating system>';
+  return JSON.stringify(diagnostic);
+}
+
+function normalizeWorkspace(entry: unknown, storefront: boolean) {
+  if (!entry || typeof entry !== 'object' || Array.isArray(entry)) throw Error('Expected a workspace');
+  const workspace = entry as Record<string, unknown>;
+  const { config, files, stdout, stderr } = workspace;
+  if (typeof config !== 'string' || !safePath(config)) throw Error('Invalid workspace config path');
+  const count = Object.keys(workspace).length;
+  if (storefront && count === 2 && Array.isArray(files)) {
+    if (!files.every(safePath)) throw Error('Invalid Astro file path');
+    return;
+  }
+  if (count !== 3 || typeof stdout !== 'string' || typeof stderr !== 'string')
+    throw Error('Unknown or ambiguous workspace evidence');
+  workspace.stdout = portableDiagnostic(stdout);
+}
+
 export function portableReport(report: Report): Report {
   const copy = structuredClone(report);
   const ownership = copy.evidence.ownership as { catalog?: { database: string } } | undefined;
   if (ownership?.catalog) ownership.catalog.database = '<disposable database>';
-  const graph = copy.evidence.graph as { native?: { stdout: string }[] } | undefined;
+  const graph = copy.evidence.graph as { native?: unknown } | undefined;
   if (Array.isArray(graph?.native))
-    for (const workspace of graph.native) {
-      const diagnostic = JSON.parse(workspace.stdout);
-      if (diagnostic.summary?.environment?.osVersionFound)
-        diagnostic.summary.environment.osVersionFound = '<host operating system>';
-      workspace.stdout = JSON.stringify(diagnostic);
+    for (const [index, workspace] of graph.native.entries()) {
+      try {
+        normalizeWorkspace(workspace, copy.input?.profile === storefrontProfile);
+      } catch (error) {
+        throw Error(`graph.native[${index}]: ${error instanceof Error ? error.message : String(error)}`);
+      }
     }
   return copy;
 }

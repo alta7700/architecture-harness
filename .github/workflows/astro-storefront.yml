@@ -70,6 +70,20 @@ jobs:
           git -C "$trial/consumer" checkout -q --detach "$(jq -r .base "$trial/history.json")"
           (cd "$trial/consumer" && npm ci --ignore-scripts --no-fund --no-audit && npm run db:migrate)
           node profiles/greenfield/astro/rehearse.mjs --out "$trial" --checker "$RUNNER_TEMP/checker" --layout "${{ matrix.layout }}" --cases "${{ matrix.cases }}"
+      - name: Replay the synthetic lifecycle through native archive
+        if: matrix.id == 'core'
+        shell: bash
+        run: |
+          set -euo pipefail
+          tool="$RUNNER_TEMP/openspec-tool"
+          mkdir -p "$tool"
+          curl -fsSL --retry 3 -o "$tool/archive.tgz" https://github.com/Fission-AI/OpenSpec/releases/download/v2.2.0/openspec-linux-x64.tar.gz
+          echo "f91f0bc22ecd51279178bf91aaf6149ceba5b95dae9cc46f80f91fb14633e594  $tool/archive.tgz" | sha256sum --check
+          tar -C "$tool" -xzf "$tool/archive.tgz"
+          binary=$(find "$tool" -type f -name openspec -print -quit)
+          export PATH="$(dirname "$binary"):$PATH"
+          test "$(openspec --version)" = 2.2.0
+          node profiles/greenfield/astro/replay.mjs "$RUNNER_TEMP/trial" "$RUNNER_TEMP/checker"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
