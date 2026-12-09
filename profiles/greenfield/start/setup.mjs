@@ -130,9 +130,10 @@ try {
   else if (command === 'install' && arg && !extra.length) await install(arg);
   else if (command === 'install-astro' && arg && !extra.length)
     await install(arg, JSON.parse(readFileSync(join(kit, '../astro/release.json'))));
-  else if (command === 'pack-astro' && arg && extra.length === 1 && /^[a-f0-9]{40}$/.test(extra[0]))
-    await install(arg, { producer: extra[0], version: '0.2.0', archives: {} }, true);
-  else if (['workflow', 'workflow-astro'].includes(command) && !arg) {
+  else if (command === 'pack-astro' && arg && extra.length === 1 && /^[a-f0-9]{40}$/.test(extra[0])) {
+    const { version } = JSON.parse(readFileSync(join(kit, '../astro/release.json')));
+    await install(arg, { producer: extra[0], version, archives: {} }, true);
+  } else if (['workflow', 'workflow-astro'].includes(command) && !arg) {
     const revision = run('git', ['rev-parse', 'HEAD'], harness);
     const template = command === 'workflow-astro' ? 'astro' : 'start';
     const source = run(
