@@ -3,17 +3,17 @@
 ## 1. Distribute and resolve the launcher (UPG-01)
 
 - [ ] 1.1 Package the standalone 0.3.1 launcher, immutable release catalog and verifiable first-use instructions. Exercise the published bootstrap path on a project-only clone with an empty cache on macOS and Linux. Record the exact upstream identities and launcher digest.
-- [ ] 1.2 Resolve the adopted 0.2.1 release, install both historical distributions and verify their locks, producer, driver and toolchain identities. Exercise unknown versions, changed artifacts, mismatched source pins, a corrupt cache and a verified already-current request.
+- [ ] 1.2 Resolve the adopted 0.2.1 release, install the two historical distributions and the new 0.3.1 pair and verify their locks, producer, driver and toolchain identities. Exercise unknown versions, changed artifacts, mismatched source pins, a corrupt cache and a verified already-current request.
 
 ## 2. Prepare reviewable upgrades (UPG-02)
 
 - [ ] 2.1 Implement target resolution, isolated preparation, local review branches, explicit PR publication and deterministic reports. Test project edits, interrupted network or database work, retry after branch or PR creation, two concurrent writers and a changed target. Qualify preparation from local dev without a project remote, and revalidation on later PR publication.
-- [ ] 2.2 Derive the target runner, lock and nested toolchain fields. Stage only B's accepted migration inputs on disposable PostgreSQL 18, measure and independently reproduce the full and business catalog and ordered journal. Test drift, unsupported inputs, missing observations and rejection of a non-test database.
+- [ ] 2.2 Derive the target runner, lock and nested toolchain fields. Stage only B's accepted migration inputs on disposable PostgreSQL 18, measure and independently reproduce the full and business catalog and ordered journal. Verify original observations on 0.3.1 and the compatible and incompatible 0.3.0 controls. Test drift, unsupported inputs, missing observations and rejection of a non-test database.
 - [ ] 2.3 Implement and document the CI template comparison, conflict reporting and effective policy diff. Test a non-default workflow customization, extra protected paths, local thresholds, historical selector and deliberately incompatible or scope-widening edits.
 
 ## 3. Verify and adopt from the trusted target (UPG-03)
 
-- [ ] 3.1 Qualify the workflow-only prerequisite from a legacy target under its ordinary required status. Implement trusted dispatch, proposal re-derivation and old-baseline/prospective checks with real installers, distinct databases and isolated application work. Show that an ordinary feature and a mixed upgrade/feature change cannot enter the upgrade path. Exercise an uncovered hosted branch, an actual failed prospective task and a prospective receipt substituted for D/D.
+- [ ] 3.1 Qualify the incomplete legacy first-use control and the initially provisioned 0.3.1 verifier with one trusted status publisher. Implement trusted dispatch, proposal re-derivation and old-baseline/prospective checks with real installers, distinct databases and isolated application work. Show that an ordinary feature and a mixed upgrade/feature change cannot enter the upgrade path. Exercise an uncovered hosted branch, an actual failed prospective task and a prospective receipt substituted for D/D.
 - [ ] 3.2 Bind the independent review and maintainer authorization to the exact settings candidate. Prove the real adopted baseline, full uncached Nx inventory and independent join before merge and replay on the merged target. Exercise missing or stale authority, extra post-review bytes, moved target, mismatched receipts, wrong artifact and original baseline replay, and a genuinely approved O followed by a substituted decision payload. Qualify authenticated hosted and independently authorized local-only adoption through final integration and replay.
 
 ## 4. Qualify, review and close

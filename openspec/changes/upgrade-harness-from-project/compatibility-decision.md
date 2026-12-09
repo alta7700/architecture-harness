@@ -1,6 +1,6 @@
-# Decision requested during Apply
+# Approved compatibility amendment
 
-The maintainer approved UPG-01 through UPG-03 at `bc21bf8`. Two executable compatibility checks disprove assumptions behind the first consumer adoption. This proposed amendment would change the release and the hosted admission contract. It requires a maintainer decision before either change is implemented.
+The maintainer approved the UPG-01, UPG-02 and UPG-03 v2 obligations at `0f9b053ffaceced3218fb451083ae035625ef399` in PR #14 and authorized implementation.
 
 ## What reproduced
 
@@ -12,9 +12,9 @@ To reproduce the parser and fixture boundary using neutral inputs, run `node ope
 
 The legacy hosted application verifier classifies every changed workflow as a protected policy input. The original task runner returned 0 for an unchanged base, 2 for a one-file workflow modification and 2 for the addition of a new workflow. [Hosted reproduction and scope](evidence/hosted-bootstrap.md)
 
-## Proposed changes for approval
+## Approved changes
 
-| Obligation | Proposed v2 decision and acceptance |
+| Obligation | Approved v2 decision and acceptance |
 | --- | --- |
 | UPG-01 | Ship the 0.3.1 launcher and qualify a separate 0.3.1 driver/toolchain pair with immutable producer and archive hashes. Retain the immutable historical 0.2.1 and 0.3.0 packages. Support a direct 0.2.1 → 0.3.1 upgrade for the first consumer. An explicit `--to 0.3.0` still selects exactly 0.3.0 and succeeds only when its own checks pass. |
 | UPG-02 | During preparation run the selected target's observer compatibility checks for all original commands. Report each affected command, missing evidence and reason before requesting an adoption decision. In 0.3.1 extend read-scope detection for immutable legacy observer queries only. Recognize built-in boolean aggregates on proven built-in boolean inputs and nonrecursive read-only CTEs with lexically bound names. Resolve their reads to the actual schema-qualified base relations and verify the observed result under the restricted reader. Preserve the existing SQL bytes, original result, independently observed outcomes and least-privilege boundary. Ambiguous names, unresolved types/functions, unsupported CTEs or a write cannot produce a complete read scope. New recognition is confined to observer analysis. Production write classification, project policy and the UOW-01 rule remain in force. |

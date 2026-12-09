@@ -8,10 +8,15 @@ Let an existing project prepare, verify and adopt a specific Harness release fro
 
 A project using a supported release SHALL be able to bootstrap the 0.3.1 launcher from its own checkout and request an exact target checker. The launcher SHALL verify the independently published source and target identities before using either distribution.
 
-#### Scenario: An existing 0.2.1 consumer requests 0.3.0
+#### Scenario: An existing 0.2.1 consumer requests 0.3.1
 
-- **WHEN** an operator with a clean mixed Astro/React consumer clone and the documented prerequisites follows the first-use instructions and runs `harness upgrade --to 0.3.0`
-- **THEN** the launcher obtains both verified releases and prepares the upgrade using the accepted 0.3.0 driver and toolchain. The report identifies the launcher, both kits, producers and package digests. The operator needs no pre-existing tool installation or manually maintained Harness clone.
+- **WHEN** an operator with a clean mixed Astro/React consumer clone and the documented prerequisites follows the first-use instructions and runs `harness upgrade --to 0.3.1`
+- **THEN** the launcher obtains both verified releases and prepares the upgrade using the matched 0.3.1 driver and toolchain. The report identifies the launcher, both kits, producers and package digests. The operator needs no pre-existing tool installation or manually maintained Harness clone.
+
+#### Scenario: Historical and current observer compatibility
+
+- **WHEN** the original observers use built-in boolean aggregates and a nonrecursive read-only CTE
+- **THEN** 0.3.1 resolves the tables, checks boolean types and independently observes commit, refusal and rollback with the restricted reader. Shadowed or unresolved names, unresolved types, unsupported functions and writes produce incomplete evidence. An explicit 0.3.0 request returns the original per-command diagnostics for these observers and supports an independently verified compatible project.
 
 #### Scenario: The requested identity cannot be established
 
@@ -49,12 +54,12 @@ The project SHALL keep its old checker authoritative for ordinary work until the
 #### Scenario: The historical target needs its first upgrade verifier
 
 - **WHEN** a project with an existing required GitHub status has no previously authorized target-side upgrade path
-- **THEN** a separate workflow-only proposal passes the current check before the maintainer authorizes it. The next upgrade starts against the resulting target. Ordinary feature enforcement and status publication continue throughout.
+- **THEN** publication reports incomplete and identifies the missing target-side verifier. A hosted target provisioned with the verifier and one trusted required-status publisher during initial administration can qualify both feature and upgrade events.
 
 #### Scenario: Both baselines and the consumer workflow prove the accepted outcome
 
 - **WHEN** the project submits the settings candidate, completes its independent review and the maintainer adopts that revision
-- **THEN** the evidence shows a 0.2.1 baseline on the original project, prospective results on the proposed settings, and a 0.3.0 baseline with no selected feature on the actual decision. All adopted application targets run uncached and the independent join validates the project, schema and applicable storefront artifact. The merged target passes a fresh baseline and the previous adoption can still be replayed.
+- **THEN** the evidence shows a 0.2.1 baseline on the original project, prospective results on the proposed settings, and a target-release baseline with no selected feature on the actual decision. All adopted application targets run uncached and the independent join validates the project, schema and applicable storefront artifact. The merged target passes a fresh baseline and the previous adoption can still be replayed.
 
 #### Scenario: The prospective run or the final decision is substituted
 
