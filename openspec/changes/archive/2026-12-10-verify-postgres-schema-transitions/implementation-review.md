@@ -1,6 +1,6 @@
 # Implementation and conformance review
 
-The maintainer approved design `a11d1b4` including the UOW-01 amendment. The reviewed implementation and release pins are at `6bdb2cbf4eb43b7c6de087b5252f0357ec775b66`. Both 0.3.0 npm archives are built from producer `88bf2d3d5f08d22edcb6024c1ebd10dfb5169d1a`. [Maintainer decision](approval.md) · [Release manifest](../../../profiles/greenfield/transitions/release.json)
+The maintainer approved design `a11d1b4` including the UOW-01 amendment. The reviewed implementation and release pins are at `6bdb2cbf4eb43b7c6de087b5252f0357ec775b66`. Both 0.3.0 npm archives are built from producer `88bf2d3d5f08d22edcb6024c1ebd10dfb5169d1a`. [Maintainer decision](approval.md) · [Release manifest](../../../../profiles/greenfield/transitions/release.json)
 
 ## Results
 
@@ -27,4 +27,4 @@ Separate reviewers examined the policy and adoption chain, schema inventory and 
 - Verify that recovery binds the original attempt ID to the actual SQL parameter and returned row. The independent job checks this witness for each successful branch.
 - Exercise the unlisted migration through both CI entry points and use a fixed, pinned worker entry that passes the Harness's own dependency checks.
 
-The synthetic React desk retained its existing advisory complexity warning. Its UI source did not change in the enrollment feature. The release qualifies one PostgreSQL database and additive versioned SQL. A consuming project adopts its own release, schema and ownership bindings separately. Production deployment and qualification of the historical multi-feature delivery composition remain outside this change. [Consumer procedure](../../../profiles/greenfield/transitions/README.md)
+The synthetic React desk retained its existing advisory complexity warning. Its UI source did not change in the enrollment feature. The release qualifies one PostgreSQL database and additive versioned SQL. A consuming project adopts its own release, schema and ownership bindings separately. Production deployment and qualification of the historical multi-feature delivery composition remain outside this change. [Consumer procedure](../../../../profiles/greenfield/transitions/README.md)

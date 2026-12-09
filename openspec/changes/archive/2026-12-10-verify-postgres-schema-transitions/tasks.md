@@ -19,6 +19,6 @@
 ## 4. Qualify and review the release
 
 - [x] 4.1 Exercise the installed distribution on a clean independent repository locally and in hosted CI, across a full transition. Repeat a 0.2.1 replay and current single-owner TypeScript, Astro-only and mixed profile controls. Publish pins, revisions, normalized receipts and raw outcomes.
-- [ ] 4.2 Obtain independent conformance review and present the exact implementation to the maintainer. After acceptance synchronize the Harness model and archive the change. A real project adopts the qualified release separately.
+- [x] 4.2 Obtain independent conformance review and present the exact implementation to the maintainer. After acceptance synchronize the Harness model and archive the change. A real project adopts the qualified release separately.
 
-Independent conformance review and release qualification are complete. The remaining part of 4.2 is maintainer acceptance, followed by Harness model sync and native archive. [Implementation review](implementation-review.md)
+The maintainer accepted the reviewed implementation at `6bdb2cb`. Model revision `79a09a3` records the accepted requirements. [Implementation review](implementation-review.md) · [Acceptance](acceptance.md) · [Model synchronization](model-sync.md)
