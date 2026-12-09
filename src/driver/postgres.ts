@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { spawnSync } from 'node:child_process';
 import { isDeepStrictEqual, parseArgs } from 'node:util';
 import { digest, isGreenfield, safePath } from '../core/public.js';
 import type { Finding } from '../core/public.js';
@@ -23,6 +23,24 @@ type Plan = {
   added: string[];
   sha256: string;
 };
+
+// The driver and PostgreSQL toolchain are separately installed and separately pinned packages.
+function postgresWorker(root: string, operation: string, request: unknown) {
+  const run = spawnSync(process.execPath, [join(root, 'postgres-worker.mjs'), operation], {
+    input: JSON.stringify(request),
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+    timeout: 570000,
+    env: {
+      PATH: process.env.PATH,
+      HOME: process.env.HOME,
+      HARNESS_POSTGRES_URL: process.env.HARNESS_POSTGRES_URL
+    }
+  });
+  if (run.error || run.status !== 0)
+    throw Error(run.error?.message ?? (run.stderr.trim() || 'PostgreSQL verifier failed'));
+  return JSON.parse(run.stdout);
+}
 
 function migrationEntries(snapshot: Snapshot, directory: string, inputs: string[]) {
   const paths = new Set(inputs);
@@ -53,8 +71,6 @@ export async function postgresPlan(base: Snapshot, head: Snapshot, effective: Ef
   const root = realpathSync(process.env.HARNESS_GREENFIELD_TOOLS ?? '');
   if (!isDeepStrictEqual(greenfieldToolchain(root), config.toolchain))
     throw Error('PostgreSQL toolchain pin mismatch');
-  const tools = await import(pathToFileURL(join(root, 'postgres-migrations.mjs')).href);
-  const migrationRunner = await import(pathToFileURL(join(root, 'postgres-qualification.mjs')).href);
   const installed = JSON.parse(readFileSync(join(root, 'npm-shrinkwrap.json'), 'utf8'));
   const projectLock = base.json('package-lock.json');
   const migrator = 'node_modules/node-pg-migrate';
@@ -66,7 +82,7 @@ export async function postgresPlan(base: Snapshot, head: Snapshot, effective: Ef
   const ownership = JSON.parse(effective.overrides.get(config.ownership)!.toString());
   const baseOwnership = base.json(config.ownership);
   const migrations = base.json('.architecture/migrations.json');
-  const directory: string = tools.inferMigrationDirectory(migrations);
+  const directory: string = postgresWorker(root, 'directory', migrations);
   const paths = [...Object.keys(baseOwnership.migrations), ...Object.keys(ownership.migrations)];
   const baseEntries = migrationEntries(base, directory, paths),
     headEntries = migrationEntries(head, directory, paths);
@@ -83,7 +99,7 @@ export async function postgresPlan(base: Snapshot, head: Snapshot, effective: Ef
       };
     }
     const future = JSON.parse(active.files.get(config.ownership)!.toString());
-    await tools.verifyMigrationPlan({
+    postgresWorker(root, 'plan', {
       base: baseEntries,
       head: projected,
       migrations,
@@ -102,7 +118,7 @@ export async function postgresPlan(base: Snapshot, head: Snapshot, effective: Ef
     )
   )
     throw Error('Missing reviewed version 1 PostgreSQL catalog fingerprints');
-  const headPlan: Plan = await tools.verifyMigrationPlan({
+  const headPlan: Plan = postgresWorker(root, 'plan', {
     base: baseEntries,
     head: headEntries,
     baseOwnership,
@@ -111,7 +127,7 @@ export async function postgresPlan(base: Snapshot, head: Snapshot, effective: Ef
     transition
   });
   const basePlan: Plan = candidate
-    ? await tools.verifyMigrationPlan({
+    ? postgresWorker(root, 'plan', {
         base: baseEntries,
         head: baseEntries,
         baseOwnership,
@@ -130,8 +146,6 @@ export async function postgresPlan(base: Snapshot, head: Snapshot, effective: Ef
     history: ownership.histories
   };
   return {
-    tools,
-    migrationRunner,
     root,
     receipt,
     candidate,
@@ -152,14 +166,17 @@ export async function postgresPlan(base: Snapshot, head: Snapshot, effective: Ef
 export type PostgresPlan = Awaited<ReturnType<typeof postgresPlan>>;
 
 export async function observePostgres(context: PostgresPlan) {
-  const { tools, qualification, receipt } = context;
-  return tools.observeMigrationDatabase(
-    process.env.HARNESS_POSTGRES_URL,
-    qualification.ownership,
-    receipt.expected,
-    qualification.headPlan,
-    qualification.migrations
-  );
+  const { root, qualification, receipt } = context;
+  return postgresWorker(root, 'observe', {
+    ownership: qualification.ownership,
+    expected: receipt.expected,
+    plan: qualification.headPlan,
+    migrations: qualification.migrations
+  });
+}
+
+export function qualifyPostgres(context: PostgresPlan) {
+  return postgresWorker(context.root, 'qualify', context.qualification);
 }
 
 export async function postgresCommand(args: string[]) {
@@ -194,15 +211,13 @@ export async function postgresCommand(args: string[]) {
     if (findings.length || problems.length)
       throw Error([...findings.map((f) => f.id), ...problems].join(', '));
     const context = await postgresPlan(base, head, effective);
-    const { receipt, candidate, qualification, migrationRunner } = context;
-    const { headPlan, headEntries, migrations, packageRoot } = qualification;
-    const connection = process.env.HARNESS_POSTGRES_URL;
+    const { receipt, candidate, qualification } = context;
+    const { headPlan, headEntries } = qualification;
     let observed, verification;
-    if (stage === 'prepare')
-      await migrationRunner.applyMigration(headPlan, headEntries, migrations, packageRoot, connection);
+    if (stage === 'prepare') postgresWorker(context.root, 'prepare', qualification);
     if (stage === 'qualify') {
       if (!candidate) throw Error('Qualification requires an active schema transition');
-      verification = await migrationRunner.qualifyMigration(qualification, connection);
+      verification = qualifyPostgres(context);
     }
     if (stage === 'observe' || stage === 'prepare') observed = await observePostgres(context);
     const nxPath = '.architecture/nx-tasks.json';
@@ -233,13 +248,7 @@ export async function postgresCommand(args: string[]) {
         }
       );
     const first = headPlan.added[0];
-    const firstTable = first
-      ? [
-          ...(await (
-            await import(pathToFileURL(join(packageRoot, 'postgres-ddl.mjs')).href)
-          ).additiveSql(headEntries[first].content))
-        ][0]
-      : null;
+    const firstTable = first ? postgresWorker(context.root, 'first-table', headEntries[first].content) : null;
     const qualificationInputs = {
       firstTable,
       priorCatalog: qualification.baseOwnership.databaseSchema,

@@ -9,7 +9,7 @@ import { analyze } from '../profile/public.js';
 import { Snapshot } from './git.js';
 import { verifyInstallation } from './installation.js';
 import { resolvePolicy } from './policy.js';
-import { postgresPlan, observePostgres, postgresCommand } from './postgres.js';
+import { postgresPlan, observePostgres, postgresCommand, qualifyPostgres } from './postgres.js';
 import { adoptCommand } from './adopt.js';
 import { onboard } from './onboard.js';
 import { approvalEvidence, changeDirectory } from './obligations.js';
@@ -117,11 +117,7 @@ async function check() {
       evidence.schema = schema.receipt;
       try {
         evidence.database = await observePostgres(schema);
-        if (schema.candidate)
-          evidence.migrationQualification = await schema.migrationRunner.qualifyMigration(
-            schema.qualification,
-            process.env.HARNESS_POSTGRES_URL
-          );
+        if (schema.candidate) evidence.migrationQualification = qualifyPostgres(schema);
       } catch (error) {
         throw Error('PostgreSQL: ' + (error instanceof Error ? error.message : String(error)));
       }
