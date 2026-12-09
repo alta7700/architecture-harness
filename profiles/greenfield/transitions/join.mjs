@@ -24,7 +24,23 @@ export function verifySchemaPair(expected, application, harness) {
         !application.tasks?.every(t => t.status === 'passed' && t.exit === 0))
       throw Error('A schema transition requires a qualified migration and the complete uncached task plan');
   }
+  if (!same((tx.sharedCommands ?? []).map(c=>c.command).sort(),shared.map(c=>c.command).sort()))
+    throw Error('Shared transaction inventory differs from the accepted command bindings');
   for (const command of shared) {
+    const actual = tx.sharedCommands.find(c=>c.command===command.command);
+    if (actual.isolation !== command.isolation ||
+        !same(actual.preconditions,command.preconditions.map(table=>({table,commandFirst:true,contenderFirst:true}))) ||
+        !same(actual.participants.map(p=>({owner:p.owner,operation:p.operation,writes:p.writes})),
+          command.participants.map(p=>({owner:p.owner,operation:p.operation,writes:p.writes}))))
+      throw Error('Participant or lock inventory differs for ' + command.command);
+    for(const participant of actual.participants) {
+      const expectedBranches=command.branches.filter(b=>b.participants.includes(participant.owner)).map(b=>b.id);
+      if (!same(participant.observations.map(o=>o.branch).sort(),expectedBranches.sort()) ||
+          !participant.observations.every(o=>o.sameTransaction===true && o.isolation===command.isolation &&
+          o.sites?.length && participant.writes.every(t=>o.targets.includes(t)))) throw Error('Missing writes for '+participant.owner);
+      if (!actual.modes.some(m=>m.mode==='fault' && m.faultOwner===participant.owner))
+        throw Error('Missing fault after '+participant.owner);
+    }
     const runs = tx.observed.filter(r => r.command === command.command);
     if (!command.branches.every(b => runs.some(r => r.mode === 'branch' && r.branch === b.id && same(r.after,b.state))) ||
         !['fault','before-commit','lost-commit','retry','late'].every(mode => runs.some(r => r.mode === mode)) ||

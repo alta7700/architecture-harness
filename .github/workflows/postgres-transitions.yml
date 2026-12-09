@@ -1,0 +1,142 @@
+name: PostgreSQL schema transitions
+on:
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'profiles/greenfield/**'
+      - '.github/workflows/postgres-transitions.yml'
+permissions: { contents: read }
+jobs:
+  lifecycle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    services: &postgres
+      db:
+        image: postgres@sha256:194e55feb2597b1465dbee81cc9fd8d204566cd2eb42c8d22fd6c931a38781b1
+        env: { POSTGRES_PASSWORD: fixture, POSTGRES_DB: schema_test }
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 12
+    env: &database
+      HARNESS_POSTGRES_URL: postgresql://postgres:fixture@127.0.0.1:5432/schema_test
+      DATABASE_URL: postgresql://postgres:fixture@127.0.0.1:5432/schema_test
+      PLAYWRIGHT_BROWSERS_PATH: /tmp/harness-browser-cache
+    steps:
+      - &checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - &node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with: { node-version: 24.18.0 }
+      - name: Install release, fixture dependencies and OpenSpec
+        run: |
+          npm ci --prefix examples/library --ignore-scripts --no-audit --no-fund
+          examples/library/node_modules/.bin/playwright install --with-deps chromium
+          tool="$RUNNER_TEMP/openspec"
+          mkdir "$tool"
+          curl -fsSL --retry 3 -o "$tool/package.tgz" https://github.com/Fission-AI/OpenSpec/releases/download/v2.2.0/openspec-linux-x64.tar.gz
+          echo "f91f0bc22ecd51279178bf91aaf6149ceba5b95dae9cc46f80f91fb14633e594  $tool/package.tgz" | sha256sum --check
+          tar -xzf "$tool/package.tgz" -C "$tool"
+          dirname "$(realpath "$(find "$tool" -type f -name openspec -print -quit)")" >> "$GITHUB_PATH"
+          node profiles/greenfield/start/setup.mjs install-postgres "$RUNNER_TEMP/checker"
+      - name: Prepare and seal the independent Git repository
+        run: |
+          trial="$RUNNER_TEMP/trial"
+          node profiles/greenfield/transitions/rehearse.mjs --out "$trial" --checker "$RUNNER_TEMP/checker" --prepare-only
+          git -C "$trial/consumer" bundle create "$trial/project.bundle" --all
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: schema-input
+          path: |
+            ${{ runner.temp }}/trial/history.json
+            ${{ runner.temp }}/trial/project.bundle
+      - name: Verify the full lifecycle, archive records and next baseline
+        run: node profiles/greenfield/transitions/rehearse.mjs --out "$RUNNER_TEMP/trial" --checker "$RUNNER_TEMP/checker"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with: { name: schema-lifecycle-evidence, path: '${{ runner.temp }}/trial/receipts' }
+  project:
+    needs: lifecycle
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix: { job: [architecture, application] }
+    services: *postgres
+    env: *database
+    steps:
+      - *checkout
+      - *node
+      - &download
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with: { name: schema-input, path: '${{ runner.temp }}/inputs' }
+      - &project
+        name: Checkout the independent target
+        run: |
+          input="$RUNNER_TEMP/inputs"
+          git clone -q "$input/project.bundle" "$RUNNER_TEMP/project"
+          base=$(jq -r '.authorization.base' "$input/history.json")
+          echo "BASE=$base" >> "$GITHUB_ENV"
+          echo "HEAD=$(jq -r .implementation "$input/history.json")" >> "$GITHUB_ENV"
+          git -C "$RUNNER_TEMP/project" checkout -q --detach "$base"
+      - if: matrix.job == 'architecture'
+        run: bash profiles/greenfield/start/ci.sh "$RUNNER_TEMP/project" "$RUNNER_TEMP/checker" "$RUNNER_TEMP/report.json"
+      - if: matrix.job == 'application'
+        run: bash profiles/greenfield/astro/application-ci.sh "$RUNNER_TEMP/project" "$RUNNER_TEMP/app"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: 'schema-${{ matrix.job }}'
+          path: |
+            ${{ runner.temp }}/report.json
+            ${{ runner.temp }}/app/application.json
+          if-no-files-found: error
+  join:
+    needs: project
+    runs-on: ubuntu-latest
+    steps:
+      - *checkout
+      - *node
+      - *download
+      - *project
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with: { name: schema-architecture, path: architecture }
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with: { name: schema-application, path: application }
+      - run: |
+          export HARNESS_CHECKER="$RUNNER_TEMP/checker"
+          node profiles/greenfield/start/setup.mjs install-project "$HARNESS_CHECKER" "$RUNNER_TEMP/project" "$BASE"
+          node profiles/greenfield/astro/join.mjs "$RUNNER_TEMP/project" "$BASE" "$HEAD" application/app/application.json architecture/report.json | tee joined.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with: { name: schema-joined, path: joined.json }
+  postgres-controls:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - *checkout
+      - *node
+      - run: npm ci --prefix profiles/greenfield/toolchain --ignore-scripts --no-audit --no-fund
+      - run: npm ci --prefix examples/library --ignore-scripts --no-audit --no-fund
+      - run: node --test profiles/greenfield/test/schema-transition.test.mjs profiles/greenfield/test/transactions-review/shared.test.mjs
+  frontend-profiles:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix: { layout: [astro, mixed] }
+    services: *postgres
+    env: *database
+    steps:
+      - *checkout
+      - *node
+      - run: |
+          trial="$RUNNER_TEMP/trial"
+          checker="$RUNNER_TEMP/checker"
+          node profiles/greenfield/start/setup.mjs install-postgres "$checker"
+          node profiles/greenfield/astro/rehearse.mjs --out "$trial" --checker "$checker" --layout "${{ matrix.layout }}" --prepare-only
+          base=$(jq -r .base "$trial/history.json")
+          node profiles/greenfield/start/schema.mjs prepare "$trial/consumer" "$base" "$base" "$checker" > "$RUNNER_TEMP/db.json"
+          node profiles/greenfield/astro/rehearse.mjs --out "$trial" --checker "$checker" --layout "${{ matrix.layout }}" --cases baseline,style
