@@ -10,8 +10,8 @@ Run this in the consumer checkout. The command verifies the downloaded file befo
 
 ```sh
 stage=$(mktemp -d)
-pin=a3197174c34a5830b99788520c7c520e39e8edc2
-hash=ddd3fb7bf8774119aee304cfe3c373f552cdc4fca3e940bbff804742ce68fea5
+pin=2819811e7d835b73d24d3a848746e3131f2dc248
+hash=b69705d9c6853c712b87f22469538288231c715b06be457b343e18feabe6aff0
 curl -fsSL "https://raw.githubusercontent.com/alta7700/architecture-harness/$pin/bin/harness" -o "$stage/harness" &&
   (cd "$stage" && printf '%s  harness\n' "$hash" | shasum -a 256 -c -) &&
   mkdir -p "$HOME/.local/bin" &&
@@ -55,7 +55,7 @@ harness upgrade --to 0.3.1 --base dev --resume --integrate \
 
 Use `--pr` at each review stage to publish the current review ref through the project's GitHub origin. The local proposal survives a missing remote or admission prerequisite. On publication the launcher rechecks the fetched remote identity, protected default branch, configured status publisher and project authority. An existing protected legacy workflow rejects changes to its own authority. Its first-use attempt returns exit 2. Initial provisioning belongs to the project administrator.
 
-During initial setup the administrator binds `.architecture/upgrade-authority.json` in the protected inputs of the historical adoption. It records `engine` (the full verifier commit pinned by the launcher), `target`, `requiredStatus` (`architecture-harness/project`) and two records, `reviewer` and `maintainer`. Each record holds the adopted `projectActor` label, GitHub `login` and immutable numeric account `id`. Install the result of `hostedWorkflow` with the rendered ordinary consumer template, the pinned engine's `hosted-job.yml` and its full SHA. Require an up-to-date branch and the named status. Additional status publishers require separate admission. [Workflow renderer](hosted.mjs) · [Read-only upgrade job](hosted-job.yml)
+During initial setup the administrator binds `.architecture/upgrade-authority.json` in the protected inputs of the historical adoption. It records `engine` (the full verifier commit pinned by the launcher), `target`, `requiredStatus` (`architecture-harness/project`) and two records, `reviewer` and `maintainer`. Each record holds the adopted `projectActor` label, GitHub `login` and immutable numeric account `id`. Install the result of `hostedWorkflow` with the rendered ordinary consumer template, the pinned engine's `hosted-job.yml` and its full SHA. Require an up-to-date branch and the named status with the GitHub Actions app selected as its publisher. Additional status publishers require separate admission. [Workflow renderer](hosted.mjs) · [Read-only upgrade job](hosted-job.yml)
 
 The two actors issue authenticated comments on that project's upgrade PR. The reviewer posts `Harness review <O> <SHA-256 of reviewer record bytes>`. After R and J are available, the owner posts `Harness adoption <R> <SHA-256 of J>`. Both comments use full hashes. Each actor posts the original decision text in a new comment. The verifier checks the original GitHub author and edit metadata for those exact bytes. Only the exact D event can receive a passing upgrade status. The base-controlled job independently validates the subject, actors, authorizations and actual D/D. The ordinary path continues to verify feature PRs. After merge, repeat `--resume` on a clean checkout of the updated target to verify its actual head and replay B.
 
