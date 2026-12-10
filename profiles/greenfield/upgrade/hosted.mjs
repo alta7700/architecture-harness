@@ -158,6 +158,20 @@ export function matchDecision(comments, actor, kind, revision, digest) {
   };
 }
 
+export function verifyAuthoredComment(record, live, kind) {
+  if (
+    !live ||
+    live.databaseId !== record.commentId ||
+    live.author?.login.toLowerCase() !== record.actor.toLowerCase() ||
+    live.body.trim() !== 'Harness ' + kind + ' ' + record.revision + ' ' + record.sha256 ||
+    live.lastEditedAt !== null ||
+    live.editor !== null ||
+    live.includesCreatedEdit !== false
+  )
+    throw Error('Expected the original unedited ' + kind + ' decision from ' + record.actor);
+  return record;
+}
+
 export function decisionsFromGitHub(
   project,
   repository,
@@ -182,9 +196,19 @@ export function decisionsFromGitHub(
       project,
     ),
   ).flat();
+  function authored(actor, kind, revision, hash) {
+    const record = matchDecision(comments, actor, kind, revision, hash);
+    const nodeId = comments.find((c) => c.id === record.commentId).node_id;
+    const query =
+      'query($id:ID!){node(id:$id){... on IssueComment{databaseId body author{login} lastEditedAt editor{login} includesCreatedEdit}}}';
+    const response = JSON.parse(
+      gh(['api', 'graphql', '-f', 'query=' + query, '-f', 'id=' + nodeId], project),
+    );
+    return verifyAuthoredComment(record, response.data?.node, kind);
+  }
   return {
-    review: matchDecision(comments, authority.reviewer, 'review', origin, reviewHash),
-    owner: matchDecision(comments, authority.maintainer, 'adoption', review, ownerHash),
+    review: authored(authority.reviewer, 'review', origin, reviewHash),
+    owner: authored(authority.maintainer, 'adoption', review, ownerHash),
   };
 }
 

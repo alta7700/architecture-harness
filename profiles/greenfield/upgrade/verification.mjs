@@ -113,7 +113,7 @@ export async function baseline(project, sha, installed, measuring, adminUrl, fol
   const joined = join(folder, 'joined.json');
   const exit = observed(
     process.execPath,
-    [script('../astro/join.mjs'), project, sha, sha, app.path, path, app.site],
+    [script('../astro/join.mjs'), project, sha, sha, app.path, path, app.site, '--upgrade-baseline'],
     env,
     joined,
   );
@@ -121,6 +121,11 @@ export async function baseline(project, sha, installed, measuring, adminUrl, fol
     throw Error('Independent application/baseline join failed');
   return {
     phase: 'baseline',
+    database: report.evidence.database ?? null,
+    migrationSha256: report.evidence.schema?.migration?.sha256 ?? null,
+    architectureReportSha256: digest(readFileSync(path)),
+    applicationReportSha256: digest(readFileSync(app.path)),
+    joinedReportSha256: digest(readFileSync(joined)),
     revision: sha,
     policy: report.input.effectivePolicySha256,
     installation: installed.runner,

@@ -11,7 +11,7 @@ function qualifiedUpgrade(expected, q, db) {
     q?.version === 1 &&
       q.planSha256 === expected.schema.migration.sha256 &&
       [q.cleanInstall, q.upgraded].every((v) => v?.repeated && same(v.observation, db)),
-    'Missing qualified clean install or seeded upgrade'
+    'Missing qualified clean install or seeded upgrade',
   );
   const rollback = q.rollback;
   requireEvidence(
@@ -21,24 +21,24 @@ function qualifiedUpgrade(expected, q, db) {
       rollback.before?.businessSchemaSha256 === priorCatalog.businessSchemaSha256 &&
       same(
         rollback.before?.applied,
-        priorHistory.map((h) => h.rows)
+        priorHistory.map((h) => h.rows),
       ),
-    'Missing observed rollback to the original database'
+    'Missing observed rollback to the original database',
   );
   const verifyRows = (rows, tables) =>
     rows &&
     same(Object.keys(rows).sort(), [...tables].sort()) &&
     Object.values(rows).every(
-      (r) => Number.isSafeInteger(r.count) && r.count >= 0 && /^[0-9a-f]{64}$/.test(r.sha256)
+      (r) => Number.isSafeInteger(r.count) && r.count >= 0 && /^[0-9a-f]{64}$/.test(r.sha256),
     );
   requireEvidence(
     verifyRows(rollback.retained, priorTables) &&
       [q.cleanInstall, q.upgraded].every((v) => verifyRows(v.rows, allTables)) &&
       priorTables.every((t) => same(q.upgraded.rows[t], rollback.retained[t])) &&
       seeds.seeds.every(
-        (s) => q.upgraded.rows[s.table].count >= q.cleanInstall.rows[s.table].count + s.rows.length
+        (s) => q.upgraded.rows[s.table].count >= q.cleanInstall.rows[s.table].count + s.rows.length,
       ),
-    'Missing retained seeded data after upgrade and rollback'
+    'Missing retained seeded data after upgrade and rollback',
   );
 }
 function sharedOutcome(command, tx) {
@@ -48,21 +48,21 @@ function sharedOutcome(command, tx) {
     actual.isolation === command.isolation &&
       same(
         actual.preconditions,
-        command.preconditions.map((table) => ({ table, commandFirst: true, contenderFirst: true }))
+        command.preconditions.map((table) => ({ table, commandFirst: true, contenderFirst: true })),
       ) &&
       same(
         actual.participants.map((p) => [p.owner, p.operation, p.writes]),
-        command.participants.map((p) => [p.owner, p.operation, p.writes])
+        command.participants.map((p) => [p.owner, p.operation, p.writes]),
       ),
-    'Participant or conflict inventory differs for ' + command.command
+    'Participant or conflict inventory differs for ' + command.command,
   );
   const find = (mode, properties = {}) => {
     const matches = runs.filter(
-      (r) => r.mode === mode && Object.entries(properties).every(([k, v]) => r[k] === v)
+      (r) => r.mode === mode && Object.entries(properties).every(([k, v]) => r[k] === v),
     );
     requireEvidence(
       matches.length === 1 && !matches[0].trace?.failure,
-      'Missing unique ' + mode + ' observation for ' + command.command
+      'Missing unique ' + mode + ' observation for ' + command.command,
     );
     return matches[0];
   };
@@ -71,7 +71,7 @@ function sharedOutcome(command, tx) {
     const run = find('branch', { branch: branch.id });
     requireEvidence(
       same(run.trace.value, branch.result) && same(run.after, branch.state),
-      'Missing independent state for ' + branch.id
+      'Missing independent state for ' + branch.id,
     );
   }
   for (const participant of actual.participants) {
@@ -82,16 +82,16 @@ function sharedOutcome(command, tx) {
     requireEvidence(
       same(participant.observations.map((o) => o.branch).sort(), expectedBranches.sort()) &&
         participant.observations.every(
-          (o) => o.sameTransaction === true && o.isolation === command.isolation && o.sites?.length
+          (o) => o.sameTransaction === true && o.isolation === command.isolation && o.sites?.length,
         ) &&
         same([...reached].sort(), [...participant.writes].sort()),
-      'Missing participant write evidence for ' + participant.owner
+      'Missing participant write evidence for ' + participant.owner,
     );
     for (const branch of successes.filter((b) => b.participants.includes(participant.owner))) {
       const fault = find('fault', { branch: branch.id, faultOwner: participant.owner });
       requireEvidence(
         fault.trace.injected && same(fault.after, command.empty),
-        'Missing rollback after ' + participant.owner
+        'Missing rollback after ' + participant.owner,
       );
     }
     const late = find('late').trace.expiry;
@@ -99,9 +99,9 @@ function sharedOutcome(command, tx) {
       ['during', 'after'].every(
         (stage) =>
           late?.[stage]?.[participant.operation]?.refused &&
-          late[stage][participant.operation].dispatched === 0
+          late[stage][participant.operation].dispatched === 0,
       ),
-      'Missing scoped operation expiry for ' + participant.owner
+      'Missing scoped operation expiry for ' + participant.owner,
     );
   }
   const expiry = find('late').trace.expiry;
@@ -109,13 +109,13 @@ function sharedOutcome(command, tx) {
     requireEvidence(
       same(Object.keys(expiry[stage]).sort(), Object.keys(command.late).sort()) &&
         Object.values(expiry[stage]).every((v) => v.refused && v.dispatched === 0),
-      'Incomplete expiry evidence for ' + command.command
+      'Incomplete expiry evidence for ' + command.command,
     );
   }
   const attempts = [...new Set(successes.map((b) => b.arguments[command.recovery.argumentIndex]))];
   requireEvidence(
     actual.recoveries?.length === successes.length,
-    'Incomplete stable attempt recovery inventory'
+    'Incomplete stable attempt recovery inventory',
   );
   for (const success of successes) {
     const branch = { branch: success.id };
@@ -134,7 +134,7 @@ function sharedOutcome(command, tx) {
         lookup?.recovery.parameterMatches &&
         lookup.recovery.rowMatches &&
         lookup.recovery.rows === 1,
-      'Retry did not identify its original committed attempt for ' + success.id
+      'Retry did not identify its original committed attempt for ' + success.id,
     );
     requireEvidence(
       last.trace.injected &&
@@ -146,7 +146,7 @@ function sharedOutcome(command, tx) {
         same(retry.before, lost.after) &&
         same(retry.after, success.state) &&
         same(retry.trace.value, success.result),
-      'Missing final rollback or recovery evidence for ' + command.command
+      'Missing final rollback or recovery evidence for ' + command.command,
     );
   }
   for (const [table, conflict] of Object.entries(command.conflicts)) {
@@ -156,13 +156,20 @@ function sharedOutcome(command, tx) {
         row.trace.waited &&
           same(row.trace.value, conflict[order].result) &&
           same(row.after, conflict[order].state),
-        'Missing ' + order + ' observation for ' + table
+        'Missing ' + order + ' observation for ' + table,
       );
     }
   }
 }
 
-export function verifySchemaPair(expected, application, harness) {
+export function matchingBaselineDatabase(left, right) {
+  if (![left, right].every((database) => /^18\d{4}$/.test(database?.server))) return false;
+  const { server: leftVersion, ...leftCatalog } = left;
+  const { server: rightVersion, ...rightCatalog } = right;
+  return same(leftCatalog, rightCatalog);
+}
+
+export function verifySchemaPair(expected, application, harness, upgradeBaseline = false) {
   const { schema, change, shared } = expected;
   const evidence = harness.evidence;
   requireEvidence(
@@ -171,11 +178,16 @@ export function verifySchemaPair(expected, application, harness) {
       same(application.schema, schema) &&
       same(evidence.schema, schema) &&
       harness.input.effectivePolicySha256 === schema.effectivePolicySha256,
-    'Schema decision, policy, submitted change or migration inputs differ from Git'
+    'Schema decision, policy, submitted change or migration inputs differ from Git',
   );
   const db = evidence.database;
   requireEvidence(
-    same(application.database, db) &&
+    (upgradeBaseline
+      ? change === null &&
+        harness.evidence.lifecycle?.stage === 'baseline' &&
+        application.base === application.head &&
+        matchingBaselineDatabase(application.database, db)
+      : same(application.database, db)) &&
       db?.version === 1 &&
       /^18\d{4}$/.test(db.server) &&
       db.schemaSha256 === schema.expected.schemaSha256 &&
@@ -186,14 +198,14 @@ export function verifySchemaPair(expected, application, harness) {
           row.path
             .split('/')
             .at(-1)
-            .replace(/\.[^.]+$/, '')
-        )
+            .replace(/\.[^.]+$/, ''),
+        ),
       ) &&
       same(
         db.applied,
-        schema.history.map((h) => h.rows)
+        schema.history.map((h) => h.rows),
       ),
-    'Observed PostgreSQL schema or journal differs across the independent jobs'
+    'Observed PostgreSQL schema or journal differs across the independent jobs',
   );
   const tx = evidence.transactions;
   requireEvidence(
@@ -201,9 +213,9 @@ export function verifySchemaPair(expected, application, harness) {
       tx.schemaTransition?.businessSchemaSha256 === db.businessSchemaSha256 &&
       same(
         tx.schemaTransition.historyTables,
-        schema.history.map((h) => h.table)
+        schema.history.map((h) => h.table),
       ),
-    'Missing independent transaction fixture observation'
+    'Missing independent transaction fixture observation',
   );
   const fixture = tx.schemaTransition;
   const { privileges, previousCommands } = expected.qualificationInputs;
@@ -213,11 +225,11 @@ export function verifySchemaPair(expected, application, harness) {
       canonicalDigest({ version: 1, catalog: fixture.schema.catalog }) === db.businessSchemaSha256 &&
       same(
         fixture.addedPrivileges,
-        [...privileges].map((p) => [p.role, p.object, p.privilege].join('|')).sort()
+        [...privileges].map((p) => [p.role, p.object, p.privilege].join('|')).sort(),
       ) &&
       same(Object.keys(fixture.seeds).sort(), [...previousCommands].sort()) &&
       Object.values(fixture.seeds).every((v) => /^[a-f0-9]{64}$/.test(v)),
-    'Missing fixture schema, old command seed or privilege evidence'
+    'Missing fixture schema, old command seed or privilege evidence',
   );
   if (schema.transition) {
     qualifiedUpgrade(expected, evidence.migrationQualification, db);
@@ -225,12 +237,12 @@ export function verifySchemaPair(expected, application, harness) {
       application.mode === 'full' &&
         application.uncached === true &&
         application.tasks?.every((t) => t.status === 'passed' && t.exit === 0),
-      'Missing complete uncached application tasks'
+      'Missing complete uncached application tasks',
     );
   }
   requireEvidence(
     same((tx.sharedCommands ?? []).map((c) => c.command).sort(), shared.map((c) => c.command).sort()),
-    'Shared transaction inventory differs from the accepted command bindings'
+    'Shared transaction inventory differs from the accepted command bindings',
   );
   for (const command of shared) sharedOutcome(command, tx);
 }

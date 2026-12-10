@@ -182,3 +182,41 @@ test('prospective join checks the independently measured application database, j
   ])
     assert.throws(() => verifyProspectivePair({ ...evidence, ...changed }, evidence), /observations differ/);
 });
+
+test('final baseline compares all database evidence across supported PostgreSQL 18 patch releases', async () => {
+  const { matchingBaselineDatabase } = await import('../profiles/greenfield/transitions/join.mjs');
+  const db = {
+    version: 1,
+    server: '180007',
+    schemaSha256: 'c',
+    businessSchemaSha256: 'd',
+    appliedOrder: ['001'],
+  };
+  assert.ok(matchingBaselineDatabase(db, { ...db, server: '180006' }));
+  for (const altered of [{ server: '170007' }, { schemaSha256: 'e' }, { appliedOrder: [] }])
+    assert.equal(matchingBaselineDatabase(db, { ...db, ...altered }), false);
+});
+
+test('hosted decision requires an authenticated original unedited comment', async () => {
+  const { verifyAuthoredComment } = await import('../profiles/greenfield/upgrade/hosted.mjs');
+  const record = { commentId: 12, actor: 'owner', revision: 'a', sha256: 'b' };
+  const live = {
+    databaseId: 12,
+    author: { login: 'owner' },
+    body: 'Harness adoption a b',
+    lastEditedAt: null,
+    editor: null,
+    includesCreatedEdit: false,
+  };
+  assert.equal(verifyAuthoredComment(record, live, 'adoption'), record);
+  for (const changed of [
+    { lastEditedAt: '2026-12-10' },
+    { editor: { login: 'moderator' } },
+    { includesCreatedEdit: true },
+    { body: 'different' },
+  ])
+    assert.throws(
+      () => verifyAuthoredComment(record, { ...live, ...changed }, 'adoption'),
+      /original unedited/,
+    );
+});
