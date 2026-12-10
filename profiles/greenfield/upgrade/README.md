@@ -10,8 +10,8 @@ Run this in the consumer checkout. The command verifies the downloaded file befo
 
 ```sh
 stage=$(mktemp -d)
-pin=2819811e7d835b73d24d3a848746e3131f2dc248
-hash=b69705d9c6853c712b87f22469538288231c715b06be457b343e18feabe6aff0
+pin=5783d25adc890ad0e68a847a9ee026242e0299fc
+hash=fb20e2433fc8356afe72fad519ab4f1a63f14b00c70619aa5d21a8934dca23e8
 curl -fsSL "https://raw.githubusercontent.com/alta7700/architecture-harness/$pin/bin/harness" -o "$stage/harness" &&
   (cd "$stage" && printf '%s  harness\n' "$hash" | shasum -a 256 -c -) &&
   mkdir -p "$HOME/.local/bin" &&
