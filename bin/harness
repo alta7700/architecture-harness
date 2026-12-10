@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:f
 import { homedir, tmpdir } from 'node:os';
 import { isAbsolute, join, relative, resolve } from 'node:path';
 
-const engine='0637587a1beeea33676aa6f9a3e90d36c8ff2ab1';
+const engine='55f11895004fddf79a2bc3b16244fc47112bd162';
 const upstream='https://github.com/alta7700/architecture-harness.git';
 const run=(program,args,cwd,stdio='pipe')=>{
   const result=spawnSync(program,args,{cwd,stdio,encoding:'utf8',env:{...process.env,GIT_NO_REPLACE_OBJECTS:'1',GIT_TERMINAL_PROMPT:'0'}});
