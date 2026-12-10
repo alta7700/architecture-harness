@@ -1,4 +1,5 @@
 import { parse } from 'libpg-query';
+import { sqlEffects } from './sql-effects.mjs';
 
 const identifier = /^[a-z_][a-z0-9_]*$/;
 const integerTypes = new Set(['smallint', 'integer', 'bigint']);
@@ -23,8 +24,9 @@ function fields(node, allowed) {
 
 // The result is a scope for immutable observation SQL only. Never feed this
 // grammar into production ownership analysis or use it to classify writes.
-export async function observerScope(sql, schema) {
-  const reads = new Set();
+export async function observerScope(sql, schema, analyze) {
+  const reads = new Set(),
+    selected = new Map();
   function select(statement, outerCtes) {
     const node = statement?.SelectStmt;
     check(node, 'Expected one read-only SELECT');
@@ -68,15 +70,16 @@ export async function observerScope(sql, schema) {
           !relation.relrowsecurity &&
           !relation.relispartition &&
           !(schema.inheritance ?? []).some((i) => i.parent === name || i.child === name) &&
-          !(schema.rules ?? []).some((r) => r.table === name),
+          !(schema.rules ?? []).some((r) => r.relation === name),
         'Missing or unsupported observer base table: ' + name,
       );
       reads.add(name);
+      if (!selected.has(name)) selected.set(name, new Set());
       sources.set(
         alias,
         schema.columns
           .filter((c) => c.relation === name)
-          .map((c) => ({ name: c.name, type: columnType(c.type) })),
+          .map((c) => ({ table: name, name: c.name, type: columnType(c.type) })),
       );
     }
     function expression(value) {
@@ -90,6 +93,7 @@ export async function observerScope(sql, schema) {
           matches.length === 1 && matches[0].type,
           'Ambiguous or unsupported observer column: ' + path.join('.'),
         );
+        if (matches[0].table) selected.get(matches[0].table).add(matches[0].name);
         return matches[0].type;
       }
       if (tag === 'A_Const') {
@@ -100,13 +104,13 @@ export async function observerScope(sql, schema) {
       if (tag === 'A_Expr') {
         const op = v.name?.[0]?.String?.sval;
         check(
-          v.kind === 'AEXPR_OP' && v.name.length === 1 && ['=', '~'].includes(op),
+          v.kind === 'AEXPR_OP' && v.name.length === 1 && ['=', '<>', '<', '<=', '>', '>=', '~'].includes(op),
           'Unsupported observer operator',
         );
         const left = expression(v.lexpr),
           right = expression(v.rexpr);
         const text = [left, right].every((t) => ['text', 'literal'].includes(t));
-        check(text || (op === '=' && left === right), 'Unresolved observer comparison types');
+        check(text || (op !== '~' && left === right), 'Unresolved observer comparison types');
         return 'boolean';
       }
       if (tag === 'BoolExpr') {
@@ -159,8 +163,88 @@ export async function observerScope(sql, schema) {
     check(stmts.length === 1, 'Expected one read-only SELECT');
     select(stmts[0].stmt, new Map());
     check(reads.size, 'Observer has no identified local table');
-    return { effects: [], reads: [...reads].sort(), gaps: [] };
+    const columns = {};
+    for (const [table, names] of selected) {
+      // PostgreSQL requires some SELECT privilege for a relation used only by count(*).
+      if (!names.size) {
+        const first = schema.columns
+          .filter((c) => c.relation === table)
+          .sort((a, b) => a.position - b.position)[0];
+        check(first, 'No column available for observer row count');
+        names.add(first.name);
+      }
+      columns[table] = [...names].sort();
+    }
+    return { effects: [], reads: [...reads].sort(), columns, gaps: [] };
   } catch (error) {
+    // Historical SELECTs may use more SQL than the typed boolean/CTE subset.
+    // Ask PostgreSQL to resolve their expressions with the reader's search path.
+    // No new function or CTE is admitted through this compatibility path.
+    if (analyze) {
+      try {
+        const { stmts } = await parse(sql);
+        const legacy = await sqlEffects(sql);
+        check(
+          stmts.length === 1 &&
+            stmts[0].stmt.SelectStmt &&
+            !legacy.gaps.length &&
+            !legacy.effects.length &&
+            legacy.reads.length,
+          error.message,
+        );
+        function readOnly(tree) {
+          if (!tree || typeof tree !== 'object') return;
+          for (const [k, v] of Object.entries(tree)) {
+            check(
+              ![
+                'withClause',
+                'lockingClause',
+                'intoClause',
+                'TypeCast',
+                'CollateClause',
+                'RangeFunction',
+                'SQLValueFunction',
+              ].includes(k),
+              error.message,
+            );
+            if (k === 'A_Expr') check(v.name.length === 1, error.message);
+            readOnly(v);
+          }
+        }
+        readOnly(stmts[0].stmt);
+        for (const table of new Set(legacy.reads)) {
+          const r = schema.relations.find((r) => r.name === table);
+          check(
+            r?.relkind === 'r' &&
+              !r.relrowsecurity &&
+              !r.relispartition &&
+              !schema.inheritance.some((i) => i.parent === table || i.child === table) &&
+              !schema.rules.some((rule) => rule.relation === table),
+            error.message,
+          );
+          check(
+            schema.columns
+              .filter((c) => c.relation === table)
+              .every((c) => /^[a-z][a-z0-9 (),[\]]*$/.test(c.type)),
+            error.message,
+          );
+        }
+        await analyze(sql);
+        return { ...legacy, reads: [...new Set(legacy.reads)].sort() };
+      } catch {
+        // Preserve the original unresolved input for the command diagnostic.
+      }
+    }
     return { effects: [], reads: [], gaps: [error.message] };
   }
+}
+
+// Resolve names and types without executing the observer or accepting extra SQL.
+export function analyzeSelect(run, query) {
+  const hex = Buffer.from('PREPARE harness_observe AS ' + query).toString('hex');
+  run(
+    "BEGIN READ ONLY; SET LOCAL search_path=pg_catalog; DO $$BEGIN EXECUTE convert_from(decode('" +
+      hex +
+      "','hex'),'UTF8'); END$$; DEALLOCATE harness_observe; ROLLBACK",
+  );
 }

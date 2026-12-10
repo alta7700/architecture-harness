@@ -383,6 +383,7 @@ export async function checkTransactions({
           ownership,
           schema: fixtureEvidence.schema,
           observed,
+          baseCommands: schemaTransition.baseCommands,
           expectedPrivileges: schemaTransition.expectedPrivileges
         });
       } catch (error) {

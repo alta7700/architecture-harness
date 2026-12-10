@@ -31,10 +31,17 @@ const queries = [
 ];
 test('immutable observer queries resolve qualified tables and typed expressions independently of write analysis', async () => {
   for (const [sql, reads] of queries) {
-    assert.deepEqual(await observerScope(sql, schema), { reads, gaps: [], effects: [] });
+    const scope = await observerScope(sql, schema);
+    assert.deepEqual(scope.gaps, []);
+    assert.deepEqual(scope.reads, reads);
+    assert.ok(!Object.values(scope.columns).flat().includes('opaque'));
     assert.ok((await sqlEffects(sql)).gaps.length);
   }
   assert.deepEqual((await observerScope(count, schema)).reads, ['public.shelves']);
+  assert.deepEqual(
+    (await observerScope('SELECT count(*) FROM public.items WHERE units > 0', schema)).gaps,
+    [],
+  );
 });
 
 test('observer scope is incomplete for unresolved types, names, effects and unsupported clauses', async () => {

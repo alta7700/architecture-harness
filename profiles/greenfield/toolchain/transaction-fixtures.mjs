@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import { parse } from 'libpg-query';
-import { observerScope } from './observer-scope.mjs';
+import { analyzeSelect, observerScope } from './observer-scope.mjs';
 import { sqlEffects } from './sql-effects.mjs';
 
 function cleanLocations(value) {
@@ -217,7 +217,8 @@ export async function verifyObservedPrivileges({
   ownership,
   schema,
   observed,
-  expectedPrivileges
+  expectedPrivileges,
+  baseCommands = {}
 }) {
   if (!expectedPrivileges.length) return;
   const ids = new Set(inventory.commands.map((command) => command.owner + '.' + command.operation));
@@ -236,7 +237,9 @@ export async function verifyObservedPrivileges({
         const conflict = recipe.shared.conflicts[run.table];
         if (conflict) writerQueries.add(conflict.sql);
       }
-    } else if (Number.isSafeInteger(run.before) && Number.isSafeInteger(run.after)) {
+    } else if (!Object.hasOwn(baseCommands, run.command) && Number.isSafeInteger(run.before) && Number.isSafeInteger(run.after)) {
+      // The immutable original queries already have their complete reader grants
+      // on both databases. They cannot justify additional privileges.
       observerQueries.add(recipe.observe);
     }
     if (
@@ -374,25 +377,29 @@ export async function inspectFixture({
   }
   // Existing projects recorded their read-only observers before a distinct audit
   // role existed. Reconstruct only the read scope of those immutable queries.
-  const readerTables = new Set();
+  const readerGrants = new Set();
   const oldSchema = readSchema(baselineSql, historyTables);
   const schema = readSchema(candidateSql, historyTables);
   for (const [command, recipe] of Object.entries(baseCommands)) {
     if (recipe.shared) continue;
-    for (const catalog of [oldSchema.catalog, schema.catalog]) {
-      const selection = await observerScope(recipe.observe, catalog);
+    const historical = await sqlEffects(recipe.observe);
+    let original;
+    for (const [catalog, sql] of [[oldSchema.catalog, baselineSql], [schema.catalog, candidateSql]]) {
+      const selection = await observerScope(recipe.observe, catalog, query => analyzeSelect(sql, query));
       if (selection.gaps.length)
         throw Error('Unresolved legacy observer scope for ' + command + ': ' + selection.gaps.join(', '));
-      for (const table of selection.reads) readerTables.add(table);
+      if (original && !isDeepStrictEqual(original, selection)) throw Error('Legacy observer scope changed for ' + command);
+      original = selection;
+      const quote = name => '"' + name.replaceAll('"', '""') + '"';
+      for (const table of selection.reads) {
+        const names = table.split('.');
+        readerGrants.add('GRANT USAGE ON SCHEMA ' + quote(names[0]) + ' TO probe_reader');
+        const columns = historical.gaps.length ? ' (' + selection.columns[table].map(quote).join(',') + ')' : '';
+        readerGrants.add('GRANT SELECT' + columns + ' ON ' + names.map(quote).join('.') + ' TO probe_reader');
+      }
     }
   }
-  for (const table of readerTables) {
-    const grant =
-      'GRANT USAGE ON SCHEMA ' +
-      table.split('.')[0] +
-      ' TO probe_reader; GRANT SELECT ON ' +
-      table +
-      ' TO probe_reader';
+  for (const grant of readerGrants) {
     baselineSql(grant);
     candidateSql(grant);
   }
