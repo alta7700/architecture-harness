@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { readFileSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { prepare } from '../astro/prepare.mjs';
 import { bind } from '../astro/settings.mjs';
@@ -53,6 +53,9 @@ for (const t of own.schema.tables) if (t.name === original) t.name = binding.his
 own.schema.tables.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 json(project, '.architecture/ownership.json', own);
 const policy = read('.architecture/project.json');
+const probes = read(policy.greenfield.transactionProbes);
+probes.schemaFiles = [binding.source];
+json(project, policy.greenfield.transactionProbes, probes);
 policy.greenfield.protectedInputs.push('scripts/upgrade-fixture-migrate.mjs');
 json(project, '.architecture/project.json', policy);
 const workflow = readFileSync(join(kit, 'profiles/greenfield/astro/consumer.yml'), 'utf8')
