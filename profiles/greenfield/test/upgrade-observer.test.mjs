@@ -52,6 +52,8 @@ test('observer scope is incomplete for unresolved types, names, effects and unsu
     'SELECT bool_and(unknown) FROM public.items',
     'SELECT custom.bool_or(enabled) FROM public.items',
     'SELECT max(units) FROM public.items',
+    'SELECT count(*)::"pg_catalog.int4" FROM public.items',
+    'SELECT "pg_catalog.bool_or"(enabled) FROM public.items',
     'SELECT bool_and(enabled) FROM public.items FOR UPDATE',
     'SELECT count(*) FROM missing',
     'SELECT count(*) INTO TEMP sample FROM public.shelves',

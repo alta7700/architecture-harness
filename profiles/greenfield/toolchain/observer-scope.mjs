@@ -87,9 +87,9 @@ export async function observerScope(sql, schema, analyze) {
     function expression(value) {
       const [tag, v] = Object.entries(value ?? {})[0] ?? [];
       if (tag === 'TypeCast') {
-        const name = v.typeName?.names?.map((n) => n.String?.sval).join('.');
+        const names = v.typeName?.names?.map((n) => n.String?.sval);
         check(
-          ['pg_catalog.int2', 'pg_catalog.int4', 'pg_catalog.int8'].includes(name) &&
+          names?.length === 2 && names[0] === 'pg_catalog' && ['int2', 'int4', 'int8'].includes(names[1]) &&
             !v.typeName.arrayBounds &&
             !v.typeName.typmods &&
             expression(v.arg) === 'integer',
@@ -135,10 +135,9 @@ export async function observerScope(sql, schema, analyze) {
       }
       if (tag === 'FuncCall') {
         fields(v, ['funcname', 'args', 'agg_star', 'agg_filter', 'funcformat']);
-        const name = v.funcname
-          .map((n) => n.String?.sval)
-          .join('.')
-          .replace(/^pg_catalog\./, '');
+        const parts = v.funcname.map(n => n.String?.sval);
+        check(parts.length === 1 || (parts.length === 2 && parts[0] === 'pg_catalog'), 'Unsupported observer function schema');
+        const name = parts.at(-1);
         if (v.agg_filter) check(expression(v.agg_filter) === 'boolean', 'Expected boolean aggregate filter');
         const args = (v.args ?? []).map(expression);
         if (name === 'count' && (v.agg_star || args.length === 1)) return 'integer';
@@ -182,6 +181,7 @@ export async function observerScope(sql, schema, analyze) {
     for (const [table, names] of selected) {
       columns[table] = [...names].sort();
     }
+    if (analyze) await analyze(sql);
     return { effects: [], reads: [...reads].sort(), columns, gaps: [] };
   } catch (error) {
     // Historical SELECTs may use more SQL than the typed boolean/CTE subset.
