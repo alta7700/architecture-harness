@@ -173,3 +173,14 @@ export async function measureSchema(project, base, installed, adminUrl, inspect)
     rmSync(staging, { recursive: true, force: true });
   }
 }
+
+// The patch number is diagnostic. The upgrade binds PostgreSQL 18, the real
+// catalog and journal, and must reconstruct the same O across supported 18.x.
+export function portableDatabase(database) {
+  const { server, ...catalog } = database;
+  if (!/^18\d{4}$/.test(server)) throw Error('Expected verified PostgreSQL 18');
+  return { ...catalog, serverMajor: 18 };
+}
+export function portableSchema(schema) {
+  return { ...schema, database: portableDatabase(schema.database) };
+}

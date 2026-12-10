@@ -136,3 +136,49 @@ test('a customization can survive a template update without changing status auth
     /head-status/,
   );
 });
+
+test('hosted identities bind authenticated actors, project roles, revisions and exact payloads', async () => {
+  const { validateAuthority, matchDecision } = await import('../profiles/greenfield/upgrade/hosted.mjs');
+  const role = (projectActor, id) => ({ projectActor, id, login: 'actor-' + id });
+  const auth = {
+    engine: 'e'.repeat(40),
+    target: 'dev',
+    requiredStatus: 'architecture-harness/project',
+    reviewer: role('independent reviewer', 1),
+    maintainer: role('project owner', 2),
+  };
+  const adopted = { reviewer: 'independent reviewer', maintainer: 'project owner' };
+  validateAuthority(auth, adopted, auth.engine, 'dev');
+  assert.throws(
+    () => validateAuthority({ ...auth, reviewer: auth.maintainer }, adopted, auth.engine, 'dev'),
+    /identity/,
+  );
+  const sha = 'a'.repeat(40),
+    hash = 'c'.repeat(64),
+    body = 'Harness review ' + sha + ' ' + hash;
+  const comment = { id: 123, user: { id: 1, login: 'actor-1' }, body };
+  assert.equal(matchDecision([comment], auth.reviewer, 'review', sha, hash).commentId, 123);
+  for (const rows of [
+    [],
+    [{ ...comment, user: { login: 'actor-1', id: 10 } }],
+    [comment, { ...comment, id: 124, body: body + ' revoked' }],
+  ])
+    assert.throws(() => matchDecision(rows, auth.reviewer, 'review', sha, hash), /authenticated/);
+});
+
+test('prospective join checks the independently measured application database, journal and checker', async () => {
+  const { verifyProspectivePair } = await import('../profiles/greenfield/upgrade/verification.mjs');
+  const evidence = {
+    base: 'a',
+    origin: 'b',
+    installation: { id: 'pin' },
+    database: { server: '180007', schemaSha256: 'c', appliedOrder: ['001'] },
+  };
+  verifyProspectivePair({ ...evidence, database: { ...evidence.database, server: '180006' } }, evidence);
+  for (const changed of [
+    { installation: { id: 'old' } },
+    { origin: 'd' },
+    { database: { ...evidence.database, appliedOrder: [] } },
+  ])
+    assert.throws(() => verifyProspectivePair({ ...evidence, ...changed }, evidence), /observations differ/);
+});

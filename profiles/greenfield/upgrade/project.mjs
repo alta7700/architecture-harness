@@ -59,9 +59,10 @@ export function resolveBase(project, name) {
       .toString()
       .trim()
       .split('\n');
+    const ordinary = locals.filter((n) => !n.startsWith('harness/upgrade/'));
     if (target && locals.includes(target)) branch = target;
-    else if (current === 'dev' || locals.filter((n) => !n.startsWith('harness/upgrade/')).length === 1)
-      branch = current;
+    else if (current === 'dev') branch = current;
+    else if (ordinary.length === 1) branch = ordinary[0];
     else throw Error('Ambiguous local target; select the project branch with --base');
   }
   if (!branch || branch.startsWith('-')) throw Error('Select a local target with --base');

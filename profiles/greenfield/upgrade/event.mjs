@@ -8,7 +8,7 @@ import { inspectUpgradeInputs } from './preflight.mjs';
 import { proposalPath, prepareProposal } from './proposal.mjs';
 import { baseline, prospective } from './verification.mjs';
 import { adoptionPayload, recordReview, recordDecision, reviewContext, ownerStatement } from './decision.mjs';
-import { authorityFile, decisionsFromGitHub } from './hosted.mjs';
+import { authorityFile, decisionsFromGitHub, validateAuthority } from './hosted.mjs';
 
 const project = process.cwd(),
   kit = fileURLToPath(new URL('../../../', import.meta.url)),
@@ -31,6 +31,12 @@ try {
     [rev(kit, 'HEAD'), branch],
     'Base has not authorized this upgrade engine and branch',
   );
+  validateAuthority(
+    authority,
+    jsonAt(project, base, '.architecture/adoption.json'),
+    rev(kit, 'HEAD'),
+    branch,
+  );
   const local = 'refs/heads/' + branch;
   git(project, ['check-ref-format', local]);
   const existing = git(project, ['for-each-ref', '--format=%(objectname)', local]).toString().trim();
@@ -44,7 +50,7 @@ try {
   if (result.exit) throw Error('Original inputs cannot be upgraded');
   const candidate = prepareProposal(project, result, source, target);
   git(project, ['merge-base', '--is-ancestor', candidate.origin, head]);
-  await baseline(project, base, source, target, adminUrl, join(temp, 'baseline'));
+  const original = await baseline(project, base, source, target, adminUrl, join(temp, 'baseline'));
   const proof = await prospective(project, result, candidate, source, target, adminUrl, temp);
   if (head === candidate.origin)
     throw Error(
@@ -85,6 +91,9 @@ try {
       review: review.revision,
       decision,
       authorityReceipts,
+      original,
+      prospectiveSha256: proof.sha256,
+      adoptionSha256: payload.sha256,
       receipt,
     }),
   );

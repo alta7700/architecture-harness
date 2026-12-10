@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { digest, fileAt, git, jsonAt, regularPath, rev, same } from './project.mjs';
 import { authorityFile, hostedWorkflow } from './hosted.mjs';
+import { portableSchema } from './schema.mjs';
 import { releases } from './releases.mjs';
 
 export const encode = (value) => Buffer.from(JSON.stringify(value, null, 2) + '\n');
@@ -185,7 +186,7 @@ export function prepareProposal(project, result, source, target) {
     target: { version: target.version, ...releases[target.version] },
     diff,
     retained: { required: policy.required, budgets: policy.budgets },
-    database: result.schema,
+    database: portableSchema(result.schema),
     observers: result.observers,
   };
   if (git(project, ['ls-tree', base, '--', proposalPath]).length)

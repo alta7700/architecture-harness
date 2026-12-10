@@ -4,8 +4,9 @@ import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { artifactDigest } from '../delivery/nx/artifact.mjs';
 import { digest, fileAt, git, jsonAt, same } from './project.mjs';
+import { releases } from './releases.mjs';
 import { encode } from './proposal.mjs';
-import { measureSchema } from './schema.mjs';
+import { measureSchema, portableSchema, portableDatabase } from './schema.mjs';
 
 const script = (name) => fileURLToPath(new URL(name, import.meta.url));
 function observed(command, args, env, reportPath) {
@@ -28,13 +29,13 @@ function requirePass(stage, code, report) {
       failedTasks: report.tasks?.filter((t) => t.status !== 'passed').map((t) => t.id),
     });
 }
-export function application(project, base, head, installed, folder, projection) {
+export function application(project, base, head, installed, folder, projection, target) {
   mkdirSync(folder, { recursive: true });
   const args = [script('./application.sh'), project, base, head, installed.checker, folder];
   if (projection) {
     const path = join(folder, 'projection.json');
     writeFileSync(path, encode(projection));
-    args.push(path);
+    args.push(path, target.kit, releases[target.version].install);
   }
   const exit = observed('bash', args, process.env);
   const path = join(folder, 'application.json');
@@ -170,11 +171,17 @@ export async function prospective(project, result, candidate, source, target, ad
     );
     ownership = { covered: checked.covered, witnesses: checked.witnesses };
   });
-  same(schema, proposal.database, 'Prospective schema differs from proposal');
-  const app = application(project, base, origin, source, join(folder, 'prospective-application'), {
+  same(portableSchema(schema), proposal.database, 'Prospective schema differs from proposal');
+  const appFolder = join(folder, 'prospective-application');
+  const app = application(project, base, origin, source, appFolder, { base, origin, files: paths }, target);
+  const independent = JSON.parse(readFileSync(join(appFolder, 'installation-and-schema.json')));
+  verifyProspectivePair(independent, {
     base,
     origin,
-    files: paths,
+    installation: target.runner,
+    toolchain: target.toolchain,
+    database: schema.database,
+    migrationSha256: schema.migrationSha256,
   });
   const evidence = {
     phase: 'prospective',
@@ -182,12 +189,21 @@ export async function prospective(project, result, candidate, source, target, ad
     origin,
     source: source.runner,
     target: target.runner,
-    schema,
+    schema: portableSchema(schema),
     ownership,
+    applicationObservation: { ...independent, database: portableDatabase(independent.database) },
     targets: app.ids,
     artifactSha256: app.artifactSha256,
     exit: 0,
   };
   writeFileSync(join(folder, 'prospective.json'), encode(evidence));
   return { evidence, sha256: digest(encode(evidence)) };
+}
+
+export function verifyProspectivePair(actual, expected) {
+  same(
+    { ...actual, database: portableDatabase(actual.database) },
+    { ...expected, database: portableDatabase(expected.database) },
+    'Application and architecture observations differ on the event, installation, schema or ordered journal',
+  );
 }

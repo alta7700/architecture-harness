@@ -22,10 +22,18 @@ done
 mkdir -p "$output"
 event=push
 extra=()
-if [[ $# == 6 ]]; then event=upgrade-proposal; extra=(-v "$6:/projection.json:ro"); fi
+if [[ $# == 8 ]]; then event=upgrade-proposal; extra=(-v "$6:/projection.json:ro"); fi
 docker run --rm --init --shm-size=1g --network "container:$database" \
   -v "$kit/delivery:/kit:ro" -v "$kit/start:/kit-start:ro" -v "$checker:/checker:ro" \
   -v "$scratch/project:/input:ro" -v "$output:/result:rw" "${extra[@]}" \
   -e HARNESS_CHECKER=/checker -e "BASE=$base" -e "SOURCE=$source" -e "POLICY=$base" -e "EVENT=$event" \
   -e STAGE=checks -e DATABASE_URL=postgresql://postgres:fixture@127.0.0.1:5432/application_test \
   "$image" /bin/bash /kit/worker/run.sh
+if [[ "$event" == upgrade-proposal ]]; then
+  node "$7/profiles/greenfield/start/setup.mjs" "$8" "$scratch/target-checker" >/dev/null
+  docker run --rm --init --read-only --network "container:$database" \
+    -v "$kit/upgrade:/upgrade:ro" -v "$scratch/project:/input:ro" -v "$scratch/target-checker:/target:ro" \
+    -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/input \
+    -e DATABASE_URL=postgresql://postgres:fixture@127.0.0.1:5432/application_test \
+    "$image" node /upgrade/application-observation.mjs /input "$base" "$source" /target > "$output/installation-and-schema.json"
+fi

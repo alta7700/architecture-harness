@@ -54,16 +54,7 @@ export function hostedTarget(project, result, engine) {
         workflows.filter((path) => path !== '.github/workflows/architecture.yml').join(', '),
     );
   const authority = jsonAt(project, base, authorityFile);
-  if (
-    authority.engine !== engine ||
-    authority.target !== branch ||
-    authority.requiredStatus !== contextName ||
-    ![authority.reviewer, authority.maintainer].every(
-      (s) => typeof s === 'string' && /^[a-z\d][\w-]*(?:\[bot\])?$/i.test(s),
-    ) ||
-    authority.reviewer.toLowerCase() === authority.maintainer.toLowerCase()
-  )
-    throw Error('Missing target-side upgrade verifier or distinct trusted decision actors');
+  validateAuthority(authority, adopted, engine, branch);
   const metadata = JSON.parse(gh(['api', 'repos/' + repository], project));
   same(metadata.default_branch, branch, 'Hosted target is outside the protected workflow trigger');
   const protection = JSON.parse(
@@ -118,6 +109,55 @@ export function publishPR(project, result, candidate, authorized, expectedRemote
     project,
   );
 }
+export function validateAuthority(authority, adopted, engine, branch) {
+  same(
+    [authority.engine, authority.target, authority.requiredStatus],
+    [engine, branch, contextName],
+    'Missing base-controlled upgrade verifier for this branch',
+  );
+  for (const role of ['reviewer', 'maintainer']) {
+    const actor = authority[role];
+    if (
+      !actor ||
+      actor.projectActor !== adopted[role] ||
+      !Number.isSafeInteger(actor.id) ||
+      actor.id < 1 ||
+      typeof actor.login !== 'string' ||
+      !/^[a-z0-9][a-z0-9-]*(?:\[bot\])?$/i.test(actor.login)
+    )
+      throw Error('Missing adopted GitHub identity for ' + role);
+  }
+  if (
+    authority.reviewer.id === authority.maintainer.id ||
+    authority.reviewer.login.toLowerCase() === authority.maintainer.login.toLowerCase() ||
+    adopted.reviewer === adopted.maintainer
+  )
+    throw Error('Distinct authenticated decision actors are required');
+}
+
+export function matchDecision(comments, actor, kind, revision, digest) {
+  const prefix = 'Harness ' + kind + ' ' + revision + ' ';
+  const row = comments
+    .filter(
+      (c) =>
+        c.user?.id === actor.id &&
+        c.user.login.toLowerCase() === actor.login.toLowerCase() &&
+        c.body.trim().startsWith(prefix),
+    )
+    .sort((a, b) => a.id - b.id)
+    .at(-1);
+  if (row?.body.trim() !== prefix + digest)
+    throw Error('Missing exact authenticated ' + kind + ' decision on ' + revision);
+  return {
+    actor: row.user.login,
+    actorId: row.user.id,
+    projectActor: actor.projectActor,
+    commentId: row.id,
+    revision,
+    sha256: digest,
+  };
+}
+
 export function decisionsFromGitHub(
   project,
   repository,
@@ -129,29 +169,8 @@ export function decisionsFromGitHub(
   ownerHash,
 ) {
   if (!/^\d+$/.test(String(number))) throw Error('Invalid pull request number');
-  const pages = JSON.parse(
-    gh(
-      ['api', '--paginate', '--slurp', 'repos/' + repository + '/pulls/' + number + '/reviews?per_page=100'],
-      project,
-    ),
-  );
-  const reviews = pages.flat();
-  function requireDecision(actor, sha, line) {
-    const rows = reviews
-      .filter(
-        (r) =>
-          r.user.login.toLowerCase() === actor.toLowerCase() &&
-          r.commit_id === sha &&
-          ['APPROVED', 'CHANGES_REQUESTED', 'DISMISSED'].includes(r.state),
-      )
-      .sort((a, b) => a.id - b.id);
-    const latest = rows.at(-1);
-    if (latest?.state !== 'APPROVED' || latest.body.trim() !== line)
-      throw Error('Missing exact authenticated decision by ' + actor + ' on ' + sha);
-    return latest.id;
-  }
-  // The PR author can be the project owner. GitHub allows an authenticated
-  // owner decision in the PR conversation even when self-review is unavailable.
+  // Issue conversation records can bind an immutable earlier revision throughout
+  // a PR. Each decision is independently fetched from its authenticated account.
   const comments = JSON.parse(
     gh(
       [
@@ -163,19 +182,9 @@ export function decisionsFromGitHub(
       project,
     ),
   ).flat();
-  const line = 'Harness adoption ' + review + ' ' + ownerHash;
-  const decision = comments
-    .filter(
-      (c) =>
-        c.user.login.toLowerCase() === authority.maintainer.toLowerCase() &&
-        c.body.trim().startsWith('Harness adoption ' + review + ' '),
-    )
-    .sort((a, b) => a.id - b.id)
-    .at(-1);
-  if (decision?.body.trim() !== line) throw Error('Missing exact authenticated owner decision on ' + review);
   return {
-    review: requireDecision(authority.reviewer, origin, 'Harness review ' + reviewHash),
-    owner: decision.id,
+    review: matchDecision(comments, authority.reviewer, 'review', origin, reviewHash),
+    owner: matchDecision(comments, authority.maintainer, 'adoption', review, ownerHash),
   };
 }
 
