@@ -9,10 +9,17 @@ import { encode } from './proposal.mjs';
 import { measureSchema, portableSchema, portableDatabase } from './schema.mjs';
 
 const script = (name) => fileURLToPath(new URL(name, import.meta.url));
-function observed(command, args, env, reportPath) {
+function observed(command, args, env, reportPath, logPath) {
   const run = spawnSync(command, args, { env, maxBuffer: 128 * 1024 * 1024 });
   if (run.error) throw Error('Could not start verification');
   if (reportPath) writeFileSync(reportPath, run.stdout);
+  if (logPath) {
+    const stages = run.stderr
+      .toString()
+      .split('\n')
+      .filter((line) => /^Harness worker failed during [a-z-]+$/.test(line));
+    writeFileSync(logPath, encode({ exit: run.status, stages }), { mode: 0o600 });
+  }
   return run.status;
 }
 export class VerificationError extends Error {
@@ -37,9 +44,9 @@ export function application(project, base, head, installed, folder, projection, 
     writeFileSync(path, encode(projection));
     args.push(path, target.kit, releases[target.version].install);
   }
-  const exit = observed('bash', args, process.env);
+  const exit = observed('bash', args, process.env, undefined, join(folder, 'worker.log'));
   const path = join(folder, 'application.json');
-  if (!existsSync(path)) throw Error('Application worker produced no report');
+  if (!existsSync(path)) throw Error('Application worker produced no report; inspect its local worker.log');
   const app = JSON.parse(readFileSync(path));
   requirePass('isolated application', exit, app);
   const policy = jsonAt(project, base, '.architecture/nx-tasks.json');

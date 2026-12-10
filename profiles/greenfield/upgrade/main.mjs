@@ -79,7 +79,7 @@ async function upgrade() {
     }
     const result = await inspectUpgradeInputs({ project, branch, adminUrl, source, target });
     if (result.exit) return result;
-    const candidate = prepareProposal(project, result, source, target);
+    const candidate = await prepareProposal(project, result, source, target);
     const original = await runBaseline(base, source, 'original');
     const proof = await prospective(project, result, candidate, source, target, adminUrl, receiptDirectory);
     const context = reviewContext(project, result, candidate, proof.sha256);

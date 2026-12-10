@@ -48,7 +48,7 @@ try {
     target = installRelease(kit, temp, version);
   const result = await inspectUpgradeInputs({ project, branch, adminUrl, source, target });
   if (result.exit) throw Error('Original inputs cannot be upgraded');
-  const candidate = prepareProposal(project, result, source, target);
+  const candidate = await prepareProposal(project, result, source, target);
   git(project, ['merge-base', '--is-ancestor', candidate.origin, head]);
   const original = await baseline(project, base, source, target, adminUrl, join(temp, 'baseline'));
   const proof = await prospective(project, result, candidate, source, target, adminUrl, temp);

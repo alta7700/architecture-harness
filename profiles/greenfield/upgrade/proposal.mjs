@@ -1,6 +1,7 @@
 import { mkdtempSync, rmSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { digest, fileAt, git, jsonAt, regularPath, rev, same } from './project.mjs';
 import { authorityFile, hostedWorkflow } from './hosted.mjs';
 import { portableSchema } from './schema.mjs';
@@ -124,7 +125,7 @@ export function portWorkflow(previous, committed, next, path) {
   return target.join('\n');
 }
 
-export function prepareProposal(project, result, source, target) {
+export async function prepareProposal(project, result, source, target) {
   const { base, ref } = result;
   if (result.exit !== 0) throw Error('Cannot prepare an incomplete proposal');
   const files = new Map(),
@@ -176,6 +177,26 @@ export function prepareProposal(project, result, source, target) {
   }
   const text = portWorkflow(before, fileAt(project, base, workflow).bytes.toString(), after, workflow);
   replace(workflow, Buffer.from(text), '', oldKit, newKit);
+  const paths = git(project, ['ls-tree', '-r', '--name-only', '-z', base])
+    .toString()
+    .split('\0')
+    .filter(Boolean);
+  async function inventory(distribution, configuration) {
+    const { requirements } = await import(
+      pathToFileURL(join(distribution.checker, 'node_modules/architecture-harness/dist/core/public.js'))
+    );
+    return requirements(configuration, paths).map(({ rule, check, scope, expected }) => ({
+      rule,
+      check,
+      scope,
+      inputSha256: digest(encode(expected)),
+    }));
+  }
+  const oldInventory = await inventory(source, policy);
+  const newInventory = await inventory(target, {
+    ...policy,
+    greenfield: { ...policy.greenfield, toolchain: target.toolchain },
+  });
   const proposal = {
     schemaVersion: 1,
     phase: 'settings proposal',
@@ -185,6 +206,23 @@ export function prepareProposal(project, result, source, target) {
     source: { version: source.version, ...releases[source.version] },
     target: { version: target.version, ...releases[target.version] },
     diff,
+    effectiveRules: {
+      adoptedOrigin: result.origin,
+      oldInventory,
+      newInventory,
+      affected: [
+        {
+          rule: 'OWN-01',
+          before: 'adopted catalog and journal',
+          after: 'verified migration, full and business catalog digests',
+        },
+        {
+          rule: 'UOW-01',
+          before: 'original transaction fixture',
+          after: 'independent reader on measured original and proposed fixture',
+        },
+      ],
+    },
     retained: { required: policy.required, budgets: policy.budgets },
     database: portableSchema(result.schema),
     observers: result.observers,
