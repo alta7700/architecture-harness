@@ -1,0 +1,59 @@
+name: Project-root Harness upgrade
+on:
+  pull_request:
+    paths:
+      - 'bin/harness'
+      - 'profiles/greenfield/upgrade/**'
+      - 'profiles/greenfield/toolchain/**'
+      - '.github/workflows/project-upgrade.yml'
+permissions: { contents: read }
+jobs:
+  project-root:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    services:
+      db:
+        image: postgres@sha256:194e55feb2597b1465dbee81cc9fd8d204566cd2eb42c8d22fd6c931a38781b1
+        env: { POSTGRES_PASSWORD: fixture, POSTGRES_DB: upgrade_test }
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      HARNESS_POSTGRES_URL: postgresql://postgres:fixture@127.0.0.1:5432/upgrade_test
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with: { node-version: 24.18.0 }
+      - name: Verify typed observation and historical compatibility
+        run: |
+          npm ci --prefix profiles/greenfield/toolchain --ignore-scripts --no-audit --no-fund
+          node --test profiles/greenfield/test/upgrade-observer.test.mjs
+          node profiles/greenfield/test/upgrade-observer-postgres.mjs
+      - name: Prepare the independent historical project
+        run: |
+          node profiles/greenfield/start/setup.mjs install-astro "$RUNNER_TEMP/old-checker"
+          git worktree add --detach "$RUNNER_TEMP/old-kit" 8b2ca4977248c678f86e39fa0ea3fda110b203e0
+          node profiles/greenfield/upgrade/fixture.mjs "$RUNNER_TEMP/project" "$RUNNER_TEMP/old-checker" "$RUNNER_TEMP/old-kit"
+      - name: Install the published launcher from a clean project root
+        run: |
+          pin=$(jq -r .commit profiles/greenfield/upgrade/distribution.json)
+          hash=$(jq -r .sha256 profiles/greenfield/upgrade/distribution.json)
+          cd "$RUNNER_TEMP/project"
+          curl -fsSL "https://raw.githubusercontent.com/alta7700/architecture-harness/$pin/bin/harness" -o "$RUNNER_TEMP/harness"
+          echo "$hash  $RUNNER_TEMP/harness" | sha256sum --check
+          chmod +x "$RUNNER_TEMP/harness"
+      - name: Exercise preparation, decision, integration and replay
+        run: |
+          export XDG_CACHE_HOME="$RUNNER_TEMP/empty-cache"
+          mkdir "$RUNNER_TEMP/evidence"
+          node profiles/greenfield/upgrade/qualify-local.mjs "$RUNNER_TEMP/project" "$RUNNER_TEMP/harness" "$RUNNER_TEMP/evidence" > "$RUNNER_TEMP/qualification.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: project-upgrade-qualification
+          path: |
+            ${{ runner.temp }}/qualification.json
+            ${{ runner.temp }}/evidence/simulation-*/*.json
