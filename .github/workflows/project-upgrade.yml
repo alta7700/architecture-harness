@@ -9,6 +9,10 @@ on:
 permissions: { contents: read }
 jobs:
   project-root:
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ['0.3.0', '0.3.1']
     runs-on: ubuntu-latest
     timeout-minutes: 150
     services:
@@ -19,6 +23,7 @@ jobs:
         options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 12
     env:
       HARNESS_POSTGRES_URL: postgresql://postgres:fixture@127.0.0.1:5432/upgrade_test
+      TARGET_RELEASE: ${{ matrix.target }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -49,11 +54,11 @@ jobs:
         run: |
           export XDG_CACHE_HOME="$RUNNER_TEMP/empty-cache"
           mkdir "$RUNNER_TEMP/evidence"
-          node profiles/greenfield/upgrade/qualify-local.mjs "$RUNNER_TEMP/project" "$RUNNER_TEMP/harness" "$RUNNER_TEMP/evidence" > "$RUNNER_TEMP/qualification.json"
+          node profiles/greenfield/upgrade/qualify-local.mjs "$RUNNER_TEMP/project" "$RUNNER_TEMP/harness" "$RUNNER_TEMP/evidence" "$TARGET_RELEASE" > "$RUNNER_TEMP/qualification.json"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: project-upgrade-qualification
+          name: project-upgrade-qualification-${{ matrix.target }}
           path: |
             ${{ runner.temp }}/qualification.json
             ${{ runner.temp }}/evidence/simulation-*/*.json

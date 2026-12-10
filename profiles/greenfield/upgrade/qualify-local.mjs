@@ -7,14 +7,16 @@ import { encode } from './proposal.mjs';
 
 // Simulated local decision channels for an explicitly synthetic application.
 // Keep this harness separate from the product and never issue consumer decisions.
-const [app, executable, evidenceDir] = process.argv.slice(2).map((p) => resolve(p));
+const [app, executable, evidenceDir] = process.argv.slice(2, 5).map((p) => resolve(p));
+const target = process.argv[5] ?? '0.3.1';
+assert.ok(['0.3.0', '0.3.1'].includes(target));
 const git = (...args) => execFileSync('git', args, { cwd: app, encoding: 'utf8' }).trim();
 const prior = JSON.parse(git('show', 'dev:.architecture/adoption.json'));
 assert.equal(prior.id, 'neutral-021');
 assert.equal(git('remote'), '');
 const dir = mkdtempSync(join(evidenceDir, 'simulation-'));
 function invoke(name, extra = []) {
-  const cmd = spawnSync(executable, ['upgrade', '--to', '0.3.1', '--evidence-dir', evidenceDir, ...extra], {
+  const cmd = spawnSync(executable, ['upgrade', '--to', target, '--evidence-dir', evidenceDir, ...extra], {
     cwd: app,
     encoding: 'utf8',
     maxBuffer: 24 * 1024 * 1024,
