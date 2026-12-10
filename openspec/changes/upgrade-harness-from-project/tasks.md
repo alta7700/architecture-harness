@@ -23,4 +23,6 @@
 
 ## Qualification status
 
-[Qualification evidence](evidence/qualification.md) records the first-use distributions, the original and prospective checks, local integration and historical replay. The positive protected consumer PR in 2.1, 3.1 and 3.2 still needs independently authenticated reviewer and owner accounts. The hosted runner's neutral reproduction exercises the local decision channel. Task 4.2 has an independent implementation verdict. Maintainer acceptance, model sync and archiving follow the outstanding verification and the maintainer's decision.
+[Qualification evidence](evidence/qualification.md) records the first-use distributions, original and prospective checks, local integration and historical replay. The maintainer accepted the local workflow at `11d252b` on 2026-12-10. Its requirements are now in the [canonical specification](../../specs/project-harness-upgrade/spec.md). [Acceptance decision](../../../docs/adr/0006-local-project-upgrade-acceptance.md)
+
+Tasks 2.1, 3.1 and 3.2 retain the positive protected consumer PR trial. It requires two authenticated actors and a passing required status on the exact adoption commit. Task 4.2 remains open for acceptance of that path and archival of the whole change.

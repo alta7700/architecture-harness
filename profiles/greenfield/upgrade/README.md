@@ -53,6 +53,8 @@ harness upgrade --to 0.3.1 --base dev --resume --integrate \
 
 ## Publish to an already authorized GitHub target
 
+The maintainer accepted the local workflow at `11d252b`. This GitHub path still awaits an end-to-end trial with two independently authenticated actors on a protected consumer PR. [Acceptance scope](../../../docs/adr/0006-local-project-upgrade-acceptance.md)
+
 Use `--pr` at each review stage to publish the current review ref through the project's GitHub origin. The local proposal survives a missing remote or admission prerequisite. On publication the launcher rechecks the fetched remote identity, protected default branch, configured status publisher and project authority. An existing protected legacy workflow rejects changes to its own authority. Its first-use attempt returns exit 2. Initial provisioning belongs to the project administrator.
 
 During initial setup the administrator binds `.architecture/upgrade-authority.json` in the protected inputs of the historical adoption. It records `engine` (the full verifier commit pinned by the launcher), `target`, `requiredStatus` (`architecture-harness/project`) and two records, `reviewer` and `maintainer`. Each record holds the adopted `projectActor` label, GitHub `login` and immutable numeric account `id`. Install the result of `hostedWorkflow` with the rendered ordinary consumer template, the pinned engine's `hosted-job.yml` and its full SHA. Require an up-to-date branch and the named status with the GitHub Actions app selected as its publisher. Additional status publishers require separate admission. [Workflow renderer](hosted.mjs) · [Read-only upgrade job](hosted-job.yml)

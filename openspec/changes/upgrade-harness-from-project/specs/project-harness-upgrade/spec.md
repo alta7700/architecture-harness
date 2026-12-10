@@ -1,8 +1,4 @@
-## Purpose
-
-Let an existing project prepare, verify and adopt a specific Harness release from its own repository while preserving its approved policy and application.
-
-## ADDED Requirements
+## MODIFIED Requirements
 
 ### Requirement: Resolve and install an exact upgrade from the project root
 
