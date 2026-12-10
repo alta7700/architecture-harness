@@ -8,7 +8,7 @@
 ## 2. Prepare reviewable upgrades (UPG-02)
 
 - [ ] 2.1 Implement target resolution, isolated preparation, local review branches, explicit PR publication and deterministic reports. Test project edits, interrupted network or database work, retry after branch or PR creation, two concurrent writers and a changed target. Qualify preparation from local dev without a project remote, and revalidation on later PR publication.
-- [ ] 2.2 Derive the target runner, lock and nested toolchain fields. Stage only B's accepted migration inputs on disposable PostgreSQL 18, measure and independently reproduce the full and business catalog and ordered journal. Verify original observations on 0.3.1 and the compatible and incompatible 0.3.0 controls. Test drift, unsupported inputs, missing observations and rejection of a non-test database.
+- [x] 2.2 Derive the target runner, lock and nested toolchain fields. Stage only B's accepted migration inputs on disposable PostgreSQL 18, measure and independently reproduce the full and business catalog and ordered journal. Verify original observations on 0.3.1 and the compatible and incompatible 0.3.0 controls. Test drift, unsupported inputs, missing observations and rejection of a non-test database.
 - [x] 2.3 Implement and document the CI template comparison, conflict reporting and effective policy diff. Test a non-default workflow customization, extra protected paths, local thresholds, historical selector and deliberately incompatible or scope-widening edits.
 
 ## 3. Verify and adopt from the trusted target (UPG-03)
