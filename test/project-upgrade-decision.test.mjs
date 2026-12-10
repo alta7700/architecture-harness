@@ -220,3 +220,65 @@ test('hosted decision requires an authenticated original unedited comment', asyn
       /original unedited/,
     );
 });
+
+test('protected hosted admission requires one required status bound to its actual publisher', async () => {
+  const { requireStatusPublisher, contextName } = await import('../profiles/greenfield/upgrade/hosted.mjs');
+  const app = { slug: 'github-actions', id: 15368 },
+    entry = { context: contextName, app_id: app.id };
+  requireStatusPublisher({ strict: true, checks: [entry] }, app);
+  for (const checks of [
+    [],
+    [entry, entry],
+    [{ ...entry, app_id: null }],
+    [{ ...entry, app_id: 345 }],
+    [{ ...entry, context: 'other' }],
+  ])
+    assert.throws(() => requireStatusPublisher({ strict: true, checks }, app), /GitHub Actions/);
+});
+
+test('first use rejects a mismatched cached engine and leaves the target untouched', async (t) => {
+  const { spawnSync } = await import('node:child_process');
+  const { fileURLToPath } = await import('node:url');
+  const { project, git, base } = fixture(t);
+  const launcher = fileURLToPath(new URL('../bin/harness', import.meta.url));
+  const engine = readFileSync(launcher, 'utf8').match(/const engine\s*=\s*'([a-f0-9]{40})'/)[1];
+  const cache = join(project, '..', 'cache'),
+    mirror = join(cache, 'architecture-harness', 'objects.git');
+  mkdirSync(mirror, { recursive: true });
+  execFileSync('git', ['init', '-q', '--bare', mirror]);
+  execFileSync('git', ['-C', mirror, 'fetch', '--quiet', project, base + ':refs/heads/engine-' + engine]);
+  const attempt = spawnSync(process.execPath, [launcher, 'upgrade', '--to', '0.3.1'], {
+    cwd: project,
+    encoding: 'utf8',
+    env: { ...process.env, XDG_CACHE_HOME: cache },
+  });
+  assert.equal(attempt.status, 2);
+  assert.match(attempt.stderr, /Corrupt cached release identity/);
+  assert.equal(git('rev-parse', 'dev'), base);
+});
+test('a concurrent review ref update preserves the winning candidate and tracked edits', async (t) => {
+  const { spawn } = await import('node:child_process');
+  const { project, git, baseRef, ref, base, origin, decision } = fixture(t);
+  writeFileSync(join(project, '.architecture/adoption.json'), 'local changes');
+  const module = new URL('../profiles/greenfield/upgrade/proposal.mjs', import.meta.url).href;
+  const program =
+    'import {publishLocal} from ' + JSON.stringify(module) + ';publishLocal(...process.argv.slice(1));';
+  const push = (sha) =>
+    new Promise((resolve, reject) => {
+      const child = spawn(
+        process.execPath,
+        ['--input-type=module', '-e', program, project, baseRef, base, ref, sha],
+        { stdio: 'ignore' },
+      );
+      child.on('error', reject);
+      child.on('close', resolve);
+    });
+  const result = await Promise.all([push(origin), push(decision)]);
+  assert.deepEqual(result.sort(), [0, 1]);
+  const winner = git('rev-parse', ref);
+  assert.ok([origin, decision].includes(winner));
+  publishLocal(project, baseRef, base, ref, winner);
+  assert.throws(() => integrate(project, baseRef, base, decision), /edits/);
+  assert.equal(git('rev-parse', 'dev'), base);
+  assert.equal(readFileSync(join(project, '.architecture/adoption.json'), 'utf8'), 'local changes');
+});

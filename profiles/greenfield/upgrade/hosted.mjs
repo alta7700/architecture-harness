@@ -70,10 +70,24 @@ export function hostedTarget(project, result, engine) {
       project,
     ),
   );
-  if (!protection.strict || !protection.contexts?.includes(contextName))
-    throw Error('Hosted target lacks the up-to-date required status ' + contextName);
+  const publisher = JSON.parse(gh(['api', 'apps/github-actions'], project));
+  requireStatusPublisher(protection, publisher);
   return { repository, authority, branch };
 }
+export function requireStatusPublisher(protection, publisher) {
+  const matches = protection.checks?.filter((check) => check.context === contextName);
+  if (
+    !protection.strict ||
+    publisher.slug !== 'github-actions' ||
+    !Number.isSafeInteger(publisher.id) ||
+    matches?.length !== 1 ||
+    matches[0].app_id !== publisher.id
+  )
+    throw Error(
+      'Require the up-to-date ' + contextName + ' status from the GitHub Actions app on this target',
+    );
+}
+
 export function publishPR(project, result, candidate, authorized, expectedRemote) {
   const { repository, branch } = authorized;
   const ref = candidate.ref,
@@ -90,7 +104,10 @@ export function publishPR(project, result, candidate, authorized, expectedRemote
     ),
   );
   if (prs.length > 1) throw Error('Ambiguous upgrade PR');
-  if (prs.length) return prs[0].url;
+  if (prs.length) {
+    same(prs[0].headRefOid, head, 'Published PR head differs from the verified review ref');
+    return prs[0].url;
+  }
   return gh(
     [
       'pr',
