@@ -33,9 +33,9 @@ export async function observerScope(sql, schema, analyze) {
     fields(node, ['targetList', 'fromClause', 'whereClause', 'op', 'limitOption', 'withClause']);
     check(node.op === 'SETOP_NONE', 'Unsupported observer set operation');
     const ctes = new Map(outerCtes);
+    const local = new Set();
     if (node.withClause) {
       fields(node.withClause, ['ctes']);
-      const local = new Set();
       for (const { CommonTableExpr: c } of node.withClause.ctes) {
         fields(c, ['ctename', 'ctequery', 'ctematerialized']);
         check(
@@ -48,7 +48,7 @@ export async function observerScope(sql, schema, analyze) {
           cols.every(({ name }) => name) && new Set(cols.map((c) => c.name)).size === cols.length,
           'Ambiguous observer CTE output',
         );
-        ctes.set(c.ctename, cols);
+        ctes.set(c.ctename, { cols, used: false });
       }
     }
     const sources = new Map();
@@ -59,7 +59,9 @@ export async function observerScope(sql, schema, analyze) {
       check(!r.alias?.colnames && !sources.has(alias), 'Ambiguous observer relation alias');
       if (!r.schemaname) {
         check(ctes.has(r.relname), 'Unresolved observer CTE: ' + r.relname);
-        sources.set(alias, ctes.get(r.relname));
+        const cte = ctes.get(r.relname);
+        cte.used = true;
+        sources.set(alias, cte.cols);
         continue;
       }
       check(identifier.test(r.schemaname), 'Unsupported observer schema');
@@ -84,6 +86,17 @@ export async function observerScope(sql, schema, analyze) {
     }
     function expression(value) {
       const [tag, v] = Object.entries(value ?? {})[0] ?? [];
+      if (tag === 'TypeCast') {
+        const name = v.typeName?.names?.map((n) => n.String?.sval).join('.');
+        check(
+          ['pg_catalog.int2', 'pg_catalog.int4', 'pg_catalog.int8'].includes(name) &&
+            !v.typeName.arrayBounds &&
+            !v.typeName.typmods &&
+            expression(v.arg) === 'integer',
+          'Unsupported observer cast',
+        );
+        return 'integer';
+      }
       if (tag === 'ColumnRef') {
         const path = v.fields.map((f) => f.String?.sval);
         check(path.length === 1 || path.length === 2, 'Unsupported observer column');
@@ -153,10 +166,12 @@ export async function observerScope(sql, schema, analyze) {
     }
     if (node.whereClause)
       check(expression(node.whereClause) === 'boolean', 'Expected boolean observer filter');
-    return (node.targetList ?? []).map(({ ResTarget: t }) => {
+    const outputs = (node.targetList ?? []).map(({ ResTarget: t }) => {
       fields(t, ['name', 'val']);
       return { name: t.name ?? t.val.ColumnRef?.fields.at(-1)?.String?.sval, type: expression(t.val) };
     });
+    for (const name of local) check(ctes.get(name).used, 'Unreferenced observer CTE: ' + name);
+    return outputs;
   }
   try {
     const { stmts } = await parse(sql);
@@ -165,14 +180,6 @@ export async function observerScope(sql, schema, analyze) {
     check(reads.size, 'Observer has no identified local table');
     const columns = {};
     for (const [table, names] of selected) {
-      // PostgreSQL requires some SELECT privilege for a relation used only by count(*).
-      if (!names.size) {
-        const first = schema.columns
-          .filter((c) => c.relation === table)
-          .sort((a, b) => a.position - b.position)[0];
-        check(first, 'No column available for observer row count');
-        names.add(first.name);
-      }
       columns[table] = [...names].sort();
     }
     return { effects: [], reads: [...reads].sort(), columns, gaps: [] };
@@ -247,4 +254,32 @@ export function analyzeSelect(run, query) {
       hex +
       "','hex'),'UTF8'); END$$; DEALLOCATE harness_observe; ROLLBACK",
   );
+}
+
+export function readerGrants(selections, catalog) {
+  const tables = new Map(),
+    statements = new Set();
+  for (const { selection, historical } of selections) {
+    for (const table of selection.reads) {
+      if (!tables.has(table)) tables.set(table, { all: false, columns: new Set() });
+      const scope = tables.get(table);
+      if (historical) scope.all = true;
+      else for (const column of selection.columns[table]) scope.columns.add(column);
+    }
+  }
+  const quote = (name) => '"' + name.replaceAll('"', '""') + '"';
+  for (const [table, scope] of tables) {
+    const parts = table.split('.');
+    statements.add('GRANT USAGE ON SCHEMA ' + quote(parts[0]) + ' TO probe_reader');
+    if (!scope.all && !scope.columns.size) {
+      const first = catalog.columns
+        .filter((c) => c.relation === table)
+        .sort((a, b) => a.position - b.position)[0];
+      check(first, 'No column available for observer row count');
+      scope.columns.add(first.name);
+    }
+    const columns = scope.all ? '' : ' (' + [...scope.columns].sort().map(quote).join(',') + ')';
+    statements.add('GRANT SELECT' + columns + ' ON ' + parts.map(quote).join('.') + ' TO probe_reader');
+  }
+  return [...statements];
 }

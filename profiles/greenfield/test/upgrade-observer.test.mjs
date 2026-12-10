@@ -47,6 +47,7 @@ test('immutable observer queries resolve qualified tables and typed expressions 
 test('observer scope is incomplete for unresolved types, names, effects and unsupported clauses', async () => {
   for (const sql of [
     'SELECT bool_or(units) FROM public.items',
+    'WITH q AS (SELECT bool_or(flag) AS f FROM public.shelves) SELECT count(*) FROM public.items',
     'SELECT bool_and(opaque=opaque) FROM public.items',
     'SELECT bool_and(unknown) FROM public.items',
     'SELECT custom.bool_or(enabled) FROM public.items',
@@ -62,4 +63,23 @@ test('observer scope is incomplete for unresolved types, names, effects and unsu
     'SELECT count(*) FROM public.shelves UNION SELECT count(*) FROM public.items',
   ])
     assert.ok((await observerScope(sql, schema)).gaps.length, sql);
+});
+
+test('row counts reuse a column already needed by another observer', async () => {
+  const { readerGrants } = await import('../toolchain/observer-scope.mjs');
+  const sql = [
+    'WITH n AS (SELECT count(*) AS n FROM public.items) SELECT n FROM n',
+    'SELECT bool_or(enabled) FROM public.items',
+  ];
+  const selections = await Promise.all(
+    sql.map(async (query) => ({ selection: await observerScope(query, schema), historical: false })),
+  );
+  assert.deepEqual(readerGrants(selections, schema), [
+    'GRANT USAGE ON SCHEMA "public" TO probe_reader',
+    'GRANT SELECT ("enabled") ON "public"."items" TO probe_reader',
+  ]);
+  assert.deepEqual(
+    (await observerScope('SELECT count(*)::pg_catalog.int4 FROM public.items', schema)).gaps,
+    [],
+  );
 });

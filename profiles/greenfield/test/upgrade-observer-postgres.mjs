@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { freshDatabase } from '../upgrade/schema.mjs';
 import { readSchema } from '../toolchain/postgres-schema.mjs';
-import { analyzeSelect, observerScope } from '../toolchain/observer-scope.mjs';
+import { analyzeSelect, observerScope, readerGrants } from '../toolchain/observer-scope.mjs';
 
 // Each query returns 0 (absent), 1 (correct state) or 2 (unexpected state).
 // The domain operation refuses extra units before modifying the two tables.
@@ -23,12 +23,14 @@ await freshDatabase(process.env.HARNESS_POSTGRES_URL, async (db) => {
       'CREATE TABLE public.bays(label text,ready boolean,internal text); CREATE TABLE public.items(code text,units integer,available boolean,internal text)',
     );
     const schema = readSchema(sql).catalog;
+    const selections = [];
     for (const query of queries) {
       const selection = await observerScope(query, schema);
       assert.deepEqual(selection.gaps, []);
-      for (const [table, cols] of Object.entries(selection.columns))
-        sql('GRANT SELECT (' + cols.join(',') + ') ON ' + table + ' TO ' + role);
+      selections.push({ selection, historical: false });
     }
+    for (const grant of readerGrants(selections, schema))
+      sql(grant.replace(/ TO probe_reader$/, ' TO ' + role));
     for (const query of [
       'SELECT count(*) FROM public.items WHERE available IS NULL',
       'SELECT count(*) FROM public.items JOIN public.bays ON available=ready',

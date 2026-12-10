@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import { parse } from 'libpg-query';
-import { analyzeSelect, observerScope } from './observer-scope.mjs';
+import { analyzeSelect, observerScope, readerGrants } from './observer-scope.mjs';
 import { sqlEffects } from './sql-effects.mjs';
 
 function cleanLocations(value) {
@@ -377,7 +377,7 @@ export async function inspectFixture({
   }
   // Existing projects recorded their read-only observers before a distinct audit
   // role existed. Reconstruct only the read scope of those immutable queries.
-  const readerGrants = new Set();
+  const selections = [];
   const oldSchema = readSchema(baselineSql, historyTables);
   const schema = readSchema(candidateSql, historyTables);
   for (const [command, recipe] of Object.entries(baseCommands)) {
@@ -390,16 +390,10 @@ export async function inspectFixture({
         throw Error('Unresolved legacy observer scope for ' + command + ': ' + selection.gaps.join(', '));
       if (original && !isDeepStrictEqual(original, selection)) throw Error('Legacy observer scope changed for ' + command);
       original = selection;
-      const quote = name => '"' + name.replaceAll('"', '""') + '"';
-      for (const table of selection.reads) {
-        const names = table.split('.');
-        readerGrants.add('GRANT USAGE ON SCHEMA ' + quote(names[0]) + ' TO probe_reader');
-        const columns = historical.gaps.length ? ' (' + selection.columns[table].map(quote).join(',') + ')' : '';
-        readerGrants.add('GRANT SELECT' + columns + ' ON ' + names.map(quote).join('.') + ' TO probe_reader');
-      }
     }
+    selections.push({selection:original,historical:historical.gaps.length === 0});
   }
-  for (const grant of readerGrants) {
+  for (const grant of readerGrants(selections, oldSchema.catalog)) {
     baselineSql(grant);
     candidateSql(grant);
   }
