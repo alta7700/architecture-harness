@@ -7,7 +7,7 @@ import { usesSchemaPlan, schemaReceipt } from '../start/schema.mjs';
 import { verifySchemaPair } from '../transitions/join.mjs';
 import { artifactDigest } from '../delivery/nx/artifact.mjs';
 
-export function verifyPair(project, base, head, application, harness, site) {
+export function verifyPair(project, base, head, application, harness, site, upgradeBaseline = false) {
   const git = (...args) => execFileSync('git', args, { cwd: project, encoding: 'utf8' }).trim();
   if (![base, head].every((id) => /^[a-f0-9]{40}$/.test(id)))
     throw Error('Expected independent base and head commits');
@@ -39,7 +39,12 @@ export function verifyPair(project, base, head, application, harness, site) {
   if (application.verdict?.exit !== 0 || harness.verdict?.exit !== 0 || harness.verdict.status !== 'pass')
     throw Error('Required verification failed');
   const expected = strict ? schemaReceipt('plan', project, base, head) : null;
-  if (expected) verifySchemaPair(expected, application, harness);
+  if (
+    upgradeBaseline &&
+    (base !== head || harness.change !== null || harness.evidence.lifecycle?.stage !== 'baseline')
+  )
+    throw Error('A baseline join requires equal revisions and no selected feature');
+  if (expected) verifySchemaPair(expected, application, harness, upgradeBaseline);
   const proof = expected
     ? {
         schemaSha256: expected.observed?.schemaSha256 ?? expected.schema.expected.schemaSha256,
@@ -47,7 +52,7 @@ export function verifyPair(project, base, head, application, harness, site) {
         effectivePolicySha256: expected.schema.effectivePolicySha256,
         transition: expected.schema.transition,
         change: expected.change,
-        tree
+        tree,
       }
     : {};
   const policy = expected?.nx ?? JSON.parse(git('show', base + ':.architecture/nx-tasks.json'));
@@ -82,7 +87,7 @@ export function verifyPair(project, base, head, application, harness, site) {
       ...proof,
       mode: application.mode,
       targets: tasks.map((t) => t.id),
-      exit: 0
+      exit: 0,
     };
   }
   if (!ranSite) throw Error('Missing executed storefront target');
@@ -111,14 +116,22 @@ export function verifyPair(project, base, head, application, harness, site) {
     effectivePolicySha256: harness.input.effectivePolicySha256,
     artifactSha256: application.storefront.artifactSha256,
     firstScreen: application.storefront.firstScreen,
-    exit: 0
+    exit: 0,
   };
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const [project, base, head, app, report, site] = process.argv.slice(2);
+  const [project, base, head, app, report, site, mode] = process.argv.slice(2);
   console.log(
     JSON.stringify(
-      verifyPair(project, base, head, JSON.parse(readFileSync(app)), JSON.parse(readFileSync(report)), site)
-    )
+      verifyPair(
+        project,
+        base,
+        head,
+        JSON.parse(readFileSync(app)),
+        JSON.parse(readFileSync(report)),
+        site,
+        mode === '--upgrade-baseline',
+      ),
+    ),
   );
 }

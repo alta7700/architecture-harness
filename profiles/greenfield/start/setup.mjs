@@ -128,13 +128,19 @@ try {
   const [command, arg, ...extra] = process.argv.slice(2);
   if (command === 'doctor' && !arg) doctor();
   else if (command === 'install' && arg && !extra.length) await install(arg);
+  else if (command === 'install-upgrade' && arg && !extra.length)
+    await install(arg, JSON.parse(readFileSync(join(kit, '../upgrade/release.json'))));
+  else if (command === 'pack-upgrade' && arg && extra.length === 1 && /^[a-f0-9]{40}$/.test(extra[0]))
+    await install(arg, { producer: extra[0], version: '0.3.1', archives: {} }, true);
   else if (command === 'install-postgres' && arg && !extra.length)
     await install(arg, JSON.parse(readFileSync(join(kit, '../transitions/release.json'))));
   else if (command === 'install-project' && arg && extra.length === 2 && /^[a-f0-9]{40}$/.test(extra[1])) {
     const adopted = JSON.parse(run('git', ['show', extra[1] + ':.architecture/runner.json'], extra[0]));
     const releases = [{ producer, archives }, JSON.parse(readFileSync(join(kit, '../astro/release.json')))];
-    const file = join(kit, '../transitions/release.json');
-    if (existsSync(file)) releases.push(JSON.parse(readFileSync(file)));
+    for (const profile of ['transitions', 'upgrade']) {
+      const file = join(kit, '..', profile, 'release.json');
+      if (existsSync(file)) releases.push(JSON.parse(readFileSync(file)));
+    }
     const release = releases.find(
       (r) =>
         r.producer === adopted.producer?.revision &&

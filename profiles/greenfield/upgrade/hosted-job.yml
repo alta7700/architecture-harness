@@ -1,0 +1,33 @@
+  upgrade:
+    if: github.event.pull_request.base.ref == github.event.repository.default_branch && startsWith(github.event.pull_request.head.ref, 'harness/upgrade/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions: { contents: read, pull-requests: read, issues: read }
+    services:
+      db:
+        image: postgres@sha256:194e55feb2597b1465dbee81cc9fd8d204566cd2eb42c8d22fd6c931a38781b1
+        env: { POSTGRES_PASSWORD: fixture, POSTGRES_DB: upgrade_test }
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      BASE: ${{ github.event.pull_request.base.sha }}
+      HEAD: ${{ github.event.pull_request.head.sha }}
+      HARNESS_POSTGRES_URL: postgresql://postgres:fixture@127.0.0.1:5432/upgrade_test
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: alta7700/architecture-harness
+          ref: HARNESS_UPGRADE_ENGINE
+          path: engine
+          fetch-depth: 0
+          persist-credentials: false
+      - *input1
+      - *input2
+      - *input3
+      - name: Verify the exact event with the authorized upgrade engine
+        working-directory: project
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          TARGET: ${{ github.event.pull_request.base.ref }}
+        run: node ../engine/profiles/greenfield/upgrade/event.mjs
