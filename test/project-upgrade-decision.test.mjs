@@ -282,3 +282,12 @@ test('a concurrent review ref update preserves the winning candidate and tracked
   assert.equal(git('rev-parse', 'dev'), base);
   assert.equal(readFileSync(join(project, '.architecture/adoption.json'), 'utf8'), 'local changes');
 });
+
+test('PR reuse selects the event head in the intended repository', async () => {
+  const { matchingPR } = await import('../profiles/greenfield/upgrade/hosted.mjs');
+  const fork = { url: 'fork', headRefOid: 'same', isCrossRepository: true };
+  const origin = { url: 'origin', headRefOid: 'same', isCrossRepository: false };
+  assert.equal(matchingPR([fork], 'same'), undefined);
+  assert.equal(matchingPR([fork, origin], 'same'), origin);
+  assert.throws(() => matchingPR([fork, origin], 'different'), /head differs/);
+});

@@ -99,15 +99,23 @@ export function publishPR(project, result, candidate, authorized, expectedRemote
     git(project, ['push', '--force-with-lease=' + ref + ':' + (remote || ''), 'origin', head + ':' + ref]);
   const prs = JSON.parse(
     gh(
-      ['pr', 'list', '--repo', repository, '--head', name, '--base', branch, '--json', 'url,headRefOid'],
+      [
+        'pr',
+        'list',
+        '--repo',
+        repository,
+        '--head',
+        name,
+        '--base',
+        branch,
+        '--json',
+        'url,headRefOid,isCrossRepository',
+      ],
       project,
     ),
   );
-  if (prs.length > 1) throw Error('Ambiguous upgrade PR');
-  if (prs.length) {
-    same(prs[0].headRefOid, head, 'Published PR head differs from the verified review ref');
-    return prs[0].url;
-  }
+  const existing = matchingPR(prs, head);
+  if (existing) return existing.url;
   return gh(
     [
       'pr',
@@ -125,6 +133,12 @@ export function publishPR(project, result, candidate, authorized, expectedRemote
     ],
     project,
   );
+}
+export function matchingPR(prs, head) {
+  const local = prs.filter((pr) => pr.isCrossRepository === false);
+  if (local.length > 1) throw Error('Ambiguous upgrade PR');
+  if (local.length) same(local[0].headRefOid, head, 'Published PR head differs from the verified review ref');
+  return local[0];
 }
 export function validateAuthority(authority, adopted, engine, branch) {
   same(

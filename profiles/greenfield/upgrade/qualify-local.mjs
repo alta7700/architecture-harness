@@ -19,7 +19,7 @@ function invoke(name, extra = []) {
     encoding: 'utf8',
     maxBuffer: 24 * 1024 * 1024,
   });
-  writeFileSync(join(dir, name + '.json'), cmd.stdout || '{}');
+  writeFileSync(join(dir, name + '-result.json'), cmd.stdout || '{}');
   const report = JSON.parse(cmd.stdout);
   if (cmd.status !== 0) throw Error(name + ' failed: ' + JSON.stringify(report));
   return report;
