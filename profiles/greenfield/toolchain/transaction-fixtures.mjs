@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import { parse } from 'libpg-query';
+import { observerScope } from './observer-scope.mjs';
 import { sqlEffects } from './sql-effects.mjs';
 
 function cleanLocations(value) {
@@ -374,17 +375,16 @@ export async function inspectFixture({
   // Existing projects recorded their read-only observers before a distinct audit
   // role existed. Reconstruct only the read scope of those immutable queries.
   const readerTables = new Set();
-  for (const recipe of Object.values(baseCommands)) {
+  const oldSchema = readSchema(baselineSql, historyTables);
+  const schema = readSchema(candidateSql, historyTables);
+  for (const [command, recipe] of Object.entries(baseCommands)) {
     if (recipe.shared) continue;
-    const selection = await sqlEffects(recipe.observe);
-    if (
-      selection.gaps.length ||
-      selection.effects.length ||
-      !selection.reads.length ||
-      selection.reads.some((t) => !qualified.test(t))
-    )
-      throw Error('Unresolved legacy observer scope');
-    for (const table of selection.reads) readerTables.add(table);
+    for (const catalog of [oldSchema.catalog, schema.catalog]) {
+      const selection = await observerScope(recipe.observe, catalog);
+      if (selection.gaps.length)
+        throw Error('Unresolved legacy observer scope for ' + command + ': ' + selection.gaps.join(', '));
+      for (const table of selection.reads) readerTables.add(table);
+    }
   }
   for (const table of readerTables) {
     const grant =
@@ -398,7 +398,6 @@ export async function inspectFixture({
   }
   if (baseGrants.trim()) baselineSql(baseGrants);
   const before = JSON.parse(baselineSql(aclQuery)).map(key);
-  const oldSchema = readSchema(baselineSql, historyTables);
   const query = seedQuery(oldSchema);
   const seeds = {};
   for (const [id, previous] of Object.entries(baseCommands)) {
@@ -413,7 +412,6 @@ export async function inspectFixture({
     }
     seeds[id] = expected;
   }
-  const schema = readSchema(candidateSql, historyTables);
   if (schema.sha256 !== (expectedCatalog?.sha256 ?? expectedCatalog))
     throw Error('Transaction fixture differs from the accepted business schema: ' + schema.sha256);
   candidateSql(probes.grants);

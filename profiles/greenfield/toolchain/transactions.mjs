@@ -200,7 +200,7 @@ export async function checkTransactions({
       const readerPassword = randomBytes(24).toString('hex');
       sql("CREATE ROLE probe_reader LOGIN PASSWORD '" + readerPassword + "'");
       sql(
-        "ALTER ROLE probe_reader SET default_transaction_read_only = on; ALTER ROLE probe_reader SET statement_timeout = '4s'"
+        "ALTER ROLE probe_reader SET default_transaction_read_only = on; ALTER ROLE probe_reader SET search_path = pg_catalog; ALTER ROLE probe_reader SET statement_timeout = '4s'"
       );
       sql('CREATE DATABASE harness_baseline_test');
       const baselineSql = connection('harness_baseline_test', 'postgres', admin);
