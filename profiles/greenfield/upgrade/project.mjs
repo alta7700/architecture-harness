@@ -46,7 +46,24 @@ export function jsonAt(project, sha, path) {
 }
 
 export function resolveBase(project, name) {
-  const branch = name ?? git(project, ['symbolic-ref', '--quiet', '--short', 'HEAD']).toString().trim();
+  let branch = name;
+  if (!branch) {
+    const current = git(project, ['symbolic-ref', '--short', 'HEAD']).toString().trim();
+    const remoteHead = git(project, ['for-each-ref', '--format=%(symref)', 'refs/remotes/origin/HEAD'])
+      .toString()
+      .trim();
+    const target = remoteHead.startsWith('refs/remotes/origin/')
+      ? remoteHead.slice('refs/remotes/origin/'.length)
+      : undefined;
+    const locals = git(project, ['for-each-ref', '--format=%(refname:short)', 'refs/heads'])
+      .toString()
+      .trim()
+      .split('\n');
+    if (target && locals.includes(target)) branch = target;
+    else if (current === 'dev' || locals.filter((n) => !n.startsWith('harness/upgrade/')).length === 1)
+      branch = current;
+    else throw Error('Ambiguous local target; select the project branch with --base');
+  }
   if (!branch || branch.startsWith('-')) throw Error('Select a local target with --base');
   git(project, ['check-ref-format', 'refs/heads/' + branch]);
   const ref = 'refs/heads/' + branch;

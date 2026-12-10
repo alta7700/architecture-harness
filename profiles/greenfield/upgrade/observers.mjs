@@ -4,10 +4,21 @@ import { jsonAt } from './project.mjs';
 
 // The immutable 0.3.0 fixture verifier also inspects original observers on D/D.
 // Use its actual parser so an incomplete target is reported before asking for adoption.
-export async function inspectLegacyObservers(project, base, installed) {
+export async function inspectLegacyObservers(project, base, installed, catalog, db) {
   const policy = jsonAt(project, base, '.architecture/project.json');
   const probes = jsonAt(project, base, policy.greenfield.transactionProbes);
   const inventory = jsonAt(project, base, policy.greenfield.transactions);
+  if (installed.version === '0.3.1') {
+    const { observerScope, analyzeSelect } = await import(
+      pathToFileURL(join(installed.tools, 'observer-scope.mjs'))
+    );
+    const { readPostgres } = await import(pathToFileURL(join(installed.tools, 'postgres-catalog.mjs')));
+    return assessObservers(inventory, probes, (sql) =>
+      observerScope(sql, catalog, (query) =>
+        analyzeSelect((statement) => readPostgres(db, statement), query),
+      ),
+    );
+  }
   const { sqlEffects } = await import(pathToFileURL(join(installed.tools, 'sql-effects.mjs')));
   return assessObservers(inventory, probes, sqlEffects);
 }

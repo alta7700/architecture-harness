@@ -17,7 +17,7 @@ import { parseArgs } from 'node:util';
 const { values } = parseArgs({
   options: {
     ...Object.fromEntries(
-      ['project', 'base', 'head', 'report', 'policy'].map((name) => [name, { type: 'string' }])
+      ['project', 'base', 'head', 'report', 'policy', 'upgrade-projection'].map((name) => [name, { type: 'string' }])
     ),
     full: { type: 'boolean' }
   }
@@ -214,6 +214,18 @@ async function run() {
     report.policyMismatches = report.policyMismatches.filter(
       (file) => !resolved.approvedPaths.includes(file)
     );
+  if (values['upgrade-projection']) {
+    // This file is mounted read-only by the verified upgrade supervisor after
+    // independently reconstructing O. Ordinary application jobs never supply it.
+    if (!isolated || !values.full || acceptedPolicy !== base || resolved)
+      throw Error('Unexpected upgrade projection outside historical full verification');
+    const projection = JSON.parse(readFileSync(values['upgrade-projection']));
+    if (projection.base !== base || projection.origin !== head ||
+        JSON.stringify([...projection.files].sort()) !== JSON.stringify([...report.changedFiles].sort()))
+      throw Error('Upgrade projection differs from the event tree');
+    report.policyMismatches = report.policyMismatches.filter(file => !projection.files.includes(file));
+    report.upgradeOrigin = head;
+  }
   if (report.policyMismatches.length)
     throw Error(
       'Candidate differs from the accepted verification policy: ' + report.policyMismatches.join(', ')

@@ -3,7 +3,16 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { command, digest, fileAt, git, jsonAt, same } from './project.mjs';
 
+const latest = JSON.parse(readFileSync(new URL('./release.json', import.meta.url)));
 export const releases = {
+  '0.3.1': {
+    kit: '5d24373b7890a2d26ae1482840f87fa4b70bee97',
+    producer: latest.producer,
+    driver: latest.archives['architecture-harness-0.3.1.tgz'],
+    tools: latest.archives['architecture-harness-greenfield-tools-0.3.1.tgz'],
+    manifest: 'profiles/greenfield/upgrade/release.json',
+    install: 'install-upgrade',
+  },
   '0.2.1': {
     kit: '8b2ca4977248c678f86e39fa0ea3fda110b203e0',
     producer: '75b4867551e5727e25f4a28e24689c24993922dd',
@@ -31,7 +40,7 @@ export function versionOf(runner) {
     )
       return version;
   }
-  throw Error('The adopted distribution does not match the supported 0.2.1 or 0.3.0 release');
+  throw Error('The adopted distribution does not match the supported release catalog');
 }
 
 export function installRelease(mirror, temp, version) {

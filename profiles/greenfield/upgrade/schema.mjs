@@ -89,7 +89,7 @@ export function verifyOwners(schema, ownership) {
   }
 }
 
-export async function measureSchema(project, base, installed, adminUrl) {
+export async function measureSchema(project, base, installed, adminUrl, inspect) {
   const load = (file) => import(pathToFileURL(join(installed.tools, file)));
   const { migrationStore, verifyMigrationPlan, observeMigrationDatabase } =
     await load('postgres-migrations.mjs');
@@ -131,7 +131,7 @@ export async function measureSchema(project, base, installed, adminUrl) {
       entries[path] = { mode: file.mode, content, sha256: digest(file.bytes) };
       writeFileSync(join(staging, basename(path)), file.bytes, { flag: 'wx' });
     }
-    const measure = () =>
+    const measure = (afterMeasurement) =>
       freshDatabase(adminUrl, async (db) => {
         const [migrationsSchema, migrationsTable] = journal.split('.');
         await runner({
@@ -162,10 +162,12 @@ export async function measureSchema(project, base, installed, adminUrl) {
           ownership: target,
         });
         const database = observeMigrationDatabase(db, target, databaseSchema, plan, migrations);
-        return { databaseSchema, migrationSha256: plan.sha256, database };
+        const measurement = { databaseSchema, migrationSha256: plan.sha256, database };
+        if (afterMeasurement) await afterMeasurement({ db, observed, measurement, ownership: target });
+        return measurement;
       });
     const first = await measure();
-    same(await measure(), first, 'Independently prepared PostgreSQL schema or journal differs');
+    same(await measure(inspect), first, 'Independently prepared PostgreSQL schema or journal differs');
     return first;
   } finally {
     rmSync(staging, { recursive: true, force: true });
