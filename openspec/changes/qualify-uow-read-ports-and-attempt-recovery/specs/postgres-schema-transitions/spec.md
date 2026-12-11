@@ -27,7 +27,12 @@ For a bound local multi-owner command the installed checker SHALL identify each 
 #### Scenario: A committed claim is retried after its acknowledgement is lost
 
 - **WHEN** the approved single-row claim conflicts on the same unique attempt key, inserts zero rows and is followed by the separate bound SELECT FOR UPDATE
-- **THEN** the checker verifies the exact statement, parameters, catalog, absence of other effects and ordered database observations. The lookup locks and returns one matching row on the same session and transaction. The command returns its saved outcome and the independent post-state shows one application of the original effects. A fresh insertion remains a write. Lookup-first recovery continues to qualify under its original contract.
+- **THEN** the checker verifies the exact statement, parameters, catalog, absence of other effects and ordered database observations. The lookup locks and returns one matching row on the same session and transaction. The command returns the bound replay response for that row. A successful order returns its original receipt and the independent post-state shows one application of the original effects. A fresh insertion remains a write. Lookup-first recovery continues to qualify under its original contract.
+
+#### Scenario: An initial refusal and its replay have different public responses
+
+- **WHEN** a stale price yields PRICE_CHANGED and the command commits a closed attempt, then the same caller repeats the attempt
+- **THEN** the replay returns ATTEMPT_CLOSED, leaves the identical closed row and creates no order. A replay returning the initial PRICE_CHANGED response fails verification even if persisted state matches. The worker and join check both responses against their separately bound expectations.
 
 #### Scenario: A claim cannot establish the previous outcome
 

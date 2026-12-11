@@ -14,7 +14,7 @@
 
 - [ ] 3.1 Inspect the bounded INSERT, live arbiter candidates, bound values and catalog dependencies on the migrated database. Cover an explicit key, the omitted-target case with a second nullable UNIQUE, an ambiguous arbiter, an enabled statement trigger and a sequence default. Document the supported SQL and the diagnostic for unproven effects.
 - [ ] 3.2 Observe ordered completed statements, count, input/output key and saved outcome in the same READ COMMITTED transaction. Test fresh insert, committed replay, lookup-first recovery, a preceding write, wrong key, missing count, missing row and a repeated effect after lookup. Verify observable violations and incomplete evidence keep their distinct verdicts.
-- [ ] 3.3 Run the public command from two PostgreSQL clients contending on one key. Force first-claim commit and rollback separately. Verify a committed success after reply loss, replay of a closed refusal using its bound response, and exactly one durable attempt after either race.
+- [ ] 3.3 Run the public command from two PostgreSQL clients contending on one key. Force first-claim commit and rollback separately. Verify the identical success receipt after reply loss, PRICE_CHANGED followed by ATTEMPT_CLOSED with the same closed row and no order, and exactly one durable attempt after either race. A replay incorrectly returning PRICE_CHANGED must fail in the installed checker and join.
 
 ## 4. Join the evidence and qualify the installed checker
 
