@@ -51,7 +51,9 @@ function earlier(before: string, after: string) {
   ancestor(before, after);
 }
 function regular(path: string) {
-  return safePath(path) && !path.split('/').some((part) => part.startsWith('.') && part !== '.architecture');
+  return (
+    safePath(path) && !path.split('/').some((part) => part.startsWith('.') && part !== '.architecture')
+  );
 }
 function bytes(at: Snapshot, path: string) {
   if (at.entries.get(path)?.mode !== '100644') fail('Expected regular data file at ' + path);
@@ -144,7 +146,7 @@ function preserveCatalog(before: unknown, after: unknown) {
     } else if (!equal(values, proposed)) fail('Existing catalog changed: ' + key);
   }
 }
-function commandReferences(
+export function commandReferences(
   command: any,
   policy: Policy,
   owners: Record<string, string[]>,
@@ -177,22 +179,37 @@ function commandReferences(
   const actors = command.participants ?? [command];
   if (
     !Array.isArray(actors) ||
-    !actors.some((p) => p.owner === command.owner) ||
+    !actors.some((p) => p.owner === command.owner && p.access !== 'read') ||
     !Array.isArray(command.preconditions) ||
     command.preconditions.some((table: string) => !Object.hasOwn(owners, table))
   )
     fail('Unresolved participant or mutable precondition: ' + key);
+  if (
+    command.participants &&
+    (actors.length < 2 ||
+      new Set(actors.map((p) => p.owner)).size !== actors.length ||
+      new Set(actors.map((p) => p.operation)).size !== actors.length)
+  )
+    fail('Expected distinct participant owners and operations: ' + key);
   for (const actor of actors) {
     const ctx = policy.contexts[actor.owner];
+    const reader = actor.access === 'read';
+    const tables = reader ? actor.reads : actor.writes;
     if (
       !ctx ||
       ctx.role !== 'business' ||
       !inside(source(actor.repository), ctx.root) ||
-      !Array.isArray(actor.writes) ||
-      !actor.writes.length ||
-      actor.writes.some((table: string) => !equal(owners[table], [actor.owner]))
+      (actor.access !== undefined && !['read', 'write'].includes(actor.access)) ||
+      (reader && (!command.participants || actor.writes?.length || actor.owner === command.owner)) ||
+      !Array.isArray(tables) ||
+      !tables.length ||
+      new Set(tables).size !== tables.length ||
+      tables.some(
+        (table: string) =>
+          !equal(owners[table], [actor.owner]) || (reader && !command.preconditions.includes(table))
+      )
     )
-      fail('Unresolved write owner for ' + key);
+      fail('Unresolved participant owner or access for ' + key);
     if (command.participants && source(actor.entry) !== ctx.publicEntry)
       fail('Participant operation must be public: ' + actor.owner);
   }
@@ -204,6 +221,43 @@ function commandReferences(
       !['read committed', 'repeatable read', 'serializable'].includes(command.isolation)
     )
       fail('Unresolved shared recipe, isolation or precondition: ' + key);
+    const siteIn = (site: unknown, actor: any) =>
+      typeof site === 'string' &&
+      site.slice(0, site.lastIndexOf(':')) === source(actor.repository) &&
+      /:[1-9][0-9]*$/.test(site);
+    for (const actor of actors.filter((p) => p.access === 'read')) {
+      for (const table of actor.reads) {
+        const conflict = recipe.conflicts[table];
+        if (
+          conflict.owner !== actor.owner ||
+          conflict.operation !== actor.operation ||
+          !siteIn(conflict.site, actor)
+        )
+          fail('Unbound read precondition: ' + table);
+      }
+    }
+    const recovery = recipe.recovery;
+    if (recovery?.claim !== undefined) {
+      const claim = recovery.claim;
+      const actor = actors.find((p) => p.owner === claim?.owner && p.writes?.includes(recovery.table));
+      if (
+        !actor ||
+        !Array.isArray(recovery.terminalColumns) ||
+        !recovery.terminalColumns.length ||
+        recovery.terminalColumns.some(
+          (c: unknown) => typeof c !== 'string' || !/^[a-z_][a-z0-9_]*$/.test(c) || c === claim.keyColumn
+        ) ||
+        command.isolation !== 'read committed' ||
+        !siteIn(claim.site, actor) ||
+        !siteIn(claim.lookupSite, actor) ||
+        typeof claim.sql !== 'string' ||
+        !/^[a-z_][a-z0-9_]*$/.test(claim.keyColumn ?? '') ||
+        ![claim.parameterIndex, recovery.argumentIndex, recovery.parameterIndex].every(
+          (v) => Number.isSafeInteger(v) && v >= 0
+        )
+      )
+        fail('Unbound shared attempt claim: ' + key);
+    }
   } else {
     source(command.port);
     source(command.unitOfWork);
@@ -330,7 +384,13 @@ function projection(
       );
       if (new Set(ids).size !== ids.length) fail('Duplicate transactional command');
       for (const command of added)
-        commandReferences(command, current, ownership.owners, read(config.transactionProbes), manifest.store);
+        commandReferences(
+          command,
+          current,
+          ownership.owners,
+          read(config.transactionProbes),
+          manifest.store
+        );
     } else if (path === config.transactionProbes) {
       permittedKeys(prev, next, ['schemaFiles', 'grants', 'commands', 'schemaTransition']);
       for (const p of appendOnly(prev.schemaFiles, next.schemaFiles))
@@ -366,7 +426,11 @@ function projection(
   return contextNames;
 }
 
-export function planTransition(base: Snapshot, head: Snapshot, change: string | null): TransitionPlan | null {
+export function planTransition(
+  base: Snapshot,
+  head: Snapshot,
+  change: string | null
+): TransitionPlan | null {
   if (!unchanged(base, head, transitionFile)) fail('Activation record differs from trusted base');
   if (!base.entries.has(transitionFile)) return null;
   const decision = JSON.parse(bytes(base, transitionFile).toString());

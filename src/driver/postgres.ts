@@ -3,7 +3,7 @@ import { readFileSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { isDeepStrictEqual, parseArgs } from 'node:util';
-import { digest, isGreenfield, safePath } from '../core/public.js';
+import { digest, isGreenfield, requirements, safePath } from '../core/public.js';
 import type { Finding } from '../core/public.js';
 import { Snapshot } from './git.js';
 import { greenfieldToolchain } from './greenfield.js';
@@ -221,7 +221,8 @@ export async function postgresCommand(args: string[]) {
     }
     if (stage === 'observe' || stage === 'prepare') observed = await observePostgres(context);
     const nxPath = '.architecture/nx-tasks.json';
-    const nxBytes = effective.overrides.get(nxPath) ?? (base.entries.has(nxPath) ? base.read(nxPath) : null);
+    const nxBytes =
+      effective.overrides.get(nxPath) ?? (base.entries.has(nxPath) ? base.read(nxPath) : null);
     const bindings = effective.policy.greenfield!;
     const transactions = JSON.parse(effective.overrides.get(bindings.transactions)!.toString());
     const probes = JSON.parse(effective.overrides.get(bindings.transactionProbes)!.toString());
@@ -231,15 +232,36 @@ export async function postgresCommand(args: string[]) {
         (c: {
           owner: string;
           operation: string;
-          participants: { owner: string }[];
+          participants: { owner: string; access?: string }[];
           preconditions: string[];
           isolation: string;
         }) => {
           const command = c.owner + '.' + c.operation;
           const recipe = probes.commands[command]?.shared;
           if (!recipe) throw Error('Missing reviewed shared-transaction recipe for ' + command);
+          let proof;
+          if (c.participants.some((p) => p.access === 'read') || recipe.recovery?.claim) {
+            const row = requirements(effective.policy, [...head.entries.keys()]).find(
+              (r) => r.check === 'postgres-write-ownership'
+            );
+            if (!row) throw Error('Missing PostgreSQL ownership requirement');
+            proof = postgresWorker(context.root, 'shared-plan', {
+              command: c,
+              recipe: probes.commands[command],
+              binding: qualification.ownership,
+              files: Object.fromEntries(row.expected.map((path) => [path, head.read(path).toString()])),
+              publicEntries: Object.fromEntries(
+                Object.entries(effective.policy.contexts).map(([owner, ctx]) => [
+                  owner,
+                  [ctx.publicEntry, ...(ctx.publicEntries ?? [])]
+                ])
+              ),
+              proofContext: { base: base.commit, head: head.commit, schema: digest(receipt) }
+            });
+          }
           return {
             ...recipe,
+            ...(proof ? { proof } : {}),
             command,
             participants: c.participants,
             preconditions: c.preconditions,
@@ -248,7 +270,9 @@ export async function postgresCommand(args: string[]) {
         }
       );
     const first = headPlan.added[0];
-    const firstTable = first ? postgresWorker(context.root, 'first-table', headEntries[first].content) : null;
+    const firstTable = first
+      ? postgresWorker(context.root, 'first-table', headEntries[first].content)
+      : null;
     const qualificationInputs = {
       firstTable,
       priorCatalog: qualification.baseOwnership.databaseSchema,

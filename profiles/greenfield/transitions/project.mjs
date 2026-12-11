@@ -16,11 +16,21 @@ const core = '.architecture/project.json',
   own = '.architecture/ownership.json';
 const tx = '.architecture/uow.json',
   probe = '.architecture/transaction-probes.json';
-const api = 'apps/api/src/',
-  bootstrap = api + 'app/bootstrap/enrollment.ts';
-const change = 'confirm-enrollment';
+const api = 'apps/api/src/';
+const enrollmentTrial = {
+  ...enrollment,
+  change: 'confirm-enrollment',
+  assembly: 'EnrollmentAssembly',
+  adoption: 'enrollment-rehearsal',
+  migrationNames: ['002-enrollment', '003-pass'],
+  secondMigration: 'CREATE TABLE public.passes',
+  expectedPrivileges: enrollmentPrivileges()
+};
 
-export async function makeProject({ project, checker, designDatabase }) {
+export async function makeProject({ project, checker, designDatabase, trial = enrollmentTrial }) {
+  const { change, assembly, migrationNames, secondMigration, command } = trial;
+  const bootstrap = command.entry.split('#')[0];
+  const participants = command.participants.map((p) => p.owner);
   const tools = join(checker, 'node_modules/architecture-harness-greenfield-tools');
   const require = createRequire(join(tools, 'package.json'));
   const { runner } = await import(pathToFileURL(require.resolve('node-pg-migrate')));
@@ -56,11 +66,11 @@ export async function makeProject({ project, checker, designDatabase }) {
   json(project, core, policy);
   const ownership = readJson(project, own);
   const directory = 'db/migrations';
-  const sql = enrollment.sql.split('CREATE TABLE public.passes');
-  if (sql.length !== 2) throw Error('Expected two independently versioned enrollment migrations');
+  const sql = trial.sql.split(secondMigration);
+  if (sql.length !== 2) throw Error('Expected two independently versioned fixture migrations');
   const migrations = {
-    [directory + '/002-enrollment.sql']: sql[0].trim() + '\n',
-    [directory + '/003-pass.sql']: 'CREATE TABLE public.passes' + sql[1] + '\n'
+    [directory + '/' + migrationNames[0] + '.sql']: sql[0].trim() + '\n',
+    [directory + '/' + migrationNames[1] + '.sql']: secondMigration + sql[1] + '\n'
   };
   const stage = mkdtempSync(join(tmpdir(), 'harness-design-schema-'));
   let expected;
@@ -88,7 +98,7 @@ export async function makeProject({ project, checker, designDatabase }) {
   const origin = commit(project, 'Bind the existing application to the PostgreSQL release');
   json(project, '.architecture/adoption.json', {
     origin,
-    id: 'enrollment-rehearsal',
+    id: trial.adoption,
     maintainer: 'fixture-owner',
     reviewer: 'fixture-reviewer',
     hard: [],
@@ -96,9 +106,9 @@ export async function makeProject({ project, checker, designDatabase }) {
     deltas: []
   });
   const baseline = commit(project, 'Adopt the unchanged application and its expected schema');
-  const approvalCommit = approveEnrollment(project, change);
+  const approvalCommit = approveEnrollment(project, change, trial.obligation);
   const config = structuredClone(policy);
-  for (const name of ['Registry', 'Access']) {
+  for (const name of participants) {
     const dir = api + 'modules/' + name.toLowerCase();
     config.contexts[name] = { root: dir, publicEntry: dir + '/public.ts', role: 'business' };
     config.layers.public.roots.push(dir + '/public.ts');
@@ -109,13 +119,13 @@ export async function makeProject({ project, checker, designDatabase }) {
       threshold: 1,
       severity: 'warning'
     });
-    config.permittedContextEdges.push([name, 'Postgres'], ['EnrollmentAssembly', name]);
+    config.permittedContextEdges.push([name, 'Postgres'], [assembly, name]);
     ownership.contexts[name] = dir;
     ownership.requiredPaths.push(dir + '/repository.ts');
   }
-  config.contexts.EnrollmentAssembly = { root: bootstrap, publicEntry: bootstrap, role: 'assembly' };
-  config.permittedContextEdges.push(['EnrollmentAssembly', 'Postgres']);
-  Object.assign(ownership.owners, enrollment.owners);
+  config.contexts[assembly] = { root: bootstrap, publicEntry: bootstrap, role: 'assembly' };
+  config.permittedContextEdges.push([assembly, 'Postgres']);
+  Object.assign(ownership.owners, trial.owners);
   Object.assign(
     ownership.migrations,
     Object.fromEntries(Object.entries(migrations).map(([p, s]) => [p, hash(s)]))
@@ -127,10 +137,10 @@ export async function makeProject({ project, checker, designDatabase }) {
   });
   const uow = readJson(project, tx),
     probes = readJson(project, probe);
-  uow.commands.push({ ...enrollment.command, store: 'library' });
+  uow.commands.push({ ...command, store: 'library' });
   probes.schemaFiles.push(...Object.keys(migrations));
-  probes.grants += ' ' + enrollment.grants;
-  probes.commands['Registry.enroll'] = enrollment.recipe;
+  probes.grants += ' ' + trial.grants;
+  probes.commands[command.owner + '.' + command.operation] = trial.recipe;
   const nxFile = '.architecture/nx-tasks.json',
     nx = readJson(project, nxFile);
   nx.affectedPaths.push('db/migrations/*.sql');
@@ -151,7 +161,7 @@ export async function makeProject({ project, checker, designDatabase }) {
         }
       ]
     },
-    expectedPrivileges: enrollmentPrivileges(),
+    expectedPrivileges: trial.expectedPrivileges,
     bindings: {
       [core]: bytes(config),
       [own]: bytes(ownership),
@@ -162,23 +172,24 @@ export async function makeProject({ project, checker, designDatabase }) {
     migrations
   });
   const implementation = await implementTransition(project, authorization, () => {
-    for (const [p, s] of Object.entries(enrollment.sources)) put(project, p, s);
+    for (const [p, s] of Object.entries(trial.sources)) put(project, p, s);
     const file = 'test/architecture/dependencies.test.ts';
     const edges = {
-      'app/bootstrap/enrollment': [
+      [bootstrap.slice(api.length, -3)]: [
         'infrastructure/postgres/unit-of-work',
         'type infrastructure/postgres/transactions',
-        'modules/registry/public',
-        'modules/access/public'
+        ...participants.map((name) => 'modules/' + name.toLowerCase() + '/public')
       ],
       ...Object.fromEntries(
-        ['registry', 'access'].flatMap((name) => [
-          [
-            'modules/' + name + '/public',
-            ['type infrastructure/postgres/transactions', 'modules/' + name + '/repository']
-          ],
-          ['modules/' + name + '/repository', ['type infrastructure/postgres/transactions']]
-        ])
+        participants
+          .map((name) => name.toLowerCase())
+          .flatMap((name) => [
+            [
+              'modules/' + name + '/public',
+              ['type infrastructure/postgres/transactions', 'modules/' + name + '/repository']
+            ],
+            ['modules/' + name + '/repository', ['type infrastructure/postgres/transactions']]
+          ])
       )
     };
     const marker = 'const bindings: Record<string, string[]> = {';
@@ -200,11 +211,14 @@ export async function makeProject({ project, checker, designDatabase }) {
       tooling,
       read(project, tooling)
         .replaceAll('002-upgrade', '004-upgrade')
-        .replaceAll("['001-baseline'", "['001-baseline','002-enrollment','003-pass'")
+        .replaceAll(
+          "['001-baseline'",
+          "['001-baseline'," + migrationNames.map((name) => "'" + name + "'").join(',')
+        )
     );
     execFileSync(
       join(root, 'examples/library/node_modules/.bin/biome'),
-      ['format', '--write', ...Object.keys(enrollment.sources), file, tooling],
+      ['format', '--write', ...Object.keys(trial.sources), file, tooling],
       { cwd: project }
     );
   });

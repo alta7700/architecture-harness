@@ -60,6 +60,10 @@ On 2026-12-07 the maintainer accepted the optional Astro profile at `3889bcc` in
 
 On 2026-12-10 the maintainer accepted Harness 0.3.0 at `6bdb2cb` in PR 13. A project can add owned tables through one approved migration change and prove an atomic outcome across explicitly bound owners in one PostgreSQL database. The installed checker verifies the old and new schemas and the evidence for adopting the next baseline. [Maintainer decision](https://github.com/alta7700/architecture-harness/blob/37c4b0e6805055861755773d8cbbab34da11c59c/openspec/changes/verify-postgres-schema-transitions/acceptance.md) · [Harness model](docs/architecture/README.md#postgresql-schema-transitions) · [Canonical specification](openspec/specs/postgres-schema-transitions/spec.md)
 
+## Accepted follow-up · Scoped reads and attempt recovery
+
+On 2026-12-11 the maintainer accepted Harness 0.3.2 at `b3f2a39` in PR 15. UOW-01 now qualifies Catalog reads in an order transaction and recovery of a previously committed attempt after a conflict on its key. Each application reviews adoption of the package and its own bindings. [Maintainer decision](https://github.com/alta7700/architecture-harness/blob/8635791339fdf584d4998ec5bfe32c39cac5f22a/openspec/changes/qualify-uow-read-ports-and-attempt-recovery/acceptance.md) · [Harness model](docs/architecture/README.md#postgresql-schema-transitions)
+
 ## After the greenfield reference works
 
 Brownfield adoption starts with read-only discovery, a reviewed baseline of existing debt and a ratchet against new violations. Later profiles may cover Rust for justified specialist use and Python or Go for existing systems. External profile extensions, stronger separation of authority, distributed-system checks and delivery infrastructure each need their own evidence and design. A database or web interface for the Harness would require a demonstrated need. Sequence these items after validation.

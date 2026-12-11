@@ -115,6 +115,33 @@ jobs:
           cat joined.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with: { name: schema-joined, path: joined.json }
+  scoped-order-recovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    services: *postgres
+    env: *database
+    steps:
+      - *checkout
+      - *node
+      - name: Install the release candidate and the browser for the independent application
+        run: |
+          npm ci --prefix examples/library --ignore-scripts --no-audit --no-fund
+          examples/library/node_modules/.bin/playwright install --with-deps chromium
+          node profiles/greenfield/start/setup.mjs install-uow "$RUNNER_TEMP/checker"
+      - name: Exercise attempt arbitration and public order behavior through the installed toolchain
+        run: |
+          export HARNESS_GREENFIELD_TOOLS="$RUNNER_TEMP/checker/node_modules/architecture-harness-greenfield-tools"
+          node --test profiles/greenfield/test/transactions-review/claim.test.mjs profiles/greenfield/test/transactions-review/order.test.mjs
+      - name: Verify the scoped reader and attempt recovery from a separate target repository
+        run: |
+          node profiles/greenfield/transitions/rehearse.mjs --scenario order --out "$RUNNER_TEMP/order" --checker "$RUNNER_TEMP/checker"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: scoped-order-recovery
+          path: |
+            ${{ runner.temp }}/order/history.json
+            ${{ runner.temp }}/order/receipts/*.json
   postgres-controls:
     runs-on: ubuntu-latest
     timeout-minutes: 40

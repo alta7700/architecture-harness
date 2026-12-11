@@ -14,6 +14,12 @@ try {
   const request = JSON.parse(readFileSync(0, 'utf8'));
   let result;
   switch (process.argv[2]) {
+    case 'shared-plan':
+      result = await (await import('./shared-replay.mjs')).planShared(request);
+      break;
+    case 'shared-replay':
+      result = await (await import('./shared-replay.mjs')).replayShared(request);
+      break;
     case 'directory':
       result = inferMigrationDirectory(request);
       break;
