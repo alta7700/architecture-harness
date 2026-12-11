@@ -1,0 +1,5 @@
+# Maintainer acceptance
+
+On 2026-12-11 the maintainer accepted Harness 0.3.2 at `b3f2a397117fcd6844a18d917c4f78173128468f` in PR 15 after independent implementation review. The decision covers transaction-scoped reads through a separate owner's public port and recovery of a saved attempt after a conflict-discarded INSERT followed by a locking SELECT. The approved order algorithm keeps one READ COMMITTED transaction. [Accepted implementation](https://github.com/alta7700/architecture-harness/commit/b3f2a397117fcd6844a18d917c4f78173128468f) · [Design approval](approval.md)
+
+The accepted kit pins both 0.3.2 archives from producer `b04b1aafe581c6cc7f21ea2173cdbc2a0f44b5bd`. Qualification on `c0742356310a94e13e9cb9859098ddf1529ee5b3` returned 0 for the conforming order, 1 for the wrong replay response and 2 for missing SQL attribution. Each consuming project adopts its own package and bindings separately. [Independent review and reproduction](implementation-review.md) · [PostgreSQL qualification](https://github.com/alta7700/architecture-harness/actions/runs/48741563030)
