@@ -45,77 +45,121 @@ export async function attemptEvidence({
   const tx = events.find((e) => e.command === 'BEGIN');
   const matches = events.filter((s) => s.sql === claim.sql);
   const lookups = events.filter((s) => s.sql === shared.recoveryRead);
-  if (!tx || matches.length !== 1 || lookups.length !== 1) {
+  if (expectedCount === 0) {
+    // Conclusive effects survive an unrelated missing lookup or metadata field.
+    for (const e of events) {
+      if (
+        matches.includes(e) ||
+        lookups.includes(e) ||
+        (!e.inCallback && ['BEGIN', 'COMMIT', 'ROLLBACK'].includes(e.command))
+      )
+        continue;
+      const site = ownership.sites.find((s) => s.sql === e.sql && e.locations?.includes(s.location));
+      if (['INSERT', 'UPDATE', 'DELETE', 'MERGE'].includes(e.command))
+        violation('Unexpected business write during committed attempt recovery');
+      else if (!site || e.command !== 'SELECT' || site.effects.length || !(await pureRead(e.sql, catalog)))
+        gap('Unclassified operation during committed attempt recovery');
+    }
+  }
+  if (!tx || matches.length !== 1 || lookups.length !== 1)
     gap('Missing unique claim or locking lookup on ' + branch.id);
-    return;
-  }
-  const [insert] = matches,
-    [lookup] = lookups;
-  for (const [e, site] of [
-    [insert, claim.site],
-    [lookup, claim.lookupSite]
-  ]) {
-    if (!e.locations.includes(site) || !e.inCallback || !e.transaction || !e.session)
+  for (const e of [...matches, ...lookups]) {
+    const site = e.sql === claim.sql ? claim.site : claim.lookupSite;
+    if (!e.locations?.includes(site) || !e.inCallback)
       gap('Missing attempt statement attribution at ' + site);
-    else if (
-      e.session !== tx.session ||
-      e.transaction !== tx.transaction ||
-      e.bypassedRunner ||
-      e.isolation !== 'read committed'
-    )
-      violation('Attempt statement escaped its transaction at ' + site);
+    observedScope(e, tx, 'read committed', gap, violation);
   }
-  if (insert.completed >= lookup.dispatch || insert.command !== 'INSERT' || lookup.command !== 'SELECT')
+  const insert = matches[0],
+    lookup = lookups[0];
+  if (insert && lookup && insert.completed >= lookup.dispatch)
     violation('Attempt claim and lookup executed in the wrong order');
-  if (
-    !Number.isSafeInteger(insert.rowCount) ||
-    !insert.claim ||
-    typeof insert.claim.parameterMatches !== 'boolean' ||
-    !Array.isArray(insert.claim.nullParameters) ||
-    typeof lookup.recovery?.parameterMatches !== 'boolean' ||
-    typeof lookup.recovery?.rowMatches !== 'boolean' ||
-    !Number.isSafeInteger(lookup.recovery?.rows) ||
-    !Number.isSafeInteger(lookup.rowCount)
-  )
-    gap('Missing attempt identity, row count or bound input');
-  else {
+  function expect(actual, expected, field) {
     if (
-      insert.rowCount !== expectedCount ||
-      !insert.claim.parameterMatches ||
-      !lookup.recovery.parameterMatches ||
-      !lookup.recovery.rowMatches ||
-      lookup.recovery.rows !== 1 ||
-      lookup.rowCount !== 1
+      typeof actual !== typeof expected ||
+      (typeof expected === 'number' && !Number.isSafeInteger(actual))
     )
-      violation('Attempt claim or locking lookup returned the wrong count or identity');
+      gap('Missing ' + field);
+    else if (actual !== expected) violation('Unexpected ' + field);
+  }
+  if (insert) {
+    expect(insert.command, 'INSERT', 'attempt command');
+    expect(insert.rowCount, expectedCount, 'claim row count');
+    expect(insert.claim?.parameterMatches, true, 'claim key');
     if (
+      !Array.isArray(insert.claim?.nullParameters) ||
       !claimPlan.nullTests.every((options) =>
         options.some((p) => p === 'null' || insert.claim.nullParameters.includes(p))
       )
     )
       gap('Unresolved additional unique conflict arbiter');
   }
-  if (expectedCount !== 0) return;
-  const terminal = lookup.recovery?.terminal;
+  if (!lookup) return;
+  expect(lookup.command, 'SELECT', 'locking lookup command');
+  expect(lookup.rowCount, 1, 'locking lookup count');
+  expect(lookup.recovery?.rows, 1, 'number of returned attempts');
+  expect(lookup.recovery?.parameterMatches, true, 'locking lookup argument');
+  expect(lookup.recovery?.rowMatches, true, 'returned attempt key');
+  if (expectedCount === 0)
+    for (const name of recovery.terminalColumns)
+      expect(lookup.recovery?.terminal?.[name], true, 'locking lookup terminal field ' + name);
+}
+
+export function observedScope(event, begin, isolation, gap, violation) {
+  if (!event.session || !event.transaction || !event.isolation || !begin?.transaction || !begin?.session)
+    gap('Missing observed session, transaction or isolation');
   if (
-    !terminal ||
-    !same(Object.keys(terminal).sort(), [...recovery.terminalColumns].sort()) ||
-    !Object.values(terminal).every((v) => typeof v === 'boolean')
+    event.bypassedRunner ||
+    (event.session && begin?.session && event.session !== begin.session) ||
+    (event.transaction && begin?.transaction && event.transaction !== begin.transaction) ||
+    (event.isolation && event.isolation !== isolation)
   )
-    gap('Missing bound terminal row evidence');
-  else if (Object.values(terminal).some((v) => !v))
-    violation('Locking lookup returned the wrong terminal state');
-  for (const e of events) {
-    if (
-      [insert, lookup].includes(e) ||
-      (!e.inCallback && ['BEGIN', 'COMMIT', 'ROLLBACK'].includes(e.command))
-    )
-      continue;
-    const site = ownership.sites.find((s) => s.sql === e.sql && e.locations.includes(s.location));
-    if (site?.effects.length || ['INSERT', 'UPDATE', 'DELETE', 'MERGE'].includes(e.command))
-      violation('Unexpected business write during committed attempt recovery');
-    else if (!site || e.command !== 'SELECT' || !(await pureRead(e.sql, catalog)))
-      gap('Unclassified operation during committed attempt recovery');
+    violation('Unexpected participant session, transaction or isolation');
+}
+
+export function expiryProof(trace, late, runId, isolation, gap, violation) {
+  const events = trace.events ?? [];
+  orderedEvents(trace, runId, gap);
+  const begin = events.find((e) => e.command === 'BEGIN');
+  const end = events.find((e) => ['COMMIT', 'ROLLBACK'].includes(e.command));
+  if (
+    !begin ||
+    !end ||
+    begin.completed >= end.dispatch ||
+    events.filter((e) => e.command === 'BEGIN').length !== 1 ||
+    events.filter((e) => ['COMMIT', 'ROLLBACK'].includes(e.command)).length !== 1
+  )
+    gap('Missing expiry transaction boundaries');
+  if (begin) observedScope(begin, begin, isolation, gap, violation);
+  for (const stage of ['during', 'after']) {
+    const phase = trace.expiry?.[stage];
+    if (!phase || !same(Object.keys(phase).sort(), Object.keys(late).sort()))
+      gap('Incomplete expiry inventory for ' + stage);
+    for (const op of Object.keys(late)) {
+      const probe = phase?.[op];
+      if (
+        !probe ||
+        probe.runId !== runId ||
+        probe.stage !== stage ||
+        probe.operation !== op ||
+        typeof probe.refused !== 'boolean' ||
+        !Number.isSafeInteger(probe.start) ||
+        !Number.isSafeInteger(probe.end) ||
+        probe.end < probe.start ||
+        probe.start < 0 ||
+        probe.end > events.length ||
+        probe.dispatched !== probe.end - probe.start ||
+        !begin ||
+        !end ||
+        (stage === 'during'
+          ? probe.start < begin.completed || probe.end >= end.dispatch
+          : probe.start < end.completed)
+      ) {
+        gap('Missing scoped expiry evidence for ' + stage + '/' + op);
+        continue;
+      }
+      if (!probe.refused || probe.dispatched > 0)
+        violation('A retained participant was usable after callback return');
+    }
   }
 }
 
@@ -134,7 +178,7 @@ export function readerWitness(event, binding, participant, begin) {
   );
 }
 
-export function pairOutcome({ trace, mode, first, second, shared, specs, gap, violation }) {
+export function pairOutcome({ trace, mode, first, second, shared, specs, isolation, gap, violation }) {
   const isReaders = mode === 'compatible-readers';
   const binding = isReaders
     ? Object.values(shared.conflicts).findLast((c) => c.owner && c.site)
@@ -193,16 +237,11 @@ export function pairOutcome({ trace, mode, first, second, shared, specs, gap, vi
       gap('Missing concurrent transaction identity');
       continue;
     }
-    if (
-      end !== (rollback ? 'ROLLBACK' : 'COMMIT') ||
-      tx.isolation !== 'read committed' ||
-      run.events.some(
-        (s) =>
-          s.bypassedRunner ||
-          (s.inCallback && (s.transaction !== tx.transaction || s.session !== tx.session))
-      )
-    )
-      violation('Concurrent command used an unexpected transaction or completion');
+    if (!end || !['COMMIT', 'ROLLBACK'].includes(end)) gap('Missing concurrent command completion');
+    else if (!(side === 'second' && mode === 'race-commit') && end !== (rollback ? 'ROLLBACK' : 'COMMIT'))
+      violation('Concurrent command used an unexpected completion');
+    for (const event of run.events.filter((e) => e.inCallback || e === tx || e.bypassedRunner))
+      observedScope(event, tx, isolation, gap, violation);
     if (rollback) {
       if (!run.injected) gap('Missing confirmed rollback at claim barrier');
     } else {

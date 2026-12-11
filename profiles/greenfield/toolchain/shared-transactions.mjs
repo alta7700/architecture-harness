@@ -1,3 +1,4 @@
+import { observedScope, expiryProof } from './shared-proof.mjs';
 import { isDeepStrictEqual } from 'node:util';
 import ts from 'typescript';
 import { canonicalDigest } from './postgres-schema.mjs';
@@ -358,6 +359,7 @@ export async function verifyShared({
         trace: result,
         mode,
         first: branch,
+        isolation: command.isolation,
         second,
         shared: recipe.shared,
         specs,
@@ -397,6 +399,10 @@ export async function verifyShared({
       return;
     }
     if (mode === 'late') {
+      if (extended) {
+        expiryProof(result, recipe.shared.late, runId, command.isolation, gap, violation);
+        return;
+      }
       if (
         !result.expiry ||
         !['during', 'after'].every((k) =>
@@ -412,7 +418,24 @@ export async function verifyShared({
       return;
     }
     const statements = result.events;
-    if (extended && !orderedEvents(result, runId, gap)) return;
+    if (extended && !orderedEvents(result, runId, gap)) {
+      for (const e of statements ?? [])
+        if (e.runId === runId && e.bypassedRunner)
+          violation('Unexpected participant session, transaction or isolation in ' + mode);
+      if (claimPlan && mode === 'retry')
+        await attemptEvidence({
+          events: (statements ?? []).filter((e) => e.runId === runId),
+          branch,
+          expectedCount: 0,
+          shared: recipe.shared,
+          claimPlan,
+          catalog,
+          ownership,
+          gap,
+          violation
+        });
+      return;
+    }
     if (claimPlan && (mode === 'retry' || (mode === 'branch' && committed.some((b) => b.id === branch.id))))
       await attemptEvidence({
         events: statements,
@@ -456,7 +479,12 @@ export async function verifyShared({
     }
     if (mode === 'branch' && !statements.some((s) => s.locations.some((l) => inside(l, useCase))))
       gap('Unobserved owning public command');
-    if (
+    if (extended) {
+      for (const e of statements.filter((s) => s.inCallback || s === begin || s.bypassedRunner))
+        observedScope(e, begin, command.isolation, gap, violation);
+      if (statements.some((s) => s.inCallback && ['BEGIN', 'COMMIT', 'ROLLBACK'].includes(s.command)))
+        violation('Unexpected transaction boundary in ' + mode);
+    } else if (
       begin.isolation !== command.isolation ||
       statements.some((s) => s.bypassedRunner) ||
       statements.some(
@@ -529,8 +557,35 @@ export async function verifyShared({
         }
       }
     } else if (mode === 'fault' || mode === 'before-commit') {
+      if (extended) {
+        const end = statements.at(-1)?.command;
+        if (end === 'COMMIT') violation('Staged fault committed the transaction');
+        if (end !== 'ROLLBACK') gap('Missing rollback after staged fault');
+        if (extra.faultSite) {
+          const owner = specs.find((p) => p.owner === extra.faultOwner);
+          const reached = statements.filter(
+            (s) =>
+              s.sql === extra.faultSite.sql &&
+              s.locations.includes(extra.faultSite.location) &&
+              (owner.access !== 'read' || s.locations.some((l) => inside(l, owner.publicOperation))) &&
+              s.inCallback &&
+              s.session === begin.session &&
+              s.transaction === begin.transaction
+          );
+          const last = reached.at(-1);
+          if (
+            reached.length !== extra.occurrence ||
+            last?.fault?.occurrence !== extra.occurrence ||
+            last?.fault?.location !== extra.faultSite.location ||
+            last.dispatch !== statements.at(-2)?.dispatch
+          )
+            gap('Missing staged rollback at the bound SQL site for ' + extra.faultOwner);
+        }
+      }
       if (!result.injected) gap('Missing staged fault ' + (extra.faultOwner ?? mode));
     } else if (mode === 'lost-commit') {
+      if (extended && statements.at(-1)?.command !== 'COMMIT')
+        gap('Missing observed COMMIT before lost reply');
       if (!result.injected || !result.committed) gap('Missing recorded commit before lost acknowledgement');
       else if (!isDeepStrictEqual(result.value, recipe.shared.unknownResult))
         violation('Lost commit reply reported a definitive outcome');

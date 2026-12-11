@@ -350,8 +350,14 @@ test('installed worker qualifies scoped Catalog reads, compatible readers, claim
   assert.deepEqual(compatible.trace.second.value, secondSuccess.result);
   assert.deepEqual(compatible.after, shared.compatibleReaders.state);
   for (const stage of ['during', 'after']) {
-    const expiry = runs.find((r) => r.mode === 'late').trace.expiry[stage];
-    assert.deepEqual(expiry.quote, { refused: true, dispatched: 0 });
+    const trace = runs.find((r) => r.mode === 'late').trace;
+    const fact = trace.expiry[stage].quote;
+    assert.equal(fact.refused,true);
+    assert.equal(fact.dispatched,0);
+    assert.equal(fact.start,fact.end);
+    assert.equal(fact.operation,'quote');
+    assert.equal(fact.stage,stage);
+    assert.equal(fact.runId,trace.events[0].runId);
   }
 });
 
@@ -361,7 +367,10 @@ test('a price lock attributed to the stop SQL site leaves required evidence inco
     conflicts['public.item_prices'].site = conflicts['public.item_stops'].site;
   });
   assert.equal(report.exit, 2, JSON.stringify({ gaps: report.gaps, blocking: report.blocking }));
-  assert.ok(report.gaps.some((g) => /reader|precondition|site/i.test(g.reason)), JSON.stringify(report.gaps));
+  assert.ok(
+    report.gaps.some((g) => /reader|precondition|site/i.test(g.reason)),
+    JSON.stringify(report.gaps)
+  );
 });
 
 test('a closed retry returning the original stale-price refusal is a confirmed contract violation', async () => {
@@ -381,12 +390,68 @@ test('a closed retry returning the original stale-price refusal is a confirmed c
 test('the public command cannot dispatch SQL outside the UoW before its callback starts', async () => {
   const report = await verify((c) => {
     const path = order.command.useCase.split('#')[0];
-    c.sources[path] = "import { Pool } from 'pg';\n" + c.sources[path].replace(
-      'return await uow.run(', "const detached = new Pool({connectionString:process.env.DATABASE_URL});\n" +
-      "        try { await detached.query('SELECT price FROM public.item_prices WHERE item = $1', [item]); } finally { await detached.end(); }\n        return await uow.run("
-    );
+    c.sources[path] =
+      "import { Pool } from 'pg';\n" +
+      c.sources[path].replace(
+        'return await uow.run(',
+        'const detached = new Pool({connectionString:process.env.DATABASE_URL});\n' +
+          "        try { await detached.query('SELECT price FROM public.item_prices WHERE item = $1', [item]); } finally { await detached.end(); }\n        return await uow.run("
+      );
   });
   assert.ok(report.blocking.some((b) => b.reason.includes('session')));
   const retry = report.observed.find((r) => r.mode === 'retry');
   assert.ok(retry.trace.events.some((e) => e.bypassedRunner && !e.inCallback && e.command === 'SELECT'));
+});
+
+test('stored bigint, microsecond timestamp and bytea compare in PostgreSQL without changing application decoding', async () => {
+  const { captureLookup, terminalMatches } = await import(
+    pathToFileURL(resolve(tools, 'terminal-evidence.mjs'))
+  );
+  const client = await admin.connect();
+  try {
+    const query =
+      "SELECT 9223372036854775806::bigint AS serial, '2026-02-01 01:02:03.123456+00'::timestamptz AS at, decode('01ff','hex') AS digest";
+    const captured = captureLookup(client, [query]);
+    const result = await client.query(...captured.args);
+    assert.ok(result.rows[0].at instanceof Date);
+    assert.ok(Buffer.isBuffer(result.rows[0].digest));
+    assert.equal(result.rows[0].serial, '9223372036854775806');
+    const saved = (await client.query('SELECT serial::text, at, digest FROM (' + query + ') AS stored'))
+      .rows[0];
+    const expected = { serial: saved.serial, at: '2026-02-01T01:02:03.123456Z', digest: '\\x01ff' };
+    const fields = [
+      ['serial', 'bigint'],
+      ['at', 'timestamp with time zone'],
+      ['digest', 'bytea']
+    ].map(([column, type]) => ({ column, field: column, type }));
+    assert.deepEqual(await terminalMatches(client, captured.wire, result, expected, fields), {
+      serial: true,
+      at: true,
+      digest: true
+    });
+    const drift = { ...expected, serial: Number(expected.serial), at: '2026-02-01T01:02:03.123457Z' };
+    assert.deepEqual(await terminalMatches(client, captured.wire, result, drift, fields), {
+      at: false,
+      digest: true
+    });
+  } finally {
+    client.release();
+  }
+});
+
+test('a read-only replay of a durable closed attempt may roll back', async () => {
+  const report = await verify((c) => {
+    const path = order.command.adapter.split('#')[0];
+    const original = c.sources[path];
+    c.sources[path] = original.replace(
+      "result.status === 'UNKNOWN' ?",
+      "['UNKNOWN','ATTEMPT_CLOSED'].includes(result.status) ?"
+    );
+    assert.notEqual(c.sources[path], original);
+  });
+  assert.equal(report.exit, 0, JSON.stringify({ gaps: report.gaps, blocking: report.blocking }));
+  const repeat = report.observed.find((r) => r.mode === 'race-commit' && r.branch === 'stale-price');
+  assert.equal(repeat.trace.second.events.at(-1).command, 'ROLLBACK');
+  assert.deepEqual(repeat.trace.second.value, refusal.replayResult);
+  assert.deepEqual(repeat.after, refusal.state);
 });

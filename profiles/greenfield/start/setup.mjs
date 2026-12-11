@@ -174,7 +174,7 @@ try {
     console.log(source.replaceAll('HARNESS_KIT_REVISION', revision));
   } else
     throw Error(
-      'Usage: node setup.mjs doctor | install NEW_DIRECTORY | install-astro NEW_DIRECTORY | pack-astro NEW_DIRECTORY PRODUCER_SHA | workflow | workflow-astro'
+      'Usage: node setup.mjs doctor | install NEW_DIRECTORY | install-uow NEW_DIRECTORY | pack-uow NEW_DIRECTORY PRODUCER_SHA | install-astro NEW_DIRECTORY | pack-astro NEW_DIRECTORY PRODUCER_SHA | workflow | workflow-astro'
     );
 } catch (error) {
   console.error(error.message);

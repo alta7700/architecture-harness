@@ -1,5 +1,5 @@
+import { captureLookup, terminalMatches } from './terminal-evidence.mjs';
 import { createHmac, randomBytes } from 'node:crypto';
-import { isDeepStrictEqual } from 'node:util';
 import { fork } from 'node:child_process';
 import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
@@ -182,7 +182,8 @@ const poolAdapter = {
           isLookup && (args[0]?.values ?? args[1])?.[recovery.parameterIndex] === identity;
         record(event);
         await barrier('before', sql, locations, client.processID, event.dispatch);
-        let work = client.query(...args);
+        const captured = isLookup && request.terminal ? captureLookup(client, args) : null;
+        let work = client.query(...(captured?.args ?? args));
         if (mode === 'conflict-contenderFirst' && inCallback && sql === conflict.at && !attempt) {
           attempt = true;
           // Observe the actual blocker before releasing its transaction. Settling
@@ -215,16 +216,9 @@ const poolAdapter = {
             (r) => recovery.claim && r[recovery.claim.keyColumn] === identity
           );
           const terminal =
-            request.terminal &&
-            Object.fromEntries(
-              request.terminal.map(({ column, field }) => [
-                column,
-                !!saved &&
-                  result.rows.length === 1 &&
-                  Object.hasOwn(result.rows[0], field) &&
-                  isDeepStrictEqual(result.rows[0][field], saved[column])
-              ])
-            );
+            request.terminal && result.rows.length === 1
+              ? await terminalMatches(client, captured.wire, result, saved, request.terminal)
+              : undefined;
           event.recovery = {
             ...(terminal ? { terminal } : {}),
             parameterMatches,
@@ -257,6 +251,7 @@ const poolAdapter = {
         await barrier('after', sql, locations, client.processID, event.dispatch);
         if (injectAfterWrite(sql, locations)) {
           injected = true;
+          if (runId) event.fault = { location: faultSite.location, occurrence: matches };
           throw Error('Fixture fault after a participant write');
         }
         if (mode === 'lost-commit' && result.command === 'COMMIT' && !injected) {
@@ -406,7 +401,7 @@ try {
     if (mode === 'late') {
       const uow = (await bound(command.adapter))(controlled);
       let retained;
-      async function probeRetained() {
+      async function probeRetained(stage) {
         const witnesses = {};
         const operations = new Set();
         for (
@@ -435,7 +430,11 @@ try {
             } catch {
               refused = true;
             }
-            witnesses[op] = { refused, dispatched: events.length - count };
+            witnesses[op] = {
+              refused,
+              dispatched: events.length - count,
+              ...(runId ? { runId, operation: op, stage, start: count, end: events.length } : {})
+            };
           }
         } finally {
           checkingExpiry = false;
@@ -449,7 +448,7 @@ try {
       const refusal = new Proxy(refuse, {
         get(object, key) {
           if (typeof key === 'string' && Object.hasOwn(object, key) && !completion)
-            completion = probeRetained();
+            completion = probeRetained('during');
           return Reflect.get(object, key);
         }
       });
@@ -457,7 +456,7 @@ try {
         retained = ops;
         return refusal;
       });
-      expiry = { during: completion ? await completion : null, after: await probeRetained() };
+      expiry = { during: completion ? await completion : null, after: await probeRetained('after') };
     } else {
       publicInvocation = true;
       try {

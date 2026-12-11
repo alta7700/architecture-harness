@@ -83,6 +83,19 @@ export function qualifyOrder({
     const pair = find(r, 'compatible-readers', 'placed').pair;
     pair.secondBarrier.session = pair.firstBarrier.session;
   });
+  reject('missing expiry transaction', (r) => {
+    find(r, 'late', 'placed').events = [];
+  });
+  reject('expiry fact from another stage', (r) => {
+    const { expiry } = find(r, 'late', 'placed');
+    expiry.during.quote = expiry.after.quote;
+  });
+  reject('rollback before the reader fault site', (r) => {
+    const fault = r.evidence.transactions.observed.find(
+      (v) => v.mode === 'fault' && v.faultOwner === 'QuoteCatalog'
+    );
+    delete fault.trace.events.find((e) => e.fault).fault;
+  });
   const wrongReplay = variant(
     project,
     implementation,

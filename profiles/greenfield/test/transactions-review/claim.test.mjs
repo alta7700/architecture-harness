@@ -27,7 +27,8 @@ const options = (sql, recoveryRead = lookup) => ({
     table,
     argumentIndex: 0,
     parameterIndex: 0,
-    rowField: 'recovered_key', terminalColumns: ['phase'],
+    rowField: 'recovered_key',
+    terminalColumns: ['phase'],
     claim: { sql, keyColumn: 'attempt_code', parameterIndex: 0 }
   },
   recoveryRead
@@ -204,5 +205,58 @@ test('an omitted sequence default advances even when the conflicting attempt ins
 });
 
 test('a key-only locking lookup cannot establish the stored terminal outcome', async () => {
-  await assert.rejects(inspectClaim(options(claim, lookup.replace(', phase','')),catalog), /terminal/);
+  await assert.rejects(inspectClaim(options(claim, lookup.replace(', phase', '')), catalog), /terminal/);
+});
+
+test('missing metadata is incomplete while separately observed recovery writes remain violations', async () => {
+  const { attemptEvidence } = await import(pathToFileURL(resolve(tools, 'shared-proof.mjs')));
+  const shared = options(claim),
+    key = shared.recovery.claim;
+  key.site = 'repo.ts:1';
+  key.lookupSite = 'repo.ts:2';
+  const base = { inCallback: true, session: 1, transaction: 1, isolation: 'read committed', rowCount: 1 };
+  const begin = { ...base, command: 'BEGIN', inCallback: false };
+  const insert = {
+    ...base,
+    command: 'INSERT',
+    sql: claim,
+    locations: [key.site],
+    rowCount: 0,
+    claim: { nullParameters: [], parameterMatches: true },
+    completed: 2
+  };
+  const read = {
+    ...base,
+    command: 'SELECT',
+    sql: lookup,
+    locations: [key.lookupSite],
+    dispatch: 3,
+    recovery: { parameterMatches: true, rowMatches: true, rows: 1, terminal: { phase: true } }
+  };
+  async function evidence(events) {
+    const gaps = [],
+      findings = [];
+    await attemptEvidence({
+      events,
+      branch: { id: 'saved' },
+      expectedCount: 0,
+      shared,
+      claimPlan: { nullTests: [] },
+      catalog,
+      ownership: { sites: [] },
+      gap: (x) => gaps.push(x),
+      violation: (x) => findings.push(x)
+    });
+    return { gaps, findings };
+  }
+  const missing = await evidence([begin, { ...insert, isolation: undefined }, read]);
+  assert.ok(missing.gaps.length);
+  assert.deepEqual(missing.findings, []);
+  const mixed = await evidence([
+    begin,
+    insert,
+    { ...base, sql: 'UPDATE', command: 'UPDATE', locations: ['repo.ts:3'] }
+  ]);
+  assert.ok(mixed.gaps.length);
+  assert.ok(mixed.findings.some((v) => v.includes('business write')));
 });

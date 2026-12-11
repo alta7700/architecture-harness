@@ -202,7 +202,7 @@ export async function inspectClaim(shared, catalog) {
   const terminal = required.map((name) => {
     const matches = lookup.targetList.filter((v) => column(v.ResTarget.val) === name);
     requireFact(matches.length === 1, 'locking lookup omits terminal column ' + name);
-    return { column: name, field: matches[0].ResTarget.name ?? name };
+    return { column: name, field: matches[0].ResTarget.name ?? name, type: known.get(name).type };
   });
   return { nullTests, terminal };
 }

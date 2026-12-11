@@ -240,6 +240,8 @@ export async function checkTransactions({
         'type=volume,src=' + volume + ',dst=/db,readonly',
         '--mount',
         'type=bind,src=' + fileURLToPath(new URL(worker, import.meta.url)) + ',dst=/worker.mjs,readonly',
+        ...(worker === './shared-transaction-worker.mjs' ? ['--mount',
+          'type=bind,src=' + fileURLToPath(new URL('./terminal-evidence.mjs', import.meta.url)) + ',dst=/terminal-evidence.mjs,readonly'] : []),
         image,
         'node',
         '--disable-warning=ExperimentalWarning',
