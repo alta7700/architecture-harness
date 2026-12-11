@@ -26,7 +26,7 @@ export function attemptRepository(sql: SqlSession) {
     },
     async save(amount: number) {
       const result = await sql.query(
-        "INSERT INTO public.orders (status, amount) VALUES ('PLACED', $1) RETURNING order_number, created_at, status, amount",
+        "INSERT INTO public.orders (created_at, status, amount) VALUES (CURRENT_TIMESTAMP, 'PLACED', $1) RETURNING order_number, created_at, status, amount",
         [amount]
       );
       return result.rows[0] as OrderRow;

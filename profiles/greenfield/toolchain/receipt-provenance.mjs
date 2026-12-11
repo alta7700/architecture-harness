@@ -258,7 +258,21 @@ export async function inspectReceiptSources(shared, catalog, ownership) {
   );
   return { projections, census, sites, inventory: ownership.sites };
 }
-export function checkSnapshot(snap, runId, stage, plan, gap) {
+function lossless(value, type) {
+  if (type === 'bigint') return decimalInt8(value);
+  if (type === 'timestamp with time zone') return Boolean(receiptInstant(value));
+  if (type === 'boolean') return typeof value === 'boolean';
+  if (type === 'smallint' || type === 'integer') {
+    const limit = type === 'smallint' ? 32768 : 2147483648;
+    return (
+      (Number.isSafeInteger(value) || decimalInt8(value)) &&
+      Number(value) >= -limit &&
+      Number(value) < limit
+    );
+  }
+  return typeof value === 'string';
+}
+export function checkSnapshot(snap, runId, stage, plan, gap, { expectedState, violation } = {}) {
   const { digest, ...facts } = snap ?? {};
   if (
     facts.runId !== runId ||
@@ -278,36 +292,28 @@ export function checkSnapshot(snap, runId, stage, plan, gap) {
   const reliable = {};
   for (const [table, { names, types }] of Object.entries(plan.projections)) {
     const rows = facts.tables[table];
-    if (
-      !Array.isArray(rows) ||
-      rows.some(
+    const completeRows = (list, columns, nullable) =>
+      Array.isArray(list) &&
+      list.every(
         (r) =>
-          !r ||
-          !same(Object.keys(r).sort(), [...names].sort()) ||
-          names.some(
-            (n) =>
-              r[n] !== null &&
-              ((types[n] === 'bigint' && !decimalInt8(r[n])) ||
-                (types[n] === 'timestamp with time zone' && !receiptInstant(r[n])))
-          )
-      )
-    ) {
+          r &&
+          same(Object.keys(r).sort(), [...columns].sort()) &&
+          columns.every((n) => (nullable && r[n] === null) || lossless(r[n], types[n]))
+      );
+    const keys = plan.census[table];
+    const whole = facts.census[table];
+    const ids = (list) => list.map((r) => JSON.stringify(keys.map((k) => r[k]))).sort();
+    const completeCensus =
+      keys && completeRows(whole, keys, false) && new Set(ids(whole)).size === whole.length;
+    if (completeCensus && expectedState?.[table] && whole.length !== expectedState[table].length)
+      violation('Observed census has the wrong row count for ' + table);
+    if (!completeRows(rows, names, true)) {
       gap('Missing lossless projected columns in ' + table);
       continue;
     }
-    const keys = plan.census[table];
-    if (keys) {
-      const ids = (list) => list.map((r) => JSON.stringify(keys.map((k) => r[k]))).sort();
-      const whole = facts.census[table];
-      if (
-        !Array.isArray(whole) ||
-        whole.some((r) => !r || !same(Object.keys(r).sort(), [...keys].sort())) ||
-        !same(ids(whole), ids(rows)) ||
-        new Set(ids(whole)).size !== whole.length
-      ) {
-        gap('Incomplete row census for ' + table);
-        continue;
-      }
+    if (keys && (!completeCensus || !same(ids(whole), ids(rows)))) {
+      gap('Incomplete row census for ' + table);
+      continue;
     }
     reliable[table] = rows.map((r) =>
       Object.fromEntries(

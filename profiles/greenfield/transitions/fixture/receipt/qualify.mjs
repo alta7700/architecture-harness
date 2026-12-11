@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { verifyPair } from '../../../astro/join.mjs';
 import { schemaReceipt } from '../../../start/schema.mjs';
@@ -55,7 +58,8 @@ function comparePair(rows, schedule) {
     const orderRows = state['public.orders'].filter((r) => r.order_number === number);
     assert.equal(orderRows.length, 1);
     const order = orderRows[0];
-    assert.ok(BigInt(number) > BigInt(Number.MAX_SAFE_INTEGER));
+    assert.equal(typeof number, 'string');
+    assert.equal(BigInt(number).toString(), number);
     assert.equal(order.status, 'PLACED');
     assert.equal(order.amount, 250);
     for (const table of ['public.customer_orders', 'public.deliveries'])
@@ -109,7 +113,7 @@ export function qualifyReceipt({
     const { digest: _, ...facts } = snapshot;
     snapshot.digest = canonicalDigest(facts);
   }
-  function diagnosis(rows) {
+  function diagnosis(rows, expectedExit) {
     const output = spawnSync(process.execPath, [join(toolRoot, 'postgres-worker.mjs'), 'shared-replay'], {
       encoding: 'utf8',
       input: JSON.stringify({
@@ -119,18 +123,46 @@ export function qualifyReceipt({
         summary: report.evidence.transactions.sharedCommands.find((c) => c.command === commandName)
       })
     });
-    assert.equal(output.status, 2, output.stderr);
+    assert.equal(output.status, expectedExit, output.stderr);
     return JSON.parse(output.stderr.trim().replace(/^Transaction replay failed: /, ''));
   }
-  function reject(label, mutate, confirmed = false) {
+  function reject(label, mutate, expectedExit) {
     const copy = structuredClone(report);
     const changed = rowsOf(copy);
     mutate(changed);
     assert.equal(copy.verdict.exit, 0);
     assert.throws(() => verifyPair(project, base, implementation, app, copy), label);
-    if (confirmed) {
-      const { blocking } = diagnosis(changed);
-      assert.ok(blocking.length, label + ' needs an observed mismatch');
+    if (expectedExit) {
+      const { blocking, gaps } = diagnosis(changed, expectedExit);
+      if (expectedExit === 1) {
+        assert.ok(blocking.length, label + ' needs an observed mismatch');
+        assert.deepEqual(gaps, []);
+      } else {
+        assert.ok(gaps.length, label + ' needs a proof gap');
+        assert.deepEqual(blocking, []);
+      }
+      if (['wrong public timestamp', 'second copy of the A-first schedule'].includes(label)) {
+        const temp = mkdtempSync(join(tmpdir(), 'receipt-join-'));
+        try {
+          const reportPath = join(temp, 'observed.json');
+          writeFileSync(reportPath, JSON.stringify(copy));
+          const joinResult = spawnSync(
+            process.execPath,
+            [
+              fileURLToPath(new URL('../../../astro/join.mjs', import.meta.url)),
+              project,
+              base,
+              implementation,
+              join(receipts, 'application-' + implementation + '.json'),
+              reportPath
+            ],
+            { encoding: 'utf8' }
+          );
+          assert.equal(joinResult.status, expectedExit, joinResult.stderr);
+        } finally {
+          rmSync(temp, { recursive: true, force: true });
+        }
+      }
     }
     rejected.push(label);
   }
@@ -144,18 +176,42 @@ export function qualifyReceipt({
         p.trace.first.value.receipt
       ];
     },
-    true
+    1
   );
-  reject('wrong public timestamp', (rows) => {
-    pair(rows).trace.first.value.receipt.createdAt = '2000-01-01T00:00:00.000Z';
-  });
-  reject('second copy of the A-first schedule', (rows) => {
-    const ab = pair(rows).trace.pair.allocation;
-    pair(rows, 'BA').trace.pair.allocation = { ...structuredClone(ab), order: 'BA' };
-  });
+  reject(
+    'wrong public timestamp',
+    (rows) => {
+      pair(rows).trace.first.value.receipt.createdAt = '2000-01-01T00:00:00.000Z';
+    },
+    1
+  );
+  reject(
+    'second copy of the A-first schedule',
+    (rows) => {
+      const ab = pair(rows).trace.pair.allocation;
+      pair(rows, 'BA').trace.pair.allocation = { ...structuredClone(ab), order: 'BA' };
+    },
+    2
+  );
   reject('missing independent population', (rows) => {
     delete pair(rows).snapshots.after.census;
   });
+  reject(
+    'missing prior committed snapshot',
+    (rows) => {
+      const r = pair(rows);
+      delete r.snapshots.after;
+      delete r.after;
+    },
+    2
+  );
+  reject(
+    'missing initial public receipt',
+    (rows) => {
+      delete pair(rows).trace.first.value;
+    },
+    2
+  );
   reject('snapshot from the other schedule', (rows) => {
     pair(rows).snapshots.after = structuredClone(pair(rows, 'BA').snapshots.after);
   });
@@ -182,7 +238,7 @@ export function qualifyReceipt({
         assert.equal(new Date(order.created_at).toISOString(), retry.trace.value.receipt.createdAt);
       });
     },
-    true
+    1
   );
   reject(
     'retry associates both attempts with the opposite saved orders',
@@ -195,7 +251,7 @@ export function qualifyReceipt({
         [a.order_number, b.order_number] = [b.order_number, a.order_number];
       });
     },
-    true
+    1
   );
   reject(
     'full order inventory contains an unreferenced third order',
@@ -205,14 +261,14 @@ export function qualifyReceipt({
         orders.push({ ...orders[0], order_number: '9223372036854775807' });
       });
     },
-    true
+    1
   );
   // Ask the installed replay worker to distinguish a known wrong receipt and
   // an independent observation gap. Both findings must survive together.
   const mixed = structuredClone(rows);
   pair(mixed).trace.first.value.receipt.createdAt = '2000-01-01T00:00:00.000Z';
   delete pair(mixed, 'BA').snapshots.after.census;
-  const diagnostic = diagnosis(mixed);
+  const diagnostic = diagnosis(mixed, 2);
   assert.ok(diagnostic.gaps.length, 'incomplete population');
   assert.ok(diagnostic.blocking.length, 'observed wrong public timestamp');
   function control(label, path, original, replacement, expected) {

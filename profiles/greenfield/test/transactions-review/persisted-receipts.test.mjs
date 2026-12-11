@@ -10,7 +10,7 @@ const tools = resolve(
   process.env.HARNESS_GREENFIELD_TOOLS ?? fileURLToPath(new URL('../../toolchain', import.meta.url))
 );
 const load = (name) => import(pathToFileURL(resolve(tools, name)));
-const { readSchema } = await load('postgres-schema.mjs');
+const { canonicalDigest, readSchema } = await load('postgres-schema.mjs');
 const { sqlEffects } = await load('sql-effects.mjs');
 const image = 'postgres@sha256:194e55feb2597b1465dbee81cc9fd8d204566cd2eb42c8d22fd6c931a38781b1';
 const attempts = 'public.ticket_attempts';
@@ -157,12 +157,26 @@ test('a filtered snapshot can agree with the receipt while hiding an unreference
     partial.persistedReceipt.census = {
       [tickets]: { sql: 'SELECT number::text AS number FROM public.tickets', keys: ['number'] }
     };
-    const incomplete = checkSnapshot(snapshot(partial), 'membership', 'after', await inspect(partial), (s) =>
-      gaps.push(s)
-    );
+    const partialRows = snapshot(partial);
+    const partialPlan = await inspect(partial);
+    const violations = [];
+    const incomplete = checkSnapshot(partialRows, 'membership', 'after', partialPlan, (s) => gaps.push(s), {
+      expectedState: { ...complete, [tickets]: complete[tickets].filter((r) => r.status === 'issued') },
+      violation: (s) => violations.push(s)
+    });
     assert.ok(gaps.some((s) => /census/i.test(s)));
+    assert.ok(
+      violations.some((s) => /census|surplus|population|cardinality/i.test(s)),
+      'the full primary-key inventory independently proves the surplus ticket'
+    );
     assert.equal(Object.hasOwn(incomplete, tickets), false);
     assert.equal(incomplete[entries].length, 2, 'independently proven child rows survive the census gap');
+    const matchingCount = [];
+    checkSnapshot(partialRows, 'membership', 'after', partialPlan, (s) => matchingCount.push(s), {
+      expectedState: complete,
+      violation: (s) => assert.fail('Unexpected violation for two known keys: ' + s)
+    });
+    assert.ok(matchingCount.some((s) => /census/i.test(s)));
   } finally {
     sql('TRUNCATE public.ticket_entries, public.ticket_attempts, public.tickets RESTART IDENTITY');
   }
@@ -216,6 +230,38 @@ test('row-level security can make an unconditional census incomplete under the o
     sql(
       'ALTER TABLE public.tickets DISABLE ROW LEVEL SECURITY; TRUNCATE public.ticket_entries, public.ticket_attempts, public.tickets RESTART IDENTITY'
     );
+  }
+});
+
+test('only canonical PostgreSQL int8 text is admissible in a portable snapshot', async () => {
+  const { checkSnapshot } = await load('receipt-provenance.mjs');
+  const { receiptSnapshot } = await load('persisted-receipt.mjs');
+  const plan = await inspect();
+  const sample = receiptSnapshot((statement) => sql(statement, 'census_reader'), shared, 'bounds', 'after');
+  const bounds = sql(`SELECT '-9223372036854775808'::bigint::text, '9223372036854775807'::bigint::text,
+    '-0'::bigint::text, pg_input_is_valid('-9223372036854775809','bigint'), pg_input_is_valid('9223372036854775808','bigint')`);
+  assert.equal(bounds, '-9223372036854775808|9223372036854775807|0|f|f');
+  for (const [value, valid] of [
+    ['-9223372036854775808', true],
+    ['9223372036854775807', true],
+    ['0', true],
+    ['-9223372036854775809', false],
+    ['9223372036854775808', false],
+    ['-0', false],
+    ['07', false]
+  ]) {
+    const { digest, ...facts } = structuredClone(sample);
+    facts.tables[attempts] = [{ attempt_key: 'A', number: value }];
+    const gaps = [];
+    const checked = checkSnapshot(
+      { ...facts, digest: canonicalDigest(facts) },
+      'bounds',
+      'after',
+      plan,
+      (g) => gaps.push(g)
+    );
+    assert.equal(Object.hasOwn(checked, attempts), valid, value);
+    assert.equal(gaps.length === 0, valid, value);
   }
 });
 

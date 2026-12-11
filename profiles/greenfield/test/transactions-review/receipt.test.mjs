@@ -39,6 +39,7 @@ before(async () => {
   [first, second, observer] = Array.from({ length: 3 }, () => new Client({ connectionString: url.href }));
   await Promise.all([first, second, observer].map((c) => c.connect()));
   await first.query(receiptTrial.sql);
+  await first.query('ALTER SEQUENCE public.orders_order_number_seq START WITH 9007199254740993');
   await observer.query('SET default_transaction_read_only = on');
 });
 after(async () => {

@@ -176,6 +176,10 @@ export function orderResolver(shared, snapshot, gap, violation) {
     if (marker(v)) {
       const row = find(v.$order);
       if (!row) return unknown;
+      if (row[p[v.field]] === null) {
+        violation('Persisted order has a null '+v.field+' for '+v.$order);
+        return unknown;
+      }
       const out = receiptValue(row[p[v.field]], v.field, v.as);
       if (out === undefined) gap('Missing lossless ' + v.field + ' for ' + v.$order);
       return out ?? unknown;

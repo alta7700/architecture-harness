@@ -351,7 +351,9 @@ export async function verifyShared({
     }
     const result = run({ mode, branch, specs, runId, terminal: claimPlan?.terminal, ...extra });
     const afterFact = p ? read(runId, 'after') : null;
-    const after = p ? checkSnapshot(afterFact, runId, 'after', receiptPlan, gap) : read();
+    const after = p
+      ? checkSnapshot(afterFact, runId, 'after', receiptPlan, gap, { expectedState, violation })
+      : read();
     const previous = previousState;
     previousState = after;
     // A replay's reference comes from the previously committed population.
