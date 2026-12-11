@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { closeSync, mkdtempSync, openSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -114,17 +114,35 @@ export function qualifyReceipt({
     snapshot.digest = canonicalDigest(facts);
   }
   function diagnosis(rows, expectedExit) {
-    const output = spawnSync(process.execPath, [join(toolRoot, 'postgres-worker.mjs'), 'shared-replay'], {
-      encoding: 'utf8',
-      input: JSON.stringify({
-        plan: command.proof,
-        catalog: report.evidence.transactions.schemaTransition.schema.catalog,
-        rows,
-        summary: report.evidence.transactions.sharedCommands.find((c) => c.command === commandName)
-      })
-    });
-    assert.equal(output.status, expectedExit, output.stderr);
-    return JSON.parse(output.stderr.trim().replace(/^Transaction replay failed: /, ''));
+    const dir = mkdtempSync(join(tmpdir(), 'receipt-replay-'));
+    const path = join(dir, 'input.json');
+    let input;
+    try {
+      writeFileSync(
+        path,
+        JSON.stringify({
+          plan: command.proof,
+          catalog: report.evidence.transactions.schemaTransition.schema.catalog,
+          rows,
+          summary: report.evidence.transactions.sharedCommands.find((c) => c.command === commandName)
+        })
+      );
+      // Reopen at byte zero. A regular descriptor avoids synchronous pipe
+      // backpressure between Node's spawnSync and the worker reading stdin.
+      input = openSync(path, 'r');
+      const output = spawnSync(process.execPath, [join(toolRoot, 'postgres-worker.mjs'), 'shared-replay'], {
+        stdio: [input, 'pipe', 'pipe'],
+        encoding: 'utf8',
+        timeout: 60000,
+        maxBuffer: 8 * 1024 * 1024
+      });
+      if (output.error) throw output.error;
+      assert.equal(output.status, expectedExit, output.stderr);
+      return JSON.parse(output.stderr.trim().replace(/^Transaction replay failed: /, ''));
+    } finally {
+      if (input !== undefined) closeSync(input);
+      rmSync(dir, { recursive: true, force: true });
+    }
   }
   function reject(label, mutate, expectedExit) {
     const copy = structuredClone(report);
