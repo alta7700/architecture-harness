@@ -1,7 +1,7 @@
 import { parse } from 'libpg-query';
 import { isDeepStrictEqual as same } from 'node:util';
 import { canonicalDigest } from './postgres-schema.mjs';
-import { receiptInstant } from './persisted-receipt.mjs';
+import { decimalInt8, receiptInstant } from './persisted-receipt.mjs';
 
 const ints = ['smallint', 'integer', 'bigint'];
 const relation = (r) => r && r.schemaname + '.' + r.relname;
@@ -256,7 +256,7 @@ export async function inspectReceiptSources(shared, catalog, ownership) {
     ),
     'allocation source site'
   );
-  return { projections, census, sites };
+  return { projections, census, sites, inventory: ownership.sites };
 }
 export function checkSnapshot(snap, runId, stage, plan, gap) {
   const { digest, ...facts } = snap ?? {};
@@ -287,7 +287,7 @@ export function checkSnapshot(snap, runId, stage, plan, gap) {
           names.some(
             (n) =>
               r[n] !== null &&
-              ((types[n] === 'bigint' && !(typeof r[n] === 'string' && /^-?(0|[1-9]\d*)$/.test(r[n]))) ||
+              ((types[n] === 'bigint' && !decimalInt8(r[n])) ||
                 (types[n] === 'timestamp with time zone' && !receiptInstant(r[n])))
           )
       )
@@ -324,7 +324,14 @@ export function checkGeneration(events, plan, p, row, expected, gap, violation) 
   let inserts = 0;
   for (const e of events) {
     const site = plan.sites.find((s) => s.sql === e.sql && e.locations.includes(s.location));
-    if (!site) continue;
+    if (!site) {
+      if (
+        ['INSERT', 'UPDATE', 'DELETE', 'MERGE'].includes(e.command) &&
+        !plan.inventory.some((s) => s.sql === e.sql && e.locations.includes(s.location))
+      )
+        gap('Unattributed write before the committed observation');
+      continue;
+    }
     if (site.kind === 'overwrite' && e.rowCount > 0)
       violation('Database-generated order field overwritten');
     else if (site.kind === 'unknown' || (site.kind === 'overwrite' && !Number.isSafeInteger(e.rowCount)))
@@ -344,7 +351,7 @@ export function checkGeneration(events, plan, p, row, expected, gap, violation) 
       site.sql !== p.allocation.sql
     )
       gap('Unresolved allocation provenance');
-    if (!site.generator.returnsNumber || !e.allocation?.number || e.rowCount !== 1)
+    if (!site.generator.returnsNumber || !decimalInt8(e.allocation?.number) || e.rowCount !== 1)
       gap('Missing allocated order identity');
     else if (row && String(row[p.number]) !== e.allocation.number)
       violation('Allocated order differs from saved attempt');

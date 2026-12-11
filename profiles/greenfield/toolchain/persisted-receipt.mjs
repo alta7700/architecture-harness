@@ -8,6 +8,11 @@ const unknown = Symbol('unobserved value');
 const exactInstant = Symbol('exact timestamp');
 const record = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const marker = (v) => record(v) && Object.hasOwn(v, '$order');
+export function decimalInt8(value) {
+  if (typeof value !== 'string' || value.length > 20 || !/^(?:0|-?[1-9]\d*)$/.test(value)) return false;
+  const n = BigInt(value);
+  return n >= -(1n << 63n) && n < 1n << 63n;
+}
 function requireFact(ok, reason) {
   if (!ok) throw Error('Invalid persisted receipt binding: ' + reason);
 }
@@ -21,7 +26,7 @@ export function validateReceiptBinding(shared) {
   qualifiedName(p.table);
   const claim = shared.recovery?.claim;
   requireFact(claim && shared.recovery.terminalColumns.includes(p.reference), 'saved reference');
-  requireFact(['identity', 'sha256-utf8-hex'].includes(p.keyEncoding), 'key encoding');
+  requireFact(['identity', 'sha256-utf8-hex'].includes(p.keyEncoding ?? 'identity'), 'key encoding');
   requireFact(
     [p.reference, ...fields.map((f) => p[f])].every((v) => typeof v === 'string' && identifier.test(v)),
     'physical columns'
@@ -88,8 +93,7 @@ export function validateReceiptBinding(shared) {
           row[p.createdAt].as === 'exact' &&
           typeof row[p.status] === 'string' &&
           row[p.status].length &&
-          (Number.isSafeInteger(row[p.amount]) ||
-            (typeof row[p.amount] === 'string' && /^-?(0|[1-9]\d*)$/.test(row[p.amount]))),
+          (Number.isSafeInteger(row[p.amount]) || decimalInt8(row[p.amount])),
         'expected generated time and literal business status/amount'
       );
     }
@@ -137,8 +141,7 @@ export function receiptValue(value, field, as) {
     if (as === 'utc-ms') return instant.slice(0, -4) + 'Z';
     if (as === 'exact') return { [exactInstant]: instant };
   } else if (field === 'number' || field === 'amount') {
-    if (!(Number.isSafeInteger(value) || (typeof value === 'string' && /^-?(0|[1-9]\d*)$/.test(value))))
-      return;
+    if (!(Number.isSafeInteger(value) || decimalInt8(value))) return;
     if (as === 'safe-integer') return Number.isSafeInteger(Number(value)) ? Number(value) : undefined;
     if (as === 'text') return String(value);
     if (as === 'exact') return value;

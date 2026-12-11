@@ -241,7 +241,7 @@ export function commandReferences(
       const receipt = recipe.persistedReceipt;
       const owner = actors.find((p) => p.owner === command.owner && p.writes?.includes(receipt?.table));
       if (!recovery?.claim || !owner || !siteIn(receipt?.allocation?.site, owner) ||
-          typeof receipt.allocation.sql !== 'string' || !['identity', 'sha256-utf8-hex'].includes(receipt.keyEncoding) ||
+          typeof receipt.allocation.sql !== 'string' || !['identity', 'sha256-utf8-hex'].includes(receipt.keyEncoding ?? 'identity') ||
           !['number', 'createdAt', 'status', 'amount', 'reference'].every((k) =>
             typeof receipt[k] === 'string' && /^[a-z_][a-z0-9_]*$/.test(receipt[k])) ||
           !recovery.terminalColumns?.includes(receipt.reference))
