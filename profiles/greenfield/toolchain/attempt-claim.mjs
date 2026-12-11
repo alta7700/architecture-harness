@@ -191,7 +191,20 @@ export async function inspectClaim(shared, catalog) {
       where.rexpr?.ParamRef?.number === recovery.parameterIndex + 1,
     'unbound locking key lookup'
   );
-  return { nullTests };
+  const required = recovery.terminalColumns;
+  requireFact(
+    Array.isArray(required) &&
+      required.length &&
+      new Set(required).size === required.length &&
+      required.every((k) => known.has(k) && k !== claim.keyColumn),
+    'missing protected terminal columns'
+  );
+  const terminal = required.map((name) => {
+    const matches = lookup.targetList.filter((v) => column(v.ResTarget.val) === name);
+    requireFact(matches.length === 1, 'locking lookup omits terminal column ' + name);
+    return { column: name, field: matches[0].ResTarget.name ?? name };
+  });
+  return { nullTests, terminal };
 }
 
 function simplePredicate(node, columns) {

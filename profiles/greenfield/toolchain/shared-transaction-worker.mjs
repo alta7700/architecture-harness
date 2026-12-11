@@ -1,4 +1,5 @@
 import { createHmac, randomBytes } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import { fork } from 'node:child_process';
 import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
@@ -51,7 +52,8 @@ function label(index, key) {
   if (!index.has(key)) index.set(key, index.size + 1);
   return index.get(key);
 }
-let inCallback = false,
+let publicInvocation = false,
+  inCallback = false,
   checkingExpiry = false,
   injected = false,
   committed = false,
@@ -115,14 +117,18 @@ Pool.prototype.query = function (...args) {
 // sources on that connection too, so we can attribute a confirmed escape.
 Client.prototype.query = function (...args) {
   const locations = [...new Set([...(origin.getStore() ?? []), ...sourceLocations()])];
-  if (controlledClients.has(this) || !locations.length || (!inCallback && !checkingExpiry))
+  if (
+    controlledClients.has(this) ||
+    !locations.length ||
+    (!publicInvocation && !inCallback && !checkingExpiry)
+  )
     return actualQuery.apply(this, args);
   const event = {
     sql: args[0]?.text ?? args[0],
     locations,
     inCallback,
     bypassedRunner: true,
-    session: label(sessions, this.processID)
+    session: pairClient ? this.processID : label(sessions, this.processID)
   };
   record(event);
   const capture = (result) => {
@@ -205,7 +211,22 @@ const poolAdapter = {
             .digest('hex');
         }
         if (isLookup && result.command === 'SELECT' && Array.isArray(result.rows)) {
+          const saved = branch.state[recovery.table]?.find(
+            (r) => recovery.claim && r[recovery.claim.keyColumn] === identity
+          );
+          const terminal =
+            request.terminal &&
+            Object.fromEntries(
+              request.terminal.map(({ column, field }) => [
+                column,
+                !!saved &&
+                  result.rows.length === 1 &&
+                  Object.hasOwn(result.rows[0], field) &&
+                  isDeepStrictEqual(result.rows[0][field], saved[column])
+              ])
+            );
           event.recovery = {
+            ...(terminal ? { terminal } : {}),
             parameterMatches,
             rows: result.rows.length,
             rowMatches: result.rows.length === 1 && result.rows[0][recovery.rowField] === identity
@@ -215,8 +236,8 @@ const poolAdapter = {
           const {
             rows: [row]
           } = await client.query(observe);
-          event.transaction = label(ids, row.xid);
-          event.session = label(sessions, client.processID);
+          event.transaction = pairClient ? row.xid : label(ids, row.xid);
+          event.session = pairClient ? client.processID : label(sessions, client.processID);
           event.isolation = row.isolation;
         }
         if (mode === 'conflict-commandFirst' && inCallback && sql === conflict.at && !attempt) {
@@ -310,13 +331,32 @@ async function concurrentCommands() {
         secondBarrier: { site: b.site, dispatch: b.dispatch }
       };
       second.child.send('continue');
-      if (!readers) pair.waited = await observesWait(b.pid, a.pid);
+      const backends = new Map(),
+        transactions = new Map();
+      pair.firstBarrier.session = label(backends, a.pid);
+      pair.secondBarrier.session = label(backends, b.pid);
+      if (!readers) {
+        pair.waited = await observesWait(b.pid, a.pid);
+        if (pair.waited) {
+          const { rows } = await lockObserver.query(
+            'SELECT $1::integer AS blocked, unnest(pg_blocking_pids($1)) AS holder',
+            [b.pid]
+          );
+          pair.blockers = rows.map((r) => ({
+            blocked: label(backends, r.blocked),
+            holder: label(backends, r.holder),
+            dispatch: b.dispatch
+          }));
+        }
+      }
       first.child.send(mode === 'race-rollback' ? 'rollback' : 'continue');
       const [left, right] = await Promise.all([first.done, second.done]);
       const selections = new Map();
       for (const trace of [left, right])
         for (const event of trace.events ?? []) {
           if (event.selection) event.selection = label(selections, event.selection);
+          if (event.session) event.session = label(backends, event.session);
+          if (event.transaction) event.transaction = label(transactions, event.transaction);
         }
       return { pair, first: left, second: right };
     }
@@ -419,11 +459,14 @@ try {
       });
       expiry = { during: completion ? await completion : null, after: await probeRetained() };
     } else {
-      const owner = (await bound(command.entry))(controlled);
+      publicInvocation = true;
       try {
+        const owner = (await bound(command.entry))(controlled);
         value = await owner[command.operation](...branch.arguments);
       } catch (err) {
         if (!(injected && ['before-commit', 'fault', 'pair-client'].includes(mode))) throw err;
+      } finally {
+        publicInvocation = false;
       }
       if (pending) await pending;
     }

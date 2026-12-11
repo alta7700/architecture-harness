@@ -271,6 +271,15 @@ export async function verifyShared({
     inspection ?? (await inspectCommand(command, recipe, ownership, publicEntries, files));
   const extended = optedIn(command, recipe);
   const claimPlan = recipe.shared.recovery.claim ? await inspectClaim(recipe.shared, catalog) : null;
+  if (claimPlan) {
+    const recovery = recipe.shared.recovery;
+    for (const b of committed) {
+      const key = b.arguments[recovery.argumentIndex];
+      const saved = b.state[recovery.table]?.filter((row) => row[recovery.claim.keyColumn] === key);
+      if (saved?.length !== 1 || !recovery.terminalColumns.every((k) => Object.hasOwn(saved[0], k)))
+        throw Error('Missing independently observable terminal row for ' + b.id);
+    }
+  }
   for (const p of specs) {
     if (p.access === 'read')
       for (const site of ownership.sites.filter(
@@ -317,7 +326,7 @@ export async function verifyShared({
           fault: extra.faultOwner ?? null
         })
       : undefined;
-    const result = run({ mode, branch, specs, runId, ...extra });
+    const result = run({ mode, branch, specs, runId, terminal: claimPlan?.terminal, ...extra });
     const after = read();
     observed.push({
       command: id,

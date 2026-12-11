@@ -4,6 +4,8 @@ import { createHash, randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
+import { orderTrial } from './fixture/order/trial.mjs';
+import { qualifyOrder } from './fixture/order/qualify.mjs';
 import { makeProject } from './project.mjs';
 import { closeTransition } from './history.mjs';
 import { verifyPair } from '../astro/join.mjs';
@@ -11,8 +13,14 @@ import { schemaReceipt } from '../start/schema.mjs';
 import { git, json, root } from '../../../scripts/history.mjs';
 
 const { values } = parseArgs({
-  options: { out: { type: 'string' }, checker: { type: 'string' }, 'prepare-only': { type: 'boolean' } }
+  options: {
+    out: { type: 'string' },
+    checker: { type: 'string' },
+    scenario: { type: 'string', default: 'enrollment' },
+    'prepare-only': { type: 'boolean' }
+  }
 });
+assert.ok(['order', 'enrollment'].includes(values.scenario), 'Unknown trial scenario');
 const checker = resolve(values.checker),
   out = resolve(values.out),
   project = join(out, 'consumer'),
@@ -33,7 +41,7 @@ function database(label) {
 mkdirSync(receipts, { recursive: true });
 process.env.HARNESS_CHECKER = checker;
 process.env.HARNESS_GREENFIELD_TOOLS = join(checker, 'node_modules/architecture-harness-greenfield-tools');
-function run(stage, base, head, change, directory = project) {
+function run(stage, base, head, change, directory = project, expectedExit = 0) {
   const args = stage === 'baseline' || stage === 'check' ? ['check'] : ['gate', stage];
   args.push('--base', base, '--head', head, '--format', 'json');
   if (change) args.push('--change', change);
@@ -44,7 +52,12 @@ function run(stage, base, head, change, directory = project) {
   });
   const report = JSON.parse(result.stdout);
   json(receipts, stage + '-' + head + '.json', report);
-  assert.equal(result.status, 0, JSON.stringify(report.verdict) + ' ' + result.stderr.slice(-2500));
+  assert.equal(report.verdict.exit, result.status);
+  assert.equal(
+    result.status,
+    expectedExit,
+    JSON.stringify(report.verdict) + ' ' + result.stderr.slice(-2500)
+  );
   return report;
 }
 function application(base, head, directory, full = false) {
@@ -77,22 +90,28 @@ function application(base, head, directory, full = false) {
   );
   return report;
 }
-try {
+async function rehearse() {
   let inputs;
   const stateFile = join(out, 'history.json');
   if (!existsSync(stateFile)) {
-    inputs = await makeProject({ project, checker, designDatabase: database('design') });
+    inputs = await makeProject({
+      project,
+      checker,
+      designDatabase: database('design'),
+      trial: values.scenario === 'order' ? orderTrial : undefined
+    });
     json(out, 'history.json', inputs);
   } else inputs = JSON.parse(readFileSync(stateFile));
   const { baseline, authorization, implementation } = inputs;
   const { base, change } = authorization;
+  assert.equal(change, values.scenario === 'order' ? 'place-order' : 'confirm-enrollment');
   if (!values['prepare-only']) {
     const original = database('baseline');
     process.env.HARNESS_POSTGRES_URL = original;
     schemaReceipt('prepare', project, base, base);
-    run('baseline', baseline, baseline, null);
+    if (values.scenario !== 'order') run('baseline', baseline, baseline, null);
     run('baseline', base, base, null);
-    run('apply', base, base, change);
+    if (values.scenario !== 'order') run('apply', base, base, change);
     const migrated = database('architecture');
     process.env.HARNESS_POSTGRES_URL = migrated;
     schemaReceipt('prepare', project, base, implementation);
@@ -100,6 +119,12 @@ try {
     const app = application(base, implementation, project);
     const joined = verifyPair(project, base, implementation, app, report);
     json(receipts, 'candidate-join.json', joined);
+    if (values.scenario === 'order') {
+      process.env.HARNESS_POSTGRES_URL = migrated;
+      qualifyOrder({ project, checker, base, implementation, change, report, app, run, receipts });
+      console.log(JSON.stringify({ base, implementation, receipts }));
+      return;
+    }
     for (const [label, mutate] of Object.entries({
       'wrong history': (v) => {
         v.database.applied = [];
@@ -215,6 +240,9 @@ try {
     assert.equal(git(control, 'rev-parse', ref), d.decision);
     console.log(JSON.stringify({ base, implementation, archive: d.archive, decision: d.decision, receipts }));
   }
+}
+try {
+  await rehearse();
 } finally {
   for (const name of dbs.reverse()) admin('DROP DATABASE ' + name + ' WITH (FORCE)');
 }

@@ -96,6 +96,15 @@ export async function attemptEvidence({
       gap('Unresolved additional unique conflict arbiter');
   }
   if (expectedCount !== 0) return;
+  const terminal = lookup.recovery?.terminal;
+  if (
+    !terminal ||
+    !same(Object.keys(terminal).sort(), [...recovery.terminalColumns].sort()) ||
+    !Object.values(terminal).every((v) => typeof v === 'boolean')
+  )
+    gap('Missing bound terminal row evidence');
+  else if (Object.values(terminal).some((v) => !v))
+    violation('Locking lookup returned the wrong terminal state');
   for (const e of events) {
     if (
       [insert, lookup].includes(e) ||
@@ -138,6 +147,26 @@ export function pairOutcome({ trace, mode, first, second, shared, specs, gap, vi
     (!isReaders && trace.pair.waited !== true)
   )
     gap('Missing concurrent backend and barrier evidence for ' + mode);
+  const firstSession = trace.pair?.firstBarrier?.session,
+    secondSession = trace.pair?.secondBarrier?.session;
+  if (
+    !firstSession ||
+    !secondSession ||
+    firstSession === secondSession ||
+    (!isReaders &&
+      !trace.pair?.blockers?.some(
+        (row) =>
+          row.blocked === secondSession &&
+          row.holder === firstSession &&
+          row.dispatch === trace.pair.secondBarrier.dispatch
+      ))
+  )
+    gap('Missing observed pair holder and waiter identities');
+  if (
+    trace.first?.events?.find((e) => e.command === 'BEGIN')?.transaction ===
+    trace.second?.events?.find((e) => e.command === 'BEGIN')?.transaction
+  )
+    gap('Missing distinct concurrent transactions');
   for (const [side, branch] of [
     ['first', first],
     ['second', second]
@@ -153,6 +182,8 @@ export function pairOutcome({ trace, mode, first, second, shared, specs, gap, vi
     if (
       !barrier ||
       !barrier.inCallback ||
+      barrier.session !== at.session ||
+      barrier.session !== tx?.session ||
       (!isReaders && (barrier.sql !== binding.sql || at.site !== binding.site))
     )
       gap('Missing bound barrier statement for ' + side);

@@ -146,7 +146,7 @@ function preserveCatalog(before: unknown, after: unknown) {
     } else if (!equal(values, proposed)) fail('Existing catalog changed: ' + key);
   }
 }
-function commandReferences(
+export function commandReferences(
   command: any,
   policy: Policy,
   owners: Record<string, string[]>,
@@ -184,6 +184,13 @@ function commandReferences(
     command.preconditions.some((table: string) => !Object.hasOwn(owners, table))
   )
     fail('Unresolved participant or mutable precondition: ' + key);
+  if (
+    command.participants &&
+    (actors.length < 2 ||
+      new Set(actors.map((p) => p.owner)).size !== actors.length ||
+      new Set(actors.map((p) => p.operation)).size !== actors.length)
+  )
+    fail('Expected distinct participant owners and operations: ' + key);
   for (const actor of actors) {
     const ctx = policy.contexts[actor.owner];
     const reader = actor.access === 'read';
@@ -235,6 +242,11 @@ function commandReferences(
       const actor = actors.find((p) => p.owner === claim?.owner && p.writes?.includes(recovery.table));
       if (
         !actor ||
+        !Array.isArray(recovery.terminalColumns) ||
+        !recovery.terminalColumns.length ||
+        recovery.terminalColumns.some(
+          (c: unknown) => typeof c !== 'string' || !/^[a-z_][a-z0-9_]*$/.test(c) || c === claim.keyColumn
+        ) ||
         command.isolation !== 'read committed' ||
         !siteIn(claim.site, actor) ||
         !siteIn(claim.lookupSite, actor) ||
