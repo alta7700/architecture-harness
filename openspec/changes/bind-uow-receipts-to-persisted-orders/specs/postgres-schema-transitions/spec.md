@@ -9,10 +9,20 @@ For an opted-in shared command the installed checker and CI join SHALL verify ea
 - **WHEN** two distinct attempts hold compatible locks, create orders and obtain database-assigned numbers and times in either allocation order
 - **THEN** each receipt matches the number, creation time, status and amount of the order linked to its own attempt. There are exactly two distinct orders and the expected related rows. The order of rows in an observer result does not affect the association.
 
+#### Scenario: Allocation order and row membership need independent evidence
+
+- **WHEN** a trial claims both allocation orders or reports all persisted orders and related rows
+- **THEN** the checker requires a distinct cross-client witness of the bound allocation for each order and a complete independently observed table inventory. Two recordings of the same order or only a filtered projection give incomplete evidence. A surplus row visible in the complete inventory is a violation.
+
 #### Scenario: The receipt belongs to a different attempt or contains the wrong value
 
 - **WHEN** a complete trial swaps receipts, alters the public creation time, or changes the persisted and returned amount together away from its approved value
 - **THEN** the checker records a violation for the affected expectation even when the row counts and the set of allocated numbers are correct.
+
+#### Scenario: A fixed value replaces a database-generated field
+
+- **WHEN** a column has an approved generator but a confirmed execution supplies a fixed creation time or order number, or replaces the generated value before commit
+- **THEN** the checker records a violation even if the public receipt matches the stored row. If it cannot establish which generator or write produced the field, verification is incomplete.
 
 #### Scenario: A retry returns the original order once
 
