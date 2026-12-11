@@ -345,9 +345,66 @@ export async function verifyShared({
       ...(extra.faultOwner ? { faultOwner: extra.faultOwner } : {}),
       ...(extra.table ? { table: extra.table } : {})
     });
+    // A worker can record completed statements and then fail before the next
+    // required observation. Keep those findings alongside the coverage gap.
+    function attributable(trace, identity) {
+      return (trace?.events ?? []).filter(
+        (e) => e.runId === identity && typeof e.command === 'string' && Array.isArray(e.locations)
+      );
+    }
+    async function partial(trace, identity, replayBranch) {
+      const events = attributable(trace, identity);
+      const begin = events.find((e) => e.command === 'BEGIN');
+      for (const e of events) {
+        if (e.inCallback || e.bypassedRunner || e === begin)
+          observedScope(e, begin, command.isolation, gap, violation);
+        if (
+          (['INSERT', 'UPDATE', 'DELETE', 'MERGE'].includes(e.command) ||
+            (e.command === 'SELECT' &&
+              ownership.sites.some(
+                (s) => e.locations.includes(s.location) && s.sql === e.sql && s.effects.length
+              ))) &&
+          specs.some((p) => p.access === 'read' && e.locations.some((l) => inside(l, p.publicOperation)))
+        )
+          violation('Write dispatched by read-only port');
+      }
+      if (Object.hasOwn(trace ?? {}, 'value')) {
+        const response =
+          replayBranch?.replayResult ?? (mode === 'branch' ? branch.result : extra.expected?.result);
+        if (response !== undefined && !isDeepStrictEqual(trace.value, response))
+          violation('Unexpected public result in incomplete ' + mode);
+      }
+      if (claimPlan && replayBranch)
+        await attemptEvidence({
+          events,
+          branch: replayBranch,
+          expectedCount: 0,
+          shared: recipe.shared,
+          claimPlan,
+          catalog,
+          ownership,
+          gap,
+          violation
+        });
+    }
+    if (mode === 'retry' && !isDeepStrictEqual(before, expectedState))
+      gap('Missing independently observed committed state before retry');
     if (result.failure) {
-      if (['fault', 'before-commit', 'late'].includes(mode) && !isDeepStrictEqual(after, expectedState))
+      if (
+        (['fault', 'before-commit', 'late'].includes(mode) && !isDeepStrictEqual(after, expectedState)) ||
+        (mode === 'retry' && !isDeepStrictEqual(before, after))
+      )
         violation(mode + ' persisted an unexpected branch outcome');
+      if (extended) {
+        await partial(result, runId, mode === 'retry' ? branch : null);
+        for (const side of ['first', 'second'])
+          if (result[side])
+            await partial(
+              result[side],
+              runId + '/' + side,
+              mode === 'race-commit' && side === 'second' ? branch : null
+            );
+      }
       gap(mode + ': ' + result.failure);
       return;
     }
@@ -371,7 +428,13 @@ export async function verifyShared({
         ['second', second]
       ]) {
         const events = result[side]?.events;
-        if (orderedEvents(result[side] ?? {}, runId + '/' + side, gap) && claimPlan) {
+        if (!orderedEvents(result[side] ?? {}, runId + '/' + side, gap) || result[side]?.failure) {
+          await partial(
+            result[side],
+            runId + '/' + side,
+            mode === 'race-commit' && side === 'second' ? b : null
+          );
+        } else if (claimPlan) {
           if (side === 'first' && mode === 'race-rollback') {
             if (
               !events.some(
@@ -419,21 +482,7 @@ export async function verifyShared({
     }
     const statements = result.events;
     if (extended && !orderedEvents(result, runId, gap)) {
-      for (const e of statements ?? [])
-        if (e.runId === runId && e.bypassedRunner)
-          violation('Unexpected participant session, transaction or isolation in ' + mode);
-      if (claimPlan && mode === 'retry')
-        await attemptEvidence({
-          events: (statements ?? []).filter((e) => e.runId === runId),
-          branch,
-          expectedCount: 0,
-          shared: recipe.shared,
-          claimPlan,
-          catalog,
-          ownership,
-          gap,
-          violation
-        });
+      await partial(result, runId, mode === 'retry' ? branch : null);
       return;
     }
     if (claimPlan && (mode === 'retry' || (mode === 'branch' && committed.some((b) => b.id === branch.id))))
@@ -450,6 +499,7 @@ export async function verifyShared({
       });
     const begin = statements.find((s) => s.command === 'BEGIN');
     if (!begin?.transaction || !begin.session) {
+      if (extended) await partial(result, runId, mode === 'retry' ? branch : null);
       gap('Missing observed active transaction for ' + mode);
       return;
     }

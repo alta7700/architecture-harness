@@ -260,3 +260,49 @@ test('missing metadata is incomplete while separately observed recovery writes r
   assert.ok(mixed.gaps.length);
   assert.ok(mixed.findings.some((v) => v.includes('business write')));
 });
+
+test('all observed claims and write-capable reads retain their findings on incomplete recovery', async () => {
+  const { attemptEvidence } = await import(pathToFileURL(resolve(tools, 'shared-proof.mjs')));
+  const shared = options(claim),
+    key = shared.recovery.claim;
+  key.site = 'repo.ts:1';
+  key.lookupSite = 'repo.ts:2';
+  const base = { inCallback: true, session: 1, transaction: 1, isolation: 'read committed' };
+  const insert = {
+    ...base,
+    sql: claim,
+    command: 'INSERT',
+    locations: [key.site],
+    rowCount: 0,
+    claim: { nullParameters: [], parameterMatches: true }
+  };
+  const site = {
+    sql: 'WITH changed AS (UPDATE public.hold_attempts SET phase = phase RETURNING phase) SELECT phase FROM changed',
+    location: 'repo.ts:5',
+    effects: [{ action: 'update', table }]
+  };
+  const findings = [],
+    gaps = [];
+  await attemptEvidence({
+    events: [
+      { ...base, command: 'BEGIN' },
+      insert,
+      { ...insert, rowCount: 1, claim: { nullParameters: [], parameterMatches: false } },
+      { ...base, sql: site.sql, command: 'SELECT', locations: [site.location] }
+    ],
+    branch: { id: 'replay' },
+    expectedCount: 0,
+    shared,
+    claimPlan: { nullTests: [] },
+    catalog,
+    ownership: { sites: [site] },
+    gap: (v) => gaps.push(v),
+    violation: (v) => findings.push(v)
+  });
+  assert.ok(gaps.some((v) => v.includes('unique claim')));
+  for (const part of ['claim row count', 'claim key', 'business write'])
+    assert.ok(
+      findings.some((v) => v.includes(part)),
+      part
+    );
+});

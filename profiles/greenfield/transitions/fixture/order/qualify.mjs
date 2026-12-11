@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { join } from 'node:path';
 import { verifyPair } from '../../../astro/join.mjs';
 import { schemaReceipt } from '../../../start/schema.mjs';
 import { commit, git, json, put, read } from '../../../../../scripts/history.mjs';
@@ -96,6 +98,46 @@ export function qualifyOrder({
     );
     delete fault.trace.events.find((e) => e.fault).fault;
   });
+  // Replay a partial worker report. The genuine UPDATE is identifiable even
+  // when the command subsequently fails before returning its locked attempt.
+  const interrupted = structuredClone(
+    report.evidence.transactions.observed.filter((row) => row.command === 'Orders.place')
+  );
+  const partial = interrupted.find((r) => r.mode === 'retry' && r.branch === 'placed');
+  const insert = partial.trace.events.find((e) => e.claim);
+  const updated = source.events.find((e) => e.command === 'UPDATE');
+  partial.trace.events = [
+    ...partial.trace.events.slice(0, insert.dispatch),
+    {
+      ...structuredClone(updated),
+      runId: insert.runId,
+      dispatch: insert.dispatch + 1,
+      completed: insert.completed + 1
+    }
+  ];
+  partial.trace.failure = 'Interrupted before the attempt lookup';
+  delete partial.trace.value;
+  const mixed = spawnSync(
+    process.execPath,
+    [
+      join(checker, 'node_modules/architecture-harness-greenfield-tools/postgres-worker.mjs'),
+      'shared-replay'
+    ],
+    {
+      encoding: 'utf8',
+      input: JSON.stringify({
+        plan: command.proof,
+        catalog: report.evidence.transactions.schemaTransition.schema.catalog,
+        rows: interrupted,
+        summary: report.evidence.transactions.sharedCommands.find((c) => c.command === 'Orders.place')
+      })
+    }
+  );
+  assert.equal(mixed.status, 2, mixed.stderr);
+  const reasons = JSON.parse(mixed.stderr.trim().replace(/^Transaction replay failed: /, ''));
+  assert.ok(reasons.gaps.some((g) => g.reason.includes('Interrupted before the attempt lookup')));
+  assert.ok(reasons.blocking.some((b) => b.reason.includes('business write')));
+  altered.push('known write retained after worker failure');
   const wrongReplay = variant(
     project,
     implementation,

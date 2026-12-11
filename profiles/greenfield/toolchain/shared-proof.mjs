@@ -55,7 +55,10 @@ export async function attemptEvidence({
       )
         continue;
       const site = ownership.sites.find((s) => s.sql === e.sql && e.locations?.includes(s.location));
-      if (['INSERT', 'UPDATE', 'DELETE', 'MERGE'].includes(e.command))
+      if (
+        ['INSERT', 'UPDATE', 'DELETE', 'MERGE'].includes(e.command) ||
+        (e.command === 'SELECT' && site?.effects.length)
+      )
         violation('Unexpected business write during committed attempt recovery');
       else if (!site || e.command !== 'SELECT' || site.effects.length || !(await pureRead(e.sql, catalog)))
         gap('Unclassified operation during committed attempt recovery');
@@ -69,9 +72,7 @@ export async function attemptEvidence({
       gap('Missing attempt statement attribution at ' + site);
     observedScope(e, tx, 'read committed', gap, violation);
   }
-  const insert = matches[0],
-    lookup = lookups[0];
-  if (insert && lookup && insert.completed >= lookup.dispatch)
+  if (matches.some((insert) => lookups.some((lookup) => insert.completed >= lookup.dispatch)))
     violation('Attempt claim and lookup executed in the wrong order');
   function expect(actual, expected, field) {
     if (
@@ -81,7 +82,7 @@ export async function attemptEvidence({
       gap('Missing ' + field);
     else if (actual !== expected) violation('Unexpected ' + field);
   }
-  if (insert) {
+  for (const insert of matches) {
     expect(insert.command, 'INSERT', 'attempt command');
     expect(insert.rowCount, expectedCount, 'claim row count');
     expect(insert.claim?.parameterMatches, true, 'claim key');
@@ -93,15 +94,16 @@ export async function attemptEvidence({
     )
       gap('Unresolved additional unique conflict arbiter');
   }
-  if (!lookup) return;
-  expect(lookup.command, 'SELECT', 'locking lookup command');
-  expect(lookup.rowCount, 1, 'locking lookup count');
-  expect(lookup.recovery?.rows, 1, 'number of returned attempts');
-  expect(lookup.recovery?.parameterMatches, true, 'locking lookup argument');
-  expect(lookup.recovery?.rowMatches, true, 'returned attempt key');
-  if (expectedCount === 0)
-    for (const name of recovery.terminalColumns)
-      expect(lookup.recovery?.terminal?.[name], true, 'locking lookup terminal field ' + name);
+  for (const lookup of lookups) {
+    expect(lookup.command, 'SELECT', 'locking lookup command');
+    expect(lookup.rowCount, 1, 'locking lookup count');
+    expect(lookup.recovery?.rows, 1, 'number of returned attempts');
+    expect(lookup.recovery?.parameterMatches, true, 'locking lookup argument');
+    expect(lookup.recovery?.rowMatches, true, 'returned attempt key');
+    if (expectedCount === 0)
+      for (const name of recovery.terminalColumns)
+        expect(lookup.recovery?.terminal?.[name], true, 'locking lookup terminal field ' + name);
+  }
 }
 
 export function observedScope(event, begin, isolation, gap, violation) {
@@ -216,8 +218,16 @@ export function pairOutcome({ trace, mode, first, second, shared, specs, isolati
     ['second', second]
   ]) {
     const run = trace[side];
-    if (!run?.events || run.failure) {
-      gap('Missing concurrent command result on ' + side);
+    const rollback = side === 'first' && mode === 'race-rollback';
+    if (!rollback) {
+      const expected = side === 'second' && mode === 'race-commit' ? branch.replayResult : branch.result;
+      if (!run || !Object.hasOwn(run, 'value')) gap('Missing concurrent public result on ' + side);
+      else if (!same(run.value, expected))
+        violation('Concurrent command returned the wrong result on ' + side);
+    }
+    if (run?.failure) gap('Concurrent command failed on ' + side);
+    if (!Array.isArray(run?.events)) {
+      gap('Missing concurrent command events on ' + side);
       continue;
     }
     const tx = run.events.find((e) => e.command === 'BEGIN');
@@ -232,7 +242,6 @@ export function pairOutcome({ trace, mode, first, second, shared, specs, isolati
     )
       gap('Missing bound barrier statement for ' + side);
     const end = run.events.at(-1)?.command;
-    const rollback = side === 'first' && mode === 'race-rollback';
     if (!tx?.session || !tx.transaction) {
       gap('Missing concurrent transaction identity');
       continue;
@@ -244,9 +253,6 @@ export function pairOutcome({ trace, mode, first, second, shared, specs, isolati
       observedScope(event, tx, isolation, gap, violation);
     if (rollback) {
       if (!run.injected) gap('Missing confirmed rollback at claim barrier');
-    } else {
-      const expected = side === 'second' && mode === 'race-commit' ? branch.replayResult : branch.result;
-      if (!same(run.value, expected)) violation('Concurrent command returned the wrong result on ' + side);
     }
     if (isReaders)
       for (const c of Object.values(shared.conflicts).filter((c) => c.owner && c.site)) {
@@ -258,7 +264,7 @@ export function pairOutcome({ trace, mode, first, second, shared, specs, isolati
         )
           gap('Missing simultaneous read at ' + c.site);
         if (side === 'second') {
-          const firstReads = trace.first.events.filter(
+          const firstReads = (trace.first?.events ?? []).filter(
             (e) => e.sql === c.at && e.locations.includes(c.site)
           );
           if (
