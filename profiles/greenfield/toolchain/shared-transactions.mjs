@@ -348,11 +348,31 @@ export async function verifyShared({
     // A worker can record completed statements and then fail before the next
     // required observation. Keep those findings alongside the coverage gap.
     function attributable(trace, identity) {
-      return (trace?.events ?? []).filter(
-        (e) => e.runId === identity && typeof e.command === 'string' && Array.isArray(e.locations)
+      return (Array.isArray(trace?.events) ? trace.events : []).filter(
+        (e) => e?.runId === identity && typeof e.command === 'string' && Array.isArray(e.locations)
       );
     }
-    async function partial(trace, identity, replayBranch) {
+    const pair = ['race-commit', 'race-rollback', 'compatible-readers'].includes(mode);
+    const branchFor = (side) => (side === 'second' ? extra.secondBranch ?? branch : branch);
+    async function checkAttempt(events, side) {
+      if (!claimPlan || (pair && !side)) return;
+      const subject = branchFor(side);
+      if (!pair && mode !== 'retry' && !(mode === 'branch' && committed.some((b) => b.id === subject.id))) return;
+      const retry = mode === 'retry' || (mode === 'race-commit' && side === 'second');
+      await attemptEvidence({
+        events,
+        branch: subject,
+        expectedCount: retry ? 0 : 1,
+        expectLookup: !(mode === 'race-rollback' && side === 'first'),
+        shared: recipe.shared,
+        claimPlan,
+        catalog,
+        ownership,
+        gap,
+        violation
+      });
+    }
+    async function partial(trace, identity, side) {
       const events = attributable(trace, identity);
       const begin = events.find((e) => e.command === 'BEGIN');
       for (const e of events) {
@@ -369,23 +389,17 @@ export async function verifyShared({
           violation('Write dispatched by read-only port');
       }
       if (Object.hasOwn(trace ?? {}, 'value')) {
-        const response =
-          replayBranch?.replayResult ?? (mode === 'branch' ? branch.result : extra.expected?.result);
+        const subject = branchFor(side);
+        let response = extra.expected?.result;
+        if (mode === 'retry' || (mode === 'race-commit' && side === 'second'))
+          response = claimPlan ? subject.replayResult : subject.result;
+        else if (mode === 'branch' || (side && !(mode === 'race-rollback' && side === 'first')))
+          response = subject.result;
+        else if (mode === 'lost-commit') response = recipe.shared.unknownResult;
         if (response !== undefined && !isDeepStrictEqual(trace.value, response))
           violation('Unexpected public result in incomplete ' + mode);
       }
-      if (claimPlan && replayBranch)
-        await attemptEvidence({
-          events,
-          branch: replayBranch,
-          expectedCount: 0,
-          shared: recipe.shared,
-          claimPlan,
-          catalog,
-          ownership,
-          gap,
-          violation
-        });
+      await checkAttempt(events, side);
     }
     if (mode === 'retry' && !isDeepStrictEqual(before, expectedState))
       gap('Missing independently observed committed state before retry');
@@ -396,69 +410,37 @@ export async function verifyShared({
       )
         violation(mode + ' persisted an unexpected branch outcome');
       if (extended) {
-        await partial(result, runId, mode === 'retry' ? branch : null);
+        await partial(result, runId);
         for (const side of ['first', 'second'])
-          if (result[side])
-            await partial(
-              result[side],
-              runId + '/' + side,
-              mode === 'race-commit' && side === 'second' ? branch : null
-            );
+          if (result[side]) await partial(result[side], runId + '/' + side, side);
       }
       gap(mode + ': ' + result.failure);
       return;
     }
     if (!isDeepStrictEqual(after, expectedState))
       violation(mode + ' persisted an unexpected branch outcome');
-    if (['race-commit', 'race-rollback', 'compatible-readers'].includes(mode)) {
-      const second = extra.secondBranch ?? branch;
+    if (pair) {
+      const scoped = { ...result };
+      for (const side of ['first', 'second']) {
+        const run = result[side];
+        const identity = runId + '/' + side;
+        const events = attributable(run, identity);
+        scoped[side] = { ...run, events };
+        if (!orderedEvents(run ?? {}, identity, gap) || run?.failure)
+          await partial(run, identity, side);
+        else await checkAttempt(events, side);
+      }
       pairOutcome({
-        trace: result,
+        trace: scoped,
         mode,
         first: branch,
         isolation: command.isolation,
-        second,
+        second: branchFor('second'),
         shared: recipe.shared,
         specs,
         gap,
         violation
       });
-      for (const [side, b] of [
-        ['first', branch],
-        ['second', second]
-      ]) {
-        const events = result[side]?.events;
-        if (!orderedEvents(result[side] ?? {}, runId + '/' + side, gap) || result[side]?.failure) {
-          await partial(
-            result[side],
-            runId + '/' + side,
-            mode === 'race-commit' && side === 'second' ? b : null
-          );
-        } else if (claimPlan) {
-          if (side === 'first' && mode === 'race-rollback') {
-            if (
-              !events.some(
-                (s) =>
-                  s.claim?.parameterMatches &&
-                  s.rowCount === 1 &&
-                  s.locations.includes(recipe.shared.recovery.claim.site)
-              )
-            )
-              gap('Missing fresh insertion before first claim rollback');
-          } else
-            await attemptEvidence({
-              events,
-              branch: b,
-              expectedCount: side === 'second' && mode === 'race-commit' ? 0 : 1,
-              shared: recipe.shared,
-              claimPlan,
-              catalog,
-              ownership,
-              gap,
-              violation
-            });
-        }
-      }
       return;
     }
     if (mode === 'late') {
@@ -482,27 +464,16 @@ export async function verifyShared({
     }
     const statements = result.events;
     if (extended && !orderedEvents(result, runId, gap)) {
-      await partial(result, runId, mode === 'retry' ? branch : null);
+      await partial(result, runId);
       return;
     }
-    if (claimPlan && (mode === 'retry' || (mode === 'branch' && committed.some((b) => b.id === branch.id))))
-      await attemptEvidence({
-        events: statements,
-        branch,
-        expectedCount: mode === 'retry' ? 0 : 1,
-        shared: recipe.shared,
-        claimPlan,
-        catalog,
-        ownership,
-        gap,
-        violation
-      });
     const begin = statements.find((s) => s.command === 'BEGIN');
     if (!begin?.transaction || !begin.session) {
-      if (extended) await partial(result, runId, mode === 'retry' ? branch : null);
+      if (extended) await partial(result, runId);
       gap('Missing observed active transaction for ' + mode);
       return;
     }
+    await checkAttempt(statements);
     if (extended) {
       for (const p of specs.filter((p) => p.access === 'read')) {
         for (const event of statements.filter((s) =>

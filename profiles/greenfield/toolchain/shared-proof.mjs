@@ -16,7 +16,7 @@ export function orderedEvents(trace, runId, gap) {
     !events.length ||
     events.some(
       (s, i) =>
-        s.runId !== runId ||
+        s?.runId !== runId ||
         s.dispatch !== i + 1 ||
         s.completed !== i + 1 ||
         typeof s.command !== 'string' ||
@@ -33,6 +33,7 @@ export async function attemptEvidence({
   events,
   branch,
   expectedCount,
+  expectLookup = true,
   shared,
   claimPlan,
   catalog,
@@ -64,7 +65,7 @@ export async function attemptEvidence({
         gap('Unclassified operation during committed attempt recovery');
     }
   }
-  if (!tx || matches.length !== 1 || lookups.length !== 1)
+  if (!tx || matches.length !== 1 || (expectLookup && lookups.length !== 1))
     gap('Missing unique claim or locking lookup on ' + branch.id);
   for (const e of [...matches, ...lookups]) {
     const site = e.sql === claim.sql ? claim.site : claim.lookupSite;

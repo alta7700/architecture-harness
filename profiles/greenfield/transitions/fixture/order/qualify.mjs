@@ -100,44 +100,88 @@ export function qualifyOrder({
   });
   // Replay a partial worker report. The genuine UPDATE is identifiable even
   // when the command subsequently fails before returning its locked attempt.
-  const interrupted = structuredClone(
-    report.evidence.transactions.observed.filter((row) => row.command === 'Orders.place')
-  );
-  const partial = interrupted.find((r) => r.mode === 'retry' && r.branch === 'placed');
-  const insert = partial.trace.events.find((e) => e.claim);
-  const updated = source.events.find((e) => e.command === 'UPDATE');
-  partial.trace.events = [
-    ...partial.trace.events.slice(0, insert.dispatch),
-    {
-      ...structuredClone(updated),
-      runId: insert.runId,
-      dispatch: insert.dispatch + 1,
-      completed: insert.completed + 1
+  const rows = report.evidence.transactions.observed.filter((row) => row.command === 'Orders.place');
+  function replayControl(label, mutate, checkReasons) {
+    const changed = structuredClone(rows);
+    mutate(changed);
+    const replay = spawnSync(
+      process.execPath,
+      [
+        join(checker, 'node_modules/architecture-harness-greenfield-tools/postgres-worker.mjs'),
+        'shared-replay'
+      ],
+      {
+        encoding: 'utf8',
+        input: JSON.stringify({
+          plan: command.proof,
+          catalog: report.evidence.transactions.schemaTransition.schema.catalog,
+          rows: changed,
+          summary: report.evidence.transactions.sharedCommands.find((c) => c.command === 'Orders.place')
+        })
+      }
+    );
+    assert.equal(replay.status, 2, replay.stderr);
+    const reasons = JSON.parse(replay.stderr.trim().replace(/^Transaction replay failed: /, ''));
+    assert.ok(reasons.gaps.length, label);
+    checkReasons(reasons);
+    altered.push(label);
+  }
+  const traceOf = (rows, mode, branch) => rows.find((r) => r.mode === mode && r.branch === branch).trace;
+  replayControl(
+    'known write retained after worker failure',
+    (rows) => {
+      const partial = traceOf(rows, 'retry', 'placed');
+      const insert = partial.events.find((e) => e.claim);
+      const updated = source.events.find((e) => e.command === 'UPDATE');
+      partial.events = [
+        ...partial.events.slice(0, insert.dispatch),
+        {
+          ...structuredClone(updated),
+          runId: insert.runId,
+          dispatch: insert.dispatch + 1,
+          completed: insert.completed + 1
+        }
+      ];
+      partial.failure = 'Interrupted before the attempt lookup';
+      delete partial.value;
+    },
+    ({ gaps, blocking }) => {
+      assert.ok(gaps.some((g) => g.reason.includes('Interrupted before the attempt lookup')));
+      assert.ok(blocking.some((b) => b.reason.includes('business write')));
     }
-  ];
-  partial.trace.failure = 'Interrupted before the attempt lookup';
-  delete partial.trace.value;
-  const mixed = spawnSync(
-    process.execPath,
-    [
-      join(checker, 'node_modules/architecture-harness-greenfield-tools/postgres-worker.mjs'),
-      'shared-replay'
-    ],
-    {
-      encoding: 'utf8',
-      input: JSON.stringify({
-        plan: command.proof,
-        catalog: report.evidence.transactions.schemaTransition.schema.catalog,
-        rows: interrupted,
-        summary: report.evidence.transactions.sharedCommands.find((c) => c.command === 'Orders.place')
-      })
+  );
+  for (const [mode, side] of [
+    ['branch', null],
+    ['race-rollback', 'second']
+  ]) {
+    replayControl(
+      'interrupted fresh claim key in ' + mode,
+      (rows) => {
+        const row = traceOf(rows, mode, 'stale-price');
+        const run = side ? row[side] : row;
+        const insert = run.events.find((e) => e.claim);
+        insert.claim.parameterMatches = false;
+        run.events = run.events.slice(0, insert.dispatch);
+        run.failure = 'Interrupted after the fresh claim';
+        delete run.value;
+      },
+      ({ blocking }) => {
+        assert.ok(blocking.some((b) => b.reason === 'Unexpected claim key'));
+        assert.ok(!blocking.some((b) => b.reason.includes('row count')));
+      }
+    );
+  }
+  replayControl(
+    'foreign event in a paired trace',
+    (rows) => {
+      const pair = traceOf(rows, 'race-commit', 'placed');
+      pair.second.events.push(structuredClone(source.events.find((e) => e.command === 'UPDATE')));
+    },
+    ({ gaps, blocking }) => {
+      assert.ok(gaps.some((g) => g.reason.includes('mismatched statement')));
+      assert.deepEqual(blocking, []);
     }
   );
-  assert.equal(mixed.status, 2, mixed.stderr);
-  const reasons = JSON.parse(mixed.stderr.trim().replace(/^Transaction replay failed: /, ''));
-  assert.ok(reasons.gaps.some((g) => g.reason.includes('Interrupted before the attempt lookup')));
-  assert.ok(reasons.blocking.some((b) => b.reason.includes('business write')));
-  altered.push('known write retained after worker failure');
   const wrongReplay = variant(
     project,
     implementation,
