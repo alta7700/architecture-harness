@@ -6,13 +6,13 @@
 | Producer of both 0.3.2 archives | `b04b1aafe581c6cc7f21ea2173cdbc2a0f44b5bd` |
 | Qualification kit with both archive digests | `c0742356310a94e13e9cb9859098ddf1529ee5b3` |
 
-The [distribution manifest](../../../profiles/greenfield/transitions/uow-candidate.json) identifies the driver and worker that were installed. The historical 0.3.0 and 0.3.1 release manifests keep their original contents. Adoption in an application is a separate decision.
+The [distribution manifest](../../../../profiles/greenfield/transitions/uow-candidate.json) identifies the driver and worker that were installed. The historical 0.3.0 and 0.3.1 release manifests keep their original contents. Adoption in an application is a separate decision.
 
 ## What the public command proves
 
 The neutral order fixture calls the Catalog reader on the same READ COMMITTED transaction as the Orders, Customers and Delivery writers. A competing update waits behind the price or stop lock when the order runs first. When the update runs first, the order observes its committed price or stop flag and returns the bound refusal. Two different attempts can read the same selection together. A fault after any participating repository operation rolls back the transaction. Retained ports refuse to dispatch SQL after the callback returns.
 
-With the same attempt key, the second claim waits for the first transaction. A committed first claim makes the next INSERT affect zero rows. The separate locking SELECT returns one row with the matching key and stored terminal state. A lost success acknowledgement recovers the original receipt. An initial `PRICE_CHANGED` replay returns `ATTEMPT_CLOSED`, preserves the closed row and leaves the orders table empty. If the first claim rolls back, the second inserts the attempt and completes it once. [Public command and expected state](../../../profiles/greenfield/transitions/fixture/order/order.mjs)
+With the same attempt key, the second claim waits for the first transaction. A committed first claim makes the next INSERT affect zero rows. The separate locking SELECT returns one row with the matching key and stored terminal state. A lost success acknowledgement recovers the original receipt. An initial `PRICE_CHANGED` replay returns `ATTEMPT_CLOSED`, preserves the closed row and leaves the orders table empty. If the first claim rolls back, the second inserts the attempt and completes it once. [Public command and expected state](../../../../profiles/greenfield/transitions/fixture/order/order.mjs)
 
 ## Independent review
 
@@ -25,7 +25,7 @@ The revisions following review bind terminal fields to the independently observe
 
 ## Reproduction
 
-Use the qualification kit revision above with Node 24.18.0, npm and a disposable PostgreSQL 18 database whose name ends in `_test`. Set `HARNESS_POSTGRES_URL` to that database. Install the example dependencies and Chromium as in the [qualification job](../../../.github/workflows/postgres-transitions.yml). Supply new directories for the installation and the trial.
+Use the qualification kit revision above with Node 24.18.0, npm and a disposable PostgreSQL 18 database whose name ends in `_test`. Set `HARNESS_POSTGRES_URL` to that database. Install the example dependencies and Chromium as in the [qualification job](../../../../.github/workflows/postgres-transitions.yml). Supply new directories for the installation and the trial.
 
 ```sh
 node profiles/greenfield/start/setup.mjs install-uow "$CHECKER"
