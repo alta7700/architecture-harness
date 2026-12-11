@@ -233,6 +233,9 @@ export async function verifyObservedPrivileges({
       for (const [table, query] of Object.entries(recipe.shared.observations)) {
         if (Object.hasOwn(run.before, table) && Object.hasOwn(run.after, table)) observerQueries.add(query);
       }
+      for (const [table, item] of Object.entries(recipe.shared.persistedReceipt?.census ?? {})) {
+        if (run.snapshots?.before?.census?.[table] && run.snapshots?.after?.census?.[table]) observerQueries.add(item.sql);
+      }
       if (run.mode.startsWith('conflict-') && run.trace.waited) {
         const conflict = recipe.shared.conflicts[run.table];
         if (conflict) writerQueries.add(conflict.sql);

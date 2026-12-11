@@ -1,4 +1,4 @@
-import { captureLookup, terminalMatches } from './terminal-evidence.mjs';
+import { attemptKey, captureLookup, terminalMatches } from './terminal-evidence.mjs';
 import { createHmac, randomBytes } from 'node:crypto';
 import { fork } from 'node:child_process';
 import { once } from 'node:events';
@@ -78,7 +78,21 @@ function completedQuery(event, result) {
 }
 const reachedBarriers = new Set();
 async function barrier(stage, sql, locations, pid, dispatch) {
-  if (!pairClient || barrierEntered || stage !== pairClient.stage || !inCallback) return;
+  if (!pairClient || !inCallback) return;
+  const allocation = recipe.shared.persistedReceipt?.allocation;
+  if (
+    barrierEntered &&
+    request.schedule &&
+    allocation?.sql === sql &&
+    locations.includes(allocation.site)
+  ) {
+    const waiting = once(process, 'message');
+    process.send({ pid, site: allocation.site, stage, runId, dispatch });
+    const [action] = await waiting;
+    if (action !== 'continue') throw Error('Unexpected allocation barrier decision');
+    return;
+  }
+  if (barrierEntered || stage !== pairClient.stage) return;
   const target = pairClient.targets.find((t) => t.sql === sql && locations.includes(t.site));
   if (!target) return;
   reachedBarriers.add(target.site);
@@ -170,7 +184,7 @@ const poolAdapter = {
           inCallback &&
           sql === recipe.shared.recoveryRead;
         const recovery = recipe.shared.recovery;
-        const identity = branch.arguments[recovery.argumentIndex];
+        const identity = attemptKey(recipe.shared, branch);
         const params = args[0]?.values ?? args[1] ?? [];
         if (inCallback && recovery.claim && sql === recovery.claim.sql) {
           event.claim = {
@@ -182,7 +196,13 @@ const poolAdapter = {
           isLookup && (args[0]?.values ?? args[1])?.[recovery.parameterIndex] === identity;
         record(event);
         await barrier('before', sql, locations, client.processID, event.dispatch);
-        const captured = isLookup && request.terminal ? captureLookup(client, args) : null;
+        const persisted = recipe.shared.persistedReceipt;
+        const allocating =
+          persisted &&
+          inCallback &&
+          locations.includes(persisted.allocation.site) &&
+          sql === persisted.allocation.sql;
+        const captured = (isLookup && request.terminal) || allocating ? captureLookup(client, args) : null;
         let work = client.query(...(captured?.args ?? args));
         if (mode === 'conflict-contenderFirst' && inCallback && sql === conflict.at && !attempt) {
           attempt = true;
@@ -211,16 +231,32 @@ const poolAdapter = {
             .update(JSON.stringify([sql, params, result.rows]))
             .digest('hex');
         }
+        function wireFields(pairs) {
+          const values = {};
+          if (result.rowCount !== 1 || captured?.wire?.length !== result.fields.length) return values;
+          for (const [key, field] of pairs) {
+            const index = result.fields.findIndex((f) => f.name === field);
+            if (index >= 0 && captured.wire[index].format === 'text')
+              values[key] = captured.wire[index].value;
+          }
+          return values;
+        }
+        if (allocating)
+          event.allocation = wireFields([
+            ['number', persisted.number],
+            ['createdAt', persisted.createdAt]
+          ]);
         if (isLookup && result.command === 'SELECT' && Array.isArray(result.rows)) {
           const saved = branch.state[recovery.table]?.find(
             (r) => recovery.claim && r[recovery.claim.keyColumn] === identity
           );
           const terminal =
-            request.terminal && result.rows.length === 1
+            !persisted && request.terminal && result.rows.length === 1
               ? await terminalMatches(client, captured.wire, result, saved, request.terminal)
               : undefined;
           event.recovery = {
             ...(terminal ? { terminal } : {}),
+            ...(persisted ? { stored: wireFields(request.terminal.map((f) => [f.column, f.field])) } : {}),
             parameterMatches,
             rows: result.rows.length,
             rowMatches: result.rows.length === 1 && result.rows[0][recovery.rowField] === identity
@@ -325,11 +361,47 @@ async function concurrentCommands() {
         firstBarrier: { site: a.site, dispatch: a.dispatch },
         secondBarrier: { site: b.site, dispatch: b.dispatch }
       };
-      second.child.send('continue');
       const backends = new Map(),
         transactions = new Map();
       pair.firstBarrier.session = label(backends, a.pid);
       pair.secondBarrier.session = label(backends, b.pid);
+      if (readers && request.schedule) {
+        const order = request.schedule;
+        const sides = order === 'AB' ? ['first', 'second'] : ['second', 'first'];
+        pair.allocation = { order, events: [] };
+        for (const side of sides) {
+          const runner = side === 'first' ? first : second;
+          for (const stage of ['before', 'after']) {
+            const reached = Promise.race([
+              once(runner.child, 'message').then(([msg]) => msg),
+              runner.done.then(() => {
+                throw Error('Missing allocating participant');
+              })
+            ]);
+            runner.child.send('continue');
+            const msg = await reached;
+            if (
+              msg.pid !== (side === 'first' ? a.pid : b.pid) ||
+              msg.runId !== runId + '/' + side ||
+              msg.site !== recipe.shared.persistedReceipt.allocation.site ||
+              msg.stage !== stage
+            )
+              throw Error('Mismatched allocation barrier');
+            pair.allocation.events.push({
+              side,
+              stage,
+              site: msg.site,
+              runId: msg.runId,
+              dispatch: msg.dispatch,
+              session: label(backends, msg.pid)
+            });
+          }
+        }
+        first.child.send('continue');
+        second.child.send('continue');
+      } else {
+        second.child.send('continue');
+      }
       if (!readers) {
         pair.waited = await observesWait(b.pid, a.pid);
         if (pair.waited) {
@@ -344,7 +416,8 @@ async function concurrentCommands() {
           }));
         }
       }
-      first.child.send(mode === 'race-rollback' ? 'rollback' : 'continue');
+      if (!readers || !request.schedule)
+        first.child.send(mode === 'race-rollback' ? 'rollback' : 'continue');
       const [left, right] = await Promise.all([first.done, second.done]);
       const selections = new Map();
       for (const trace of [left, right])

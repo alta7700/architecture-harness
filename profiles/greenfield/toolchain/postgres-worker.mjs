@@ -56,5 +56,5 @@ try {
   process.stdout.write(JSON.stringify(result) + '\n');
 } catch (error) {
   process.stderr.write(error.message + '\n');
-  process.exitCode = 2;
+  process.exitCode = process.argv[2] === 'shared-replay' && error.exitCode === 1 ? 1 : 2;
 }

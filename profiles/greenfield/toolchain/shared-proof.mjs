@@ -181,7 +181,7 @@ export function readerWitness(event, binding, participant, begin) {
   );
 }
 
-export function pairOutcome({ trace, mode, first, second, shared, specs, isolation, gap, violation }) {
+export function pairOutcome({ trace, mode, first, second, shared, specs, isolation, gap, violation, sameResult = same }) {
   const isReaders = mode === 'compatible-readers';
   const binding = isReaders
     ? Object.values(shared.conflicts).findLast((c) => c.owner && c.site)
@@ -223,7 +223,7 @@ export function pairOutcome({ trace, mode, first, second, shared, specs, isolati
     if (!rollback) {
       const expected = side === 'second' && mode === 'race-commit' ? branch.replayResult : branch.result;
       if (!run || !Object.hasOwn(run, 'value')) gap('Missing concurrent public result on ' + side);
-      else if (!same(run.value, expected))
+      else if (!sameResult(run.value, expected))
         violation('Concurrent command returned the wrong result on ' + side);
     }
     if (run?.failure) gap('Concurrent command failed on ' + side);

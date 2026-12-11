@@ -1,10 +1,35 @@
-import { execFileSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
+import { closeSync, mkdtempSync, openSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { isDeepStrictEqual as same } from 'node:util';
 import { canonicalDigest } from '../toolchain/postgres-schema.mjs';
 
 function requireEvidence(ok, message) {
   if (!ok) throw Error(message);
+}
+// A regular stdin file lets both processes handle large proofs without waiting
+// for space on a synchronous pipe. The directory is private to this invocation.
+export function runSharedReplay(checker, request, timeout) {
+  const dir = mkdtempSync(join(tmpdir(), 'harness-shared-replay-'));
+  const path = join(dir, 'proof.json');
+  let fd;
+  try {
+    writeFileSync(path, JSON.stringify(request), { mode: 0o600 });
+    fd = openSync(path, 'r');
+    const worker = join(checker, 'node_modules/architecture-harness-greenfield-tools/postgres-worker.mjs');
+    const child = spawnSync(process.execPath, [worker, 'shared-replay'], {
+      encoding: 'utf8',
+      stdio: [fd, 'pipe', 'pipe'],
+      maxBuffer: 32 * 1024 * 1024,
+      timeout,
+    });
+    if (child.error) throw child.error;
+    return child;
+  } finally {
+    if (fd !== undefined) closeSync(fd);
+    rmSync(dir, { recursive: true, force: true });
+  }
 }
 function qualifiedUpgrade(expected, q, db) {
   const { priorHistory, priorCatalog, priorTables, allTables, seeds, firstTable } =
@@ -251,15 +276,23 @@ export function verifySchemaPair(expected, application, harness, upgradeBaseline
       sharedOutcome(command, tx);
       continue;
     }
-    requireEvidence(command.proof?.version === 2, 'Missing Git-derived transaction proof plan');
-    const result = JSON.parse(execFileSync(process.execPath, [
-      join(process.env.HARNESS_CHECKER,'node_modules/architecture-harness-greenfield-tools/postgres-worker.mjs'),
-      'shared-replay'
-    ], { encoding:'utf8', maxBuffer:32*1024*1024, input:JSON.stringify({
-      plan:command.proof, catalog:fixture.schema.catalog,
-      rows:tx.observed.filter((row) => row.command === command.command),
-      summary:tx.sharedCommands.find((c) => c.command === command.command)
-    }) }));
-    requireEvidence(result.verified === true, 'Missing replay of scoped transaction proof');
+    requireEvidence(
+      command.proof?.version === (command.persistedReceipt ? 3 : 2),
+      'Missing Git-derived transaction proof plan',
+    );
+    const child = runSharedReplay(process.env.HARNESS_CHECKER, {
+      plan: command.proof,
+      catalog: fixture.schema.catalog,
+      rows: tx.observed.filter((row) => row.command === command.command),
+      summary: tx.sharedCommands.find((c) => c.command === command.command),
+    });
+    if (child.status !== 0)
+      throw Object.assign(Error(child.stderr.trim() || 'Missing replay verdict'), {
+        exitCode: child.status === 1 ? 1 : 2,
+      });
+    requireEvidence(
+      JSON.parse(child.stdout).verified === true,
+      'Missing replay of scoped transaction proof',
+    );
   }
 }

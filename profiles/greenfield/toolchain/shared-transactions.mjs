@@ -1,3 +1,17 @@
+import { attemptKey } from './terminal-evidence.mjs';
+import {
+  orderResolver,
+  receiptMatches,
+  samePopulation,
+  validateReceiptBinding
+} from './persisted-receipt.mjs';
+import {
+  checkAllocationSchedule,
+  checkGeneration,
+  checkSnapshot,
+  inspectReceiptSources,
+  terminalComparisons
+} from './receipt-provenance.mjs';
 import { observedScope, expiryProof } from './shared-proof.mjs';
 import { isDeepStrictEqual } from 'node:util';
 import ts from 'typescript';
@@ -43,6 +57,7 @@ function declaration(selector, files, operation) {
   };
 }
 export async function inspectCommand(command, recipe, ownership, publicEntries, files) {
+  validateReceiptBinding(recipe.shared);
   const inputs = command.participants;
   if (
     !Array.isArray(inputs) ||
@@ -272,10 +287,12 @@ export async function verifyShared({
     inspection ?? (await inspectCommand(command, recipe, ownership, publicEntries, files));
   const extended = optedIn(command, recipe);
   const claimPlan = recipe.shared.recovery.claim ? await inspectClaim(recipe.shared, catalog) : null;
+  const p = recipe.shared.persistedReceipt;
+  const receiptPlan = p ? await inspectReceiptSources(recipe.shared, catalog, ownership) : null;
   if (claimPlan) {
     const recovery = recipe.shared.recovery;
     for (const b of committed) {
-      const key = b.arguments[recovery.argumentIndex];
+      const key = attemptKey(recipe.shared, b);
       const saved = b.state[recovery.table]?.filter((row) => row[recovery.claim.keyColumn] === key);
       if (saved?.length !== 1 || !recovery.terminalColumns.every((k) => Object.hasOwn(saved[0], k)))
         throw Error('Missing independently observable terminal row for ' + b.id);
@@ -310,15 +327,14 @@ export async function verifyShared({
     modes: []
   };
   const seenSites = new Set();
+  let previousState;
+  const sameResult = p ? receiptMatches : isDeepStrictEqual;
+  const sameState = p ? samePopulation : isDeepStrictEqual;
   async function check(mode, branch, expectedState, extra = {}) {
-    const before = read();
-    if (mode !== 'retry' && !isDeepStrictEqual(before, recipe.shared.empty)) {
-      gap('Missing clean seed for ' + mode);
-      return;
-    }
     const runId = extended
       ? canonicalDigest({
-          version: 2,
+          version: p ? 3 : 2,
+          ...(p ? { schedule: extra.schedule ?? null } : {}),
           proofContext,
           id,
           mode,
@@ -327,16 +343,46 @@ export async function verifyShared({
           fault: extra.faultOwner ?? null
         })
       : undefined;
+    const beforeFact = p ? read(runId, 'before') : null;
+    const before = p ? checkSnapshot(beforeFact, runId, 'before', receiptPlan, gap) : read();
+    if (mode !== 'retry' && !sameState(before, recipe.shared.empty)) {
+      gap('Missing clean seed for ' + mode);
+      if (!p) return;
+    }
     const result = run({ mode, branch, specs, runId, terminal: claimPlan?.terminal, ...extra });
-    const after = read();
+    const afterFact = p ? read(runId, 'after') : null;
+    const after = p
+      ? checkSnapshot(afterFact, runId, 'after', receiptPlan, gap, { expectedState, violation })
+      : read();
+    const previous = previousState;
+    previousState = after;
+    // A replay's reference comes from the previously committed population.
+    const reference = mode === 'retry' && previous ? previous : after;
+    const resolver = p && orderResolver(recipe.shared, reference, gap, violation);
+    const resolve = (v) => (resolver ? resolver.resolve(v) : v);
+    const materialize = (b) => ({ ...b, result: resolve(b.result), replayResult: resolve(b.replayResult) });
+    const compareState = (observedState, template) => {
+      if (!p) return isDeepStrictEqual(observedState, template);
+      // checkSnapshot reports unavailable tables as gaps. Compare every
+      // complete table so other confirmed violations survive that gap.
+      return Object.keys(observedState).every((table) =>
+        samePopulation({ [table]: observedState[table] }, { [table]: resolve(template[table]) })
+      );
+    };
     observed.push({
       command: id,
       mode,
       branch: branch.id,
       ...(extra.faultOwner ? { faultOwner: extra.faultOwner } : {}),
       ...(extra.table ? { table: extra.table } : {}),
-      before,
-      after,
+      ...(p
+        ? {
+            snapshots: { before: beforeFact, after: afterFact },
+            ...(extra.schedule ? { schedule: extra.schedule } : {})
+          }
+        : {}),
+      before: p ? beforeFact?.tables : before,
+      after: p ? afterFact?.tables : after,
       trace: result
     });
     shared.modes.push({
@@ -353,11 +399,32 @@ export async function verifyShared({
       );
     }
     const pair = ['race-commit', 'race-rollback', 'compatible-readers'].includes(mode);
-    const branchFor = (side) => (side === 'second' ? extra.secondBranch ?? branch : branch);
+    const branchFor = (side) => (side === 'second' ? (extra.secondBranch ?? branch) : branch);
     async function checkAttempt(events, side) {
-      if (!claimPlan || (pair && !side)) return;
+      if (pair && !side) return;
       const subject = branchFor(side);
-      if (!pair && mode !== 'retry' && !(mode === 'branch' && committed.some((b) => b.id === subject.id))) return;
+      if (p) {
+        const needsOrder = expectedState[p.table]?.some((row) => row[p.number]?.$order === subject.id);
+        const replay = mode === 'retry' || (mode === 'race-commit' && side === 'second');
+        const rollback =
+          (mode === 'race-rollback' && side === 'first') ||
+          ['fault', 'before-commit', 'late'].includes(mode);
+        const row = needsOrder && !rollback && resolver.find(subject.id);
+        checkGeneration(events, receiptPlan, p, row, needsOrder && !rollback && !replay, gap, violation);
+        if (replay) {
+          const key = attemptKey(recipe.shared, subject);
+          const rec = recipe.shared.recovery;
+          const saved = reference[rec.table]?.find((r) => r[rec.claim.keyColumn] === key);
+          events = events.map((e) => {
+            if (e.sql !== recipe.shared.recoveryRead || !e.recovery) return e;
+            const terminal = terminalComparisons(claimPlan.terminal, e.recovery.stored, saved);
+            return { ...e, recovery: { ...e.recovery, terminal } };
+          });
+        }
+      }
+      if (!claimPlan) return;
+      if (!pair && mode !== 'retry' && !(mode === 'branch' && committed.some((b) => b.id === subject.id)))
+        return;
       const retry = mode === 'retry' || (mode === 'race-commit' && side === 'second');
       await attemptEvidence({
         events,
@@ -396,17 +463,37 @@ export async function verifyShared({
         else if (mode === 'branch' || (side && !(mode === 'race-rollback' && side === 'first')))
           response = subject.result;
         else if (mode === 'lost-commit') response = recipe.shared.unknownResult;
-        if (response !== undefined && !isDeepStrictEqual(trace.value, response))
+        if (response !== undefined && !sameResult(trace.value, resolve(response)))
           violation('Unexpected public result in incomplete ' + mode);
       }
       await checkAttempt(events, side);
     }
-    if (mode === 'retry' && !isDeepStrictEqual(before, expectedState))
+    if (
+      mode === 'retry' &&
+      (p ? !previous || !sameState(before, previous) : !isDeepStrictEqual(before, expectedState))
+    )
       gap('Missing independently observed committed state before retry');
+    function changedObservedTables(left, right) {
+      return Object.keys(left ?? {}).some(
+        (table) =>
+          Object.hasOwn(right, table) &&
+          !samePopulation({ [table]: left[table] }, { [table]: right[table] })
+      );
+    }
+    if (p && mode === 'retry') {
+      if (changedObservedTables(previous, after) || changedObservedTables(before, after))
+        violation('Retry changed the original committed population');
+      if (
+        extra.priorReceipt !== undefined &&
+        Object.hasOwn(result, 'value') &&
+        !isDeepStrictEqual(result.value, extra.priorReceipt)
+      )
+        violation('Retry changed the original public receipt');
+    }
     if (result.failure) {
       if (
-        (['fault', 'before-commit', 'late'].includes(mode) && !isDeepStrictEqual(after, expectedState)) ||
-        (mode === 'retry' && !isDeepStrictEqual(before, after))
+        (['fault', 'before-commit', 'late'].includes(mode) && !compareState(after, expectedState)) ||
+        (mode === 'retry' && (p ? changedObservedTables(before, after) : !sameState(before, after)))
       )
         violation(mode + ' persisted an unexpected branch outcome');
       if (extended) {
@@ -417,8 +504,7 @@ export async function verifyShared({
       gap(mode + ': ' + result.failure);
       return;
     }
-    if (!isDeepStrictEqual(after, expectedState))
-      violation(mode + ' persisted an unexpected branch outcome');
+    if (!compareState(after, expectedState)) violation(mode + ' persisted an unexpected branch outcome');
     if (pair) {
       const scoped = { ...result };
       for (const side of ['first', 'second']) {
@@ -426,22 +512,25 @@ export async function verifyShared({
         const identity = runId + '/' + side;
         const events = attributable(run, identity);
         scoped[side] = { ...run, events };
-        if (!orderedEvents(run ?? {}, identity, gap) || run?.failure)
-          await partial(run, identity, side);
+        if (!orderedEvents(run ?? {}, identity, gap) || run?.failure) await partial(run, identity, side);
         else await checkAttempt(events, side);
       }
+      if (p && mode === 'compatible-readers')
+        checkAllocationSchedule(scoped, p, runId, extra.schedule, gap);
+      const scored = (b) => (p ? materialize(b) : b);
       pairOutcome({
         trace: scoped,
+        sameResult,
         mode,
-        first: branch,
+        first: scored(branch),
         isolation: command.isolation,
-        second: branchFor('second'),
+        second: scored(branchFor('second')),
         shared: recipe.shared,
         specs,
         gap,
         violation
       });
-      return;
+      return result;
     }
     if (mode === 'late') {
       if (extended) {
@@ -518,9 +607,12 @@ export async function verifyShared({
       )
     )
       violation('Unexpected participant session, transaction or isolation in ' + mode);
+    function publicResult(expected, reason) {
+      if (p && !Object.hasOwn(result, 'value')) gap('Missing public response in ' + mode);
+      else if (!sameResult(result.value, resolve(expected))) violation(reason);
+    }
     if (mode === 'branch') {
-      if (!isDeepStrictEqual(result.value, branch.result))
-        violation('Unexpected public result for ' + branch.id);
+      publicResult(branch.result, 'Unexpected public result for ' + branch.id);
       for (const owner of branch.participants) {
         const p = specs.find((p) => p.owner === owner);
         const traced = p.sites.filter((site) =>
@@ -608,11 +700,9 @@ export async function verifyShared({
       if (extended && statements.at(-1)?.command !== 'COMMIT')
         gap('Missing observed COMMIT before lost reply');
       if (!result.injected || !result.committed) gap('Missing recorded commit before lost acknowledgement');
-      else if (!isDeepStrictEqual(result.value, recipe.shared.unknownResult))
-        violation('Lost commit reply reported a definitive outcome');
+      else publicResult(recipe.shared.unknownResult, 'Lost commit reply reported a definitive outcome');
     } else if (mode === 'retry') {
-      if (!isDeepStrictEqual(result.value, claimPlan ? branch.replayResult : branch.result))
-        violation('Recovery returned the wrong outcome');
+      publicResult(claimPlan ? branch.replayResult : branch.result, 'Recovery returned the wrong outcome');
       const readIndex = statements.findIndex(
         (s) =>
           s.sql === recipe.shared.recoveryRead &&
@@ -677,8 +767,7 @@ export async function verifyShared({
           gap('Missing observed lock holder and waiter at ' + extra.conflict.site);
       }
       if (!result.waited || !actualRead) gap('Missing blocking relationship for ' + extra.table);
-      if (!isDeepStrictEqual(result.value, extra.expected.result))
-        violation('Unexpected contender ordering result for ' + extra.table);
+      publicResult(extra.expected.result, 'Unexpected contender ordering result for ' + extra.table);
     }
   }
   for (const branch of branches) {
@@ -728,12 +817,22 @@ export async function verifyShared({
   if (specs.some((p) => p.access === 'read')) {
     const pair = recipe.shared.compatibleReaders;
     reset();
-    await check(
-      'compatible-readers',
-      branches.find((b) => b.id === pair.first),
-      pair.state,
-      { secondBranch: branches.find((b) => b.id === pair.second) }
-    );
+    const first = branches.find((b) => b.id === pair.first);
+    const second = branches.find((b) => b.id === pair.second);
+    if (p) {
+      for (const schedule of ['AB', 'BA']) {
+        reset();
+        const pairRun = await check('compatible-readers', first, pair.state, {
+          secondBranch: second,
+          schedule
+        });
+        for (const [subject, side] of [
+          [first, 'first'],
+          [second, 'second']
+        ])
+          await check('retry', subject, pair.state, { schedule, priorReceipt: pairRun?.[side]?.value });
+      }
+    } else await check('compatible-readers', first, pair.state, { secondBranch: second });
   }
   reset();
   await check('late', successes[0], recipe.shared.empty);
