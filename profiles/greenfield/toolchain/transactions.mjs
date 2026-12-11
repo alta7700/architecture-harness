@@ -1,3 +1,4 @@
+import { receiptSnapshot } from './persisted-receipt.mjs';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { setTimeout } from 'node:timers/promises';
@@ -282,7 +283,7 @@ export async function checkTransactions({
               files,
               run: (request) => runWorker('./shared-transaction-worker.mjs', { command, recipe, ...request }),
               reset: () => sql(recipe.reset),
-              read: () =>
+              read: (runId, stage) => stage ? receiptSnapshot(observer, recipe.shared, runId, stage) :
                 Object.fromEntries(
                   Object.entries(recipe.shared.observations).map(([table, query]) => [
                     table,

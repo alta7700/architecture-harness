@@ -1,3 +1,11 @@
+import { createHash } from 'node:crypto';
+
+export function attemptKey(shared, branch) {
+  const value = branch.arguments[shared.recovery.argumentIndex];
+  if (shared.persistedReceipt?.keyEncoding !== 'sha256-utf8-hex') return value;
+  if (typeof value !== 'string') throw Error('Expected a UTF-8 attempt argument');
+  return createHash('sha256').update(value, 'utf8').digest('hex');
+}
 // Keep the bytes PostgreSQL sent for the individual columns before pg turns
 // timestamps into millisecond Dates and application type parsers run.
 export function captureLookup(client, args) {

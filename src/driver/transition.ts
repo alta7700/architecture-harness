@@ -237,6 +237,16 @@ export function commandReferences(
       }
     }
     const recovery = recipe.recovery;
+    if (recipe.persistedReceipt !== undefined) {
+      const receipt = recipe.persistedReceipt;
+      const owner = actors.find((p) => p.owner === command.owner && p.writes?.includes(receipt?.table));
+      if (!recovery?.claim || !owner || !siteIn(receipt?.allocation?.site, owner) ||
+          typeof receipt.allocation.sql !== 'string' || !['identity', 'sha256-utf8-hex'].includes(receipt.keyEncoding) ||
+          !['number', 'createdAt', 'status', 'amount', 'reference'].every((k) =>
+            typeof receipt[k] === 'string' && /^[a-z_][a-z0-9_]*$/.test(receipt[k])) ||
+          !recovery.terminalColumns?.includes(receipt.reference))
+        fail('Unbound persisted order receipt: ' + key);
+    }
     if (recovery?.claim !== undefined) {
       const claim = recovery.claim;
       const actor = actors.find((p) => p.owner === claim?.owner && p.writes?.includes(recovery.table));

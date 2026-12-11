@@ -251,7 +251,7 @@ export function verifySchemaPair(expected, application, harness, upgradeBaseline
       sharedOutcome(command, tx);
       continue;
     }
-    requireEvidence(command.proof?.version === 2, 'Missing Git-derived transaction proof plan');
+    requireEvidence(command.proof?.version === (command.persistedReceipt ? 3 : 2), 'Missing Git-derived transaction proof plan');
     const result = JSON.parse(execFileSync(process.execPath, [
       join(process.env.HARNESS_CHECKER,'node_modules/architecture-harness-greenfield-tools/postgres-worker.mjs'),
       'shared-replay'
