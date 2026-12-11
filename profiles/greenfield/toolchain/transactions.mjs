@@ -275,6 +275,8 @@ export async function checkTransactions({
               recipe,
               ownership,
               publicEntries,
+              catalog: fixtureEvidence.schema.catalog,
+              proofContext: schemaTransition.proofContext,
               files,
               run: (request) => runWorker('./shared-transaction-worker.mjs', { command, recipe, ...request }),
               reset: () => sql(recipe.reset),

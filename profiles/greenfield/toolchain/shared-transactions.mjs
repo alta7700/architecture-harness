@@ -1,16 +1,36 @@
 import { isDeepStrictEqual } from 'node:util';
 import ts from 'typescript';
+import { canonicalDigest } from './postgres-schema.mjs';
+import { inspectClaim, sharedLock } from './attempt-claim.mjs';
+import {
+  inside,
+  orderedEvents,
+  attemptEvidence,
+  readerWitness,
+  pairOutcome,
+  optedIn
+} from './shared-proof.mjs';
 import { sqlEffects } from './sql-effects.mjs';
 
-function declaration(selector, files) {
+function declaration(selector, files, operation) {
   const match = /^([\w./-]+)#([\w$]+)$/.exec(selector);
   if (!match || !Object.hasOwn(files, match[1])) throw Error('Missing production selector ' + selector);
   const [, file, name] = match;
   const src = ts.createSourceFile(file, files[file], ts.ScriptTarget.Latest, true);
-  const node = src.statements.find(
+  let node = src.statements.find(
     (n) => n.name?.text === name && n.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword)
   );
   if (!node) throw Error('Missing exported participant declaration ' + selector);
+  if (operation) {
+    const matches = [];
+    function visit(n) {
+      if (ts.isFunctionLike(n) && n.name?.text === operation) matches.push(n);
+      ts.forEachChild(n, visit);
+    }
+    visit(node);
+    if (matches.length !== 1) throw Error('Missing uniquely bound public operation ' + operation);
+    node = matches[0];
+  }
   const line = (n) => src.getLineAndCharacterOfPosition(n).line + 1;
   return {
     file,
@@ -21,16 +41,12 @@ function declaration(selector, files) {
     nameEnd: node.name.end
   };
 }
-function inside(location, decl) {
-  const [file, line] = location.split(':');
-  return file === decl.file && Number(line) >= decl.first && Number(line) <= decl.last;
-}
-async function inspectCommand(command, recipe, ownership, publicEntries, files) {
+export async function inspectCommand(command, recipe, ownership, publicEntries, files) {
   const inputs = command.participants;
   if (
     !Array.isArray(inputs) ||
     inputs.length < 2 ||
-    !inputs.some((p) => p.owner === command.owner) ||
+    !inputs.some((p) => p.owner === command.owner && p.access !== 'read') ||
     new Set(inputs.map((p) => p.owner)).size !== inputs.length ||
     new Set(inputs.map((p) => p.operation)).size !== inputs.length ||
     !['read committed', 'repeatable read', 'serializable'].includes(command.isolation)
@@ -42,12 +58,42 @@ async function inspectCommand(command, recipe, ownership, publicEntries, files) 
       repository = declaration(p.repository, files);
     if (
       !publicEntries?.[p.owner]?.includes(entry.file) ||
-      !p.writes?.length ||
+      (p.access === 'read'
+        ? !p.reads?.length || p.writes?.length || p.owner === command.owner
+        : !p.writes?.length) ||
+      (p.access !== undefined && !['read', 'write'].includes(p.access)) ||
       !Array.isArray(recipe.shared.late?.[p.operation])
     )
       throw Error('Incomplete scoped public binding for ' + p.owner);
+    if (p.access === 'read') {
+      const conflicts = p.reads.map((t) => recipe.shared.conflicts[t]);
+      if (conflicts.some((c) => c?.owner !== p.owner || c.operation !== p.operation))
+        throw Error('Unbound reader precondition for ' + p.owner);
+      const sites = conflicts.map((c, i) =>
+        ownership.sites.find(
+          (s) =>
+            inside(s.location, repository) &&
+            s.location === c.site &&
+            s.sql === c.at &&
+            s.actor === p.owner &&
+            s.reads?.includes(p.reads[i])
+        )
+      );
+      if (sites.some((s) => !s)) throw Error('Missing reader SQL site for ' + p.owner);
+      return {
+        ...p,
+        writes: [],
+        entry,
+        repository,
+        publicOperation: declaration(p.entry, files, p.operation),
+        sites,
+        witnesses: []
+      };
+    }
     const sites = (ownership.sites ?? []).filter((s) => inside(s.location, repository) && s.effects.length);
-    const witnesses = (ownership.witnesses ?? []).filter((w) => sites.some((s) => s.location === w.location));
+    const witnesses = (ownership.witnesses ?? []).filter((w) =>
+      sites.some((s) => s.location === w.location)
+    );
     if (
       !sites.length ||
       p.writes.some((t) => !witnesses.some((w) => w.table === t)) ||
@@ -68,6 +114,11 @@ async function inspectCommand(command, recipe, ownership, publicEntries, files) 
   }
   for (const [id, conflict] of Object.entries(recipe.shared.conflicts ?? {})) {
     const update = await sqlEffects(conflict.sql);
+    if (
+      specs.some((p) => p.access === 'read' && p.reads.includes(id)) &&
+      !(await sharedLock(conflict.at, id))
+    )
+      throw Error('Missing FOR SHARE on ' + id);
     if (
       update.gaps.length ||
       update.effects.length !== 1 ||
@@ -111,6 +162,7 @@ async function inspectCommand(command, recipe, ownership, publicEntries, files) 
     if (
       b.participants.some(
         (owner) =>
+          specs.find((p) => p.owner === owner).access !== 'read' &&
           !specs
             .find((p) => p.owner === owner)
             .writes.some((t) => !isDeepStrictEqual(recipe.shared.empty[t], b.state[t]))
@@ -142,7 +194,43 @@ async function inspectCommand(command, recipe, ownership, publicEntries, files) 
   if (!lookup.reads.includes(recovery.table) || lookup.effects.length || lookup.gaps.length) {
     throw Error('Missing authoritative read of the accepted attempt table');
   }
-  const attempts = [...new Set(successes.map((b) => b.arguments[recovery.argumentIndex]))];
+  const committed = recovery.claim ? branches.filter((b) => Object.hasOwn(b, 'replayResult')) : successes;
+  if (recovery.claim) {
+    const claim = recovery.claim;
+    const owner = specs.find((p) => p.owner === claim.owner && p.writes.includes(recovery.table));
+    for (const [site, sql] of [
+      [claim.site, claim.sql],
+      [claim.lookupSite, recipe.shared.recoveryRead]
+    ]) {
+      if (
+        !owner ||
+        !ownership.sites.some((s) => s.location === site && s.sql === sql && inside(site, owner.repository))
+      )
+        throw Error('Unresolved claim or lookup SQL site: ' + site);
+    }
+    if (
+      command.isolation !== 'read committed' ||
+      successes.some((b) => !committed.includes(b) || !isDeepStrictEqual(b.result, b.replayResult)) ||
+      branches.some((b) => !isDeepStrictEqual(b.state, recipe.shared.empty) && !committed.includes(b))
+    )
+      throw Error('Missing stable committed branch and replay result');
+  }
+  const compatible = recipe.shared.compatibleReaders;
+  if (specs.some((p) => p.access === 'read')) {
+    const branches = [compatible?.first, compatible?.second].map((id) =>
+      successes.find((b) => b.id === id)
+    );
+    if (
+      branches.some(
+        (b) =>
+          !b || !specs.filter((p) => p.access === 'read').every((p) => b.participants.includes(p.owner))
+      ) ||
+      branches[0].arguments[recovery.argumentIndex] === branches[1].arguments[recovery.argumentIndex] ||
+      !compatible.state
+    )
+      throw Error('Missing distinct compatible reader branches');
+  }
+  const attempts = [...new Set(committed.map((b) => b.arguments[recovery.argumentIndex]))];
   if (
     !attempts.length ||
     !attempts.every((v) => (typeof v === 'string' && v.length > 0) || Number.isSafeInteger(v))
@@ -152,7 +240,7 @@ async function inspectCommand(command, recipe, ownership, publicEntries, files) 
   for (const field of ['entry', 'adapter', 'transactions']) declaration(command[field], files);
   const useCase = declaration(command.useCase, files);
   if (!publicEntries[command.owner]?.includes(useCase.file)) throw Error('Missing owning public command');
-  return { specs, branches, successes, attempts, useCase };
+  return { specs, branches, successes, committed, attempts, useCase };
 }
 
 export async function verifyShared({
@@ -167,7 +255,10 @@ export async function verifyShared({
   observed,
   gaps,
   blocking,
-  coveredSites
+  coveredSites,
+  catalog,
+  proofContext,
+  inspection
 }) {
   const id = command.owner + '.' + command.operation;
   const gap = (reason) => gaps.push({ location: id, reason });
@@ -176,14 +267,16 @@ export async function verifyShared({
     if (w.actor && w.owner && w.actor !== w.owner && command.participants?.some((p) => p.owner === w.actor))
       violation('Foreign write at ' + w.location + ' by ' + w.actor + ' in ' + w.table);
   }
-  const { specs, branches, successes, attempts, useCase } = await inspectCommand(
-    command,
-    recipe,
-    ownership,
-    publicEntries,
-    files
-  );
+  const { specs, branches, successes, committed, attempts, useCase } =
+    inspection ?? (await inspectCommand(command, recipe, ownership, publicEntries, files));
+  const extended = optedIn(command, recipe);
+  const claimPlan = recipe.shared.recovery.claim ? await inspectClaim(recipe.shared, catalog) : null;
   for (const p of specs) {
+    if (p.access === 'read')
+      for (const site of ownership.sites.filter(
+        (s) => inside(s.location, p.repository) && s.effects.length
+      ))
+        violation('Write through read-only repository at ' + site.location);
     for (const s of p.sites) coveredSites.add(s.location);
     if (p.witnesses.some((w) => w.actor !== p.owner || w.owner !== p.owner))
       violation('Foreign write attributed to ' + p.owner);
@@ -195,6 +288,7 @@ export async function verifyShared({
       owner: p.owner,
       operation: p.operation,
       writes: p.writes,
+      ...(p.access === 'read' ? { access: p.access, reads: p.reads } : {}),
       observations: []
     })),
     preconditions: command.preconditions.map((table) => ({
@@ -212,7 +306,18 @@ export async function verifyShared({
       gap('Missing clean seed for ' + mode);
       return;
     }
-    const result = run({ mode, branch, specs, ...extra });
+    const runId = extended
+      ? canonicalDigest({
+          version: 2,
+          proofContext,
+          id,
+          mode,
+          branch: branch.id,
+          table: extra.table ?? null,
+          fault: extra.faultOwner ?? null
+        })
+      : undefined;
+    const result = run({ mode, branch, specs, runId, ...extra });
     const after = read();
     observed.push({
       command: id,
@@ -236,7 +341,52 @@ export async function verifyShared({
       gap(mode + ': ' + result.failure);
       return;
     }
-    if (!isDeepStrictEqual(after, expectedState)) violation(mode + ' persisted an unexpected branch outcome');
+    if (!isDeepStrictEqual(after, expectedState))
+      violation(mode + ' persisted an unexpected branch outcome');
+    if (['race-commit', 'race-rollback', 'compatible-readers'].includes(mode)) {
+      const second = extra.secondBranch ?? branch;
+      pairOutcome({
+        trace: result,
+        mode,
+        first: branch,
+        second,
+        shared: recipe.shared,
+        specs,
+        gap,
+        violation
+      });
+      for (const [side, b] of [
+        ['first', branch],
+        ['second', second]
+      ]) {
+        const events = result[side]?.events;
+        if (orderedEvents(result[side] ?? {}, runId + '/' + side, gap) && claimPlan) {
+          if (side === 'first' && mode === 'race-rollback') {
+            if (
+              !events.some(
+                (s) =>
+                  s.claim?.parameterMatches &&
+                  s.rowCount === 1 &&
+                  s.locations.includes(recipe.shared.recovery.claim.site)
+              )
+            )
+              gap('Missing fresh insertion before first claim rollback');
+          } else
+            await attemptEvidence({
+              events,
+              branch: b,
+              expectedCount: side === 'second' && mode === 'race-commit' ? 0 : 1,
+              shared: recipe.shared,
+              claimPlan,
+              catalog,
+              ownership,
+              gap,
+              violation
+            });
+        }
+      }
+      return;
+    }
     if (mode === 'late') {
       if (
         !result.expiry ||
@@ -253,10 +403,47 @@ export async function verifyShared({
       return;
     }
     const statements = result.events;
+    if (extended && !orderedEvents(result, runId, gap)) return;
+    if (claimPlan && (mode === 'retry' || (mode === 'branch' && committed.some((b) => b.id === branch.id))))
+      await attemptEvidence({
+        events: statements,
+        branch,
+        expectedCount: mode === 'retry' ? 0 : 1,
+        shared: recipe.shared,
+        claimPlan,
+        catalog,
+        ownership,
+        gap,
+        violation
+      });
     const begin = statements.find((s) => s.command === 'BEGIN');
     if (!begin?.transaction || !begin.session) {
       gap('Missing observed active transaction for ' + mode);
       return;
+    }
+    if (extended) {
+      for (const p of specs.filter((p) => p.access === 'read')) {
+        for (const event of statements.filter((s) =>
+          s.locations.some((l) => inside(l, p.publicOperation))
+        )) {
+          const sites = ownership.sites.filter(
+            (s) => event.locations.includes(s.location) && s.sql === event.sql
+          );
+          if (
+            sites.some((s) => s.effects.length) ||
+            ['UPDATE', 'INSERT', 'MERGE', 'DELETE'].includes(event.command)
+          )
+            violation('Write dispatched by read-only port ' + p.owner + '.' + p.operation);
+          else if (!sites.length || event.command !== 'SELECT')
+            gap('Unresolved effects in reader ' + p.owner);
+        }
+      }
+      if (
+        statements.filter((e) => e.command === 'BEGIN').length !== 1 ||
+        statements.filter((e) => ['COMMIT', 'ROLLBACK'].includes(e.command)).length !== 1 ||
+        !['COMMIT', 'ROLLBACK'].includes(statements.at(-1)?.command)
+      )
+        gap('Missing transaction completion in ' + mode);
     }
     if (mode === 'branch' && !statements.some((s) => s.locations.some((l) => inside(l, useCase))))
       gap('Unobserved owning public command');
@@ -298,6 +485,13 @@ export async function verifyShared({
               s.session === begin.session
           )
         );
+        if (
+          p.access === 'read' &&
+          !p.reads.every((t) =>
+            statements.some((s) => readerWitness(s, recipe.shared.conflicts[t], p, begin))
+          )
+        )
+          gap('Missing invoked read-only port or lock on ' + p.owner);
         if (!traced.length) gap('Unobserved scoped public operation for ' + p.owner + ' in ' + branch.id);
         for (const site of traced) seenSites.add(site.location);
         shared.participants
@@ -307,7 +501,9 @@ export async function verifyShared({
             sites: reached.map((site) => site.location),
             targets: [
               ...new Set(
-                p.witnesses.filter((w) => reached.some((s) => s.location === w.location)).map((w) => w.table)
+                p.witnesses
+                  .filter((w) => reached.some((s) => s.location === w.location))
+                  .map((w) => w.table)
               )
             ].sort(),
             isolation: begin.isolation,
@@ -330,7 +526,8 @@ export async function verifyShared({
       else if (!isDeepStrictEqual(result.value, recipe.shared.unknownResult))
         violation('Lost commit reply reported a definitive outcome');
     } else if (mode === 'retry') {
-      if (!isDeepStrictEqual(result.value, branch.result)) violation('Recovery returned the wrong outcome');
+      if (!isDeepStrictEqual(result.value, claimPlan ? branch.replayResult : branch.result))
+        violation('Recovery returned the wrong outcome');
       const readIndex = statements.findIndex(
         (s) =>
           s.sql === recipe.shared.recoveryRead &&
@@ -347,8 +544,9 @@ export async function verifyShared({
           .slice(0, readIndex)
           .some(
             (s) =>
-              ['INSERT', 'UPDATE', 'DELETE'].includes(s.command) ||
-              ownership.sites.some((site) => site.sql === s.sql && site.effects.length)
+              !(claimPlan && s.sql === recipe.shared.recovery.claim.sql && s.rowCount === 0) &&
+              (['INSERT', 'UPDATE', 'DELETE'].includes(s.command) ||
+                ownership.sites.some((site) => site.sql === s.sql && site.effects.length))
           );
         const identity = branch.arguments[recipe.shared.recovery.argumentIndex];
         shared.recoveries.push({
@@ -359,9 +557,9 @@ export async function verifyShared({
           rows,
           beforeWrites
         });
-        if (!parameterMatches || !rowMatches || rows !== 1)
+        if (!claimPlan && (!parameterMatches || !rowMatches || rows !== 1))
           violation('Recovery lookup did not identify this committed attempt');
-        if (!beforeWrites) violation('A write preceded the authoritative attempt lookup');
+        if (!claimPlan && !beforeWrites) violation('A write preceded the authoritative attempt lookup');
       }
     } else if (mode.startsWith('conflict-')) {
       shared.preconditions.find((p) => p.table === extra.table)[mode.slice('conflict-'.length)] =
@@ -377,6 +575,22 @@ export async function verifyShared({
           s.transaction === begin.transaction &&
           s.session === begin.session
       );
+      const reader = specs.find((p) => p.access === 'read' && p.reads.includes(extra.table));
+      if (reader) {
+        const event = statements.find((s) => readerWitness(s, extra.conflict, reader, begin));
+        const lock = result.blocker;
+        const holderKey = mode === 'conflict-commandFirst' ? 'holder' : 'blocked';
+        if (
+          !event ||
+          !lock ||
+          lock.dispatch !== event.dispatch ||
+          lock[holderKey] !== begin.session ||
+          !lock.blocked ||
+          !lock.holder ||
+          lock.blocked === lock.holder
+        )
+          gap('Missing observed lock holder and waiter at ' + extra.conflict.site);
+      }
       if (!result.waited || !actualRead) gap('Missing blocking relationship for ' + extra.table);
       if (!isDeepStrictEqual(result.value, extra.expected.result))
         violation('Unexpected contender ordering result for ' + extra.table);
@@ -413,6 +627,28 @@ export async function verifyShared({
     reset();
     await check('lost-commit', successful, successful.state);
     await check('retry', successful, successful.state);
+  }
+  if (claimPlan)
+    for (const b of committed) {
+      if (!successes.some((s) => s.id === b.id)) {
+        reset();
+        await check('lost-commit', b, b.state);
+        await check('retry', b, b.state);
+      }
+      for (const mode of ['race-commit', 'race-rollback']) {
+        reset();
+        await check(mode, b, b.state);
+      }
+    }
+  if (specs.some((p) => p.access === 'read')) {
+    const pair = recipe.shared.compatibleReaders;
+    reset();
+    await check(
+      'compatible-readers',
+      branches.find((b) => b.id === pair.first),
+      pair.state,
+      { secondBranch: branches.find((b) => b.id === pair.second) }
+    );
   }
   reset();
   await check('late', successes[0], recipe.shared.empty);

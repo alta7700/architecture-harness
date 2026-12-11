@@ -1,3 +1,5 @@
+import { execFileSync } from 'node:child_process';
+import { join } from 'node:path';
 import { isDeepStrictEqual as same } from 'node:util';
 import { canonicalDigest } from '../toolchain/postgres-schema.mjs';
 
@@ -244,5 +246,20 @@ export function verifySchemaPair(expected, application, harness, upgradeBaseline
     same((tx.sharedCommands ?? []).map((c) => c.command).sort(), shared.map((c) => c.command).sort()),
     'Shared transaction inventory differs from the accepted command bindings',
   );
-  for (const command of shared) sharedOutcome(command, tx);
+  for (const command of shared) {
+    if (!command.participants.some((p) => p.access === 'read') && !command.recovery?.claim) {
+      sharedOutcome(command, tx);
+      continue;
+    }
+    requireEvidence(command.proof?.version === 2, 'Missing Git-derived transaction proof plan');
+    const result = JSON.parse(execFileSync(process.execPath, [
+      join(process.env.HARNESS_CHECKER,'node_modules/architecture-harness-greenfield-tools/postgres-worker.mjs'),
+      'shared-replay'
+    ], { encoding:'utf8', maxBuffer:32*1024*1024, input:JSON.stringify({
+      plan:command.proof, catalog:fixture.schema.catalog,
+      rows:tx.observed.filter((row) => row.command === command.command),
+      summary:tx.sharedCommands.find((c) => c.command === command.command)
+    }) }));
+    requireEvidence(result.verified === true, 'Missing replay of scoped transaction proof');
+  }
 }
