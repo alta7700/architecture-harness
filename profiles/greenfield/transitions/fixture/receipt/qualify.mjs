@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
-import { closeSync, mkdtempSync, openSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,13 +9,15 @@ import { spawnSync } from 'node:child_process';
 import { verifyPair } from '../../../astro/join.mjs';
 import { schemaReceipt } from '../../../start/schema.mjs';
 import { commit, git, json, put, read } from '../../../../../scripts/history.mjs';
+import { runSharedReplay } from '../../join.mjs';
 import { receiptTrial } from './trial.mjs';
 
 const commandName = 'Orders.place';
 const shared = receiptTrial.recipe.shared;
 const allocation = shared.persistedReceipt.allocation;
 const branches = shared.branches.filter((b) => b.kind === 'success');
-const rowsOf = (report) => report.evidence.transactions.observed.filter((row) => row.command === commandName);
+const rowsOf = (report) =>
+  report.evidence.transactions.observed.filter((row) => row.command === commandName);
 function single(rows, mode, branch, schedule) {
   const found = rows.filter((r) => r.mode === mode && r.branch === branch && r.schedule === schedule);
   assert.equal(found.length, 1, [mode, branch, schedule].join('/'));
@@ -114,35 +116,18 @@ export function qualifyReceipt({
     snapshot.digest = canonicalDigest(facts);
   }
   function diagnosis(rows, expectedExit) {
-    const dir = mkdtempSync(join(tmpdir(), 'receipt-replay-'));
-    const path = join(dir, 'input.json');
-    let input;
-    try {
-      writeFileSync(
-        path,
-        JSON.stringify({
-          plan: command.proof,
-          catalog: report.evidence.transactions.schemaTransition.schema.catalog,
-          rows,
-          summary: report.evidence.transactions.sharedCommands.find((c) => c.command === commandName)
-        })
-      );
-      // Reopen at byte zero. A regular descriptor avoids synchronous pipe
-      // backpressure between Node's spawnSync and the worker reading stdin.
-      input = openSync(path, 'r');
-      const output = spawnSync(process.execPath, [join(toolRoot, 'postgres-worker.mjs'), 'shared-replay'], {
-        stdio: [input, 'pipe', 'pipe'],
-        encoding: 'utf8',
-        timeout: 60000,
-        maxBuffer: 8 * 1024 * 1024
-      });
-      if (output.error) throw output.error;
-      assert.equal(output.status, expectedExit, output.stderr);
-      return JSON.parse(output.stderr.trim().replace(/^Transaction replay failed: /, ''));
-    } finally {
-      if (input !== undefined) closeSync(input);
-      rmSync(dir, { recursive: true, force: true });
-    }
+    const output = runSharedReplay(
+      checker,
+      {
+        plan: command.proof,
+        catalog: report.evidence.transactions.schemaTransition.schema.catalog,
+        rows,
+        summary: report.evidence.transactions.sharedCommands.find((c) => c.command === commandName)
+      },
+      60000
+    );
+    assert.equal(output.status, expectedExit, output.stderr);
+    return JSON.parse(output.stderr.trim().replace(/^Transaction replay failed: /, ''));
   }
   function reject(label, mutate, expectedExit) {
     const copy = structuredClone(report);
