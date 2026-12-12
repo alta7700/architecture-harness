@@ -1,3 +1,4 @@
+import { canonicalDigest } from './postgres-schema.mjs';
 import { isDeepStrictEqual as same } from 'node:util';
 import { inspectWriteSites } from './write-sites.mjs';
 import { followWrites } from './sql-effects.mjs';
@@ -10,16 +11,44 @@ export async function planShared({ command, recipe, files, binding, publicEntrie
   if (gaps.length || blocking.length) throw Error('Unresolved Git write ownership');
   const ownership = { sites: sources.sites, witnesses };
   const inspection = await inspectCommand(command, recipe, ownership, publicEntries, files);
-  return { version: 2, command, recipe, inspection, ownership, proofContext };
+  return {
+    version: recipe.shared.persistedReceipt ? 3 : 2,
+    command,
+    recipe,
+    inspection,
+    ownership,
+    proofContext
+  };
 }
 
 export async function replayShared({ plan, catalog, rows, summary }) {
-  if (plan.version !== 2) throw Error('Unknown scoped transaction proof');
+  if (plan.version !== (plan.recipe.shared.persistedReceipt ? 3 : 2))
+    throw Error('Unknown scoped transaction proof');
   let i = 0,
     after = false;
   const gaps = [],
     blocking = [],
     observed = [];
+  const scoped = plan.version === 3;
+  const commandId = plan.command.owner + '.' + plan.command.operation;
+  const entries = new Map();
+  if (scoped) {
+    for (const [index, row] of rows.entries()) {
+      if (!row || row.command !== commandId) continue;
+      const id = canonicalDigest({
+        version: 3,
+        proofContext: plan.proofContext,
+        id: commandId,
+        mode: row.mode,
+        branch: row.branch,
+        schedule: row.schedule ?? null,
+        table: row.table ?? null,
+        fault: row.faultOwner ?? null
+      });
+      entries.set(id, entries.has(id) ? null : { row, index });
+    }
+  }
+  let active;
   const shared = await verifyShared({
     ...plan,
     catalog,
@@ -28,32 +57,53 @@ export async function replayShared({ plan, catalog, rows, summary }) {
     observed,
     coveredSites: new Set(),
     reset() {},
-    read() {
+    read(runId, stage) {
+      if (scoped) {
+        if (stage === 'before') {
+          active = entries.get(runId);
+          if (!active || active.index !== i)
+            gaps.push({ location: commandId, reason: 'Missing or out-of-order attributed run' });
+        } else i++;
+        return active?.row.snapshots?.[stage];
+      }
       if (!rows[i]) throw Error('Missing required transaction run');
-      if (!after) return rows[i].before;
+      if (!after) return stage ? rows[i].snapshots?.before : rows[i].before;
       after = false;
-      return rows[i++].after;
+      const row = rows[i++];
+      return stage ? row.snapshots?.after : row.after;
     },
-    run({ mode, branch, table, faultOwner }) {
-      const row = rows[i];
+    run({ mode, branch, table, faultOwner, schedule }) {
+      const row = scoped ? active?.row : rows[i];
+      if (scoped && !row?.trace) return { failure: 'Missing attributed command trace', events: [] };
       if (
         row.command !== plan.command.owner + '.' + plan.command.operation ||
         row.mode !== mode ||
         row.branch !== branch.id ||
         row.table !== table ||
-        row.faultOwner !== faultOwner
+        row.faultOwner !== faultOwner ||
+        row.schedule !== schedule
       )
         throw Error('Unexpected transaction receipt for ' + mode + '/' + branch.id);
-      if (mode === 'retry' && !same(rows[i - 1]?.after, row.before))
+      if (
+        plan.version === 3 &&
+        (!same(row.before, row.snapshots?.before?.tables) || !same(row.after, row.snapshots?.after?.tables))
+      )
+        gaps.push({ location: row.command, reason: 'Inconsistent snapshot projection' });
+      if (plan.version === 2 && mode === 'retry' && !same(rows[i - 1]?.after, row.before))
         throw Error('Retry fixture differs from committed state');
       after = true;
       return row.trace;
     }
   });
-  if (gaps.length || blocking.length || i !== rows.length || !same(summary, shared))
-    throw Error(
+  if (i !== rows.length || !same(summary, shared))
+    gaps.push({ location: commandId, reason: 'Unexpected run count or summary' });
+  if (gaps.length || blocking.length) {
+    const error = Error(
       'Transaction replay failed: ' +
         JSON.stringify({ blocking, gaps, observations: i, received: rows.length })
     );
+    error.exitCode = scoped && !gaps.length ? 1 : 2;
+    throw error;
+  }
   return { verified: true, observations: i };
 }

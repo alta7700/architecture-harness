@@ -128,6 +128,10 @@ try {
   const [command, arg, ...extra] = process.argv.slice(2);
   if (command === 'doctor' && !arg) doctor();
   else if (command === 'install' && arg && !extra.length) await install(arg);
+  else if (command === 'install-receipts' && arg && !extra.length)
+    await install(arg, JSON.parse(readFileSync(join(kit, '../transitions/persisted-release.json'))));
+  else if (command === 'pack-receipts' && arg && extra.length === 1 && /^[a-f0-9]{40}$/.test(extra[0]))
+    await install(arg, { producer: extra[0], version: '0.3.3', archives: {} }, true);
   else if (command === 'install-uow' && arg && !extra.length)
     await install(arg, JSON.parse(readFileSync(join(kit, '../transitions/uow-candidate.json'))));
   else if (command === 'pack-uow' && arg && extra.length === 1 && /^[a-f0-9]{40}$/.test(extra[0]))
@@ -147,6 +151,8 @@ try {
     }
     const uowCandidate = join(kit, '../transitions/uow-candidate.json');
     if (existsSync(uowCandidate)) releases.push(JSON.parse(readFileSync(uowCandidate)));
+    const persistedRelease = join(kit, '../transitions/persisted-release.json');
+    if (existsSync(persistedRelease)) releases.push(JSON.parse(readFileSync(persistedRelease)));
     const release = releases.find(
       (r) =>
         r.producer === adopted.producer?.revision &&
@@ -174,7 +180,7 @@ try {
     console.log(source.replaceAll('HARNESS_KIT_REVISION', revision));
   } else
     throw Error(
-      'Usage: node setup.mjs doctor | install NEW_DIRECTORY | install-uow NEW_DIRECTORY | pack-uow NEW_DIRECTORY PRODUCER_SHA | install-astro NEW_DIRECTORY | pack-astro NEW_DIRECTORY PRODUCER_SHA | workflow | workflow-astro'
+      'Usage: node setup.mjs doctor | install NEW_DIRECTORY | install-receipts NEW_DIRECTORY | pack-receipts NEW_DIRECTORY PRODUCER_SHA | install-uow NEW_DIRECTORY | pack-uow NEW_DIRECTORY PRODUCER_SHA | install-astro NEW_DIRECTORY | pack-astro NEW_DIRECTORY PRODUCER_SHA | workflow | workflow-astro'
     );
 } catch (error) {
   console.error(error.message);

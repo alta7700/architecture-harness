@@ -6,6 +6,8 @@ import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { orderTrial } from './fixture/order/trial.mjs';
 import { qualifyOrder } from './fixture/order/qualify.mjs';
+import { receiptTrial } from './fixture/receipt/trial.mjs';
+import { qualifyReceipt } from './fixture/receipt/qualify.mjs';
 import { makeProject } from './project.mjs';
 import { closeTransition } from './history.mjs';
 import { verifyPair } from '../astro/join.mjs';
@@ -20,7 +22,9 @@ const { values } = parseArgs({
     'prepare-only': { type: 'boolean' }
   }
 });
-assert.ok(['order', 'enrollment'].includes(values.scenario), 'Unknown trial scenario');
+const trials = { order: orderTrial, receipt: receiptTrial, enrollment: undefined };
+assert.ok(Object.hasOwn(trials, values.scenario), 'Unknown trial scenario');
+const trial = trials[values.scenario];
 const checker = resolve(values.checker),
   out = resolve(values.out),
   project = join(out, 'consumer'),
@@ -98,20 +102,20 @@ async function rehearse() {
       project,
       checker,
       designDatabase: database('design'),
-      trial: values.scenario === 'order' ? orderTrial : undefined
+      trial
     });
     json(out, 'history.json', inputs);
   } else inputs = JSON.parse(readFileSync(stateFile));
   const { baseline, authorization, implementation } = inputs;
   const { base, change } = authorization;
-  assert.equal(change, values.scenario === 'order' ? 'place-order' : 'confirm-enrollment');
+  assert.equal(change, trial?.change ?? 'confirm-enrollment');
   if (!values['prepare-only']) {
     const original = database('baseline');
     process.env.HARNESS_POSTGRES_URL = original;
     schemaReceipt('prepare', project, base, base);
-    if (values.scenario !== 'order') run('baseline', baseline, baseline, null);
+    if (!trial) run('baseline', baseline, baseline, null);
     run('baseline', base, base, null);
-    if (values.scenario !== 'order') run('apply', base, base, change);
+    if (!trial) run('apply', base, base, change);
     const migrated = database('architecture');
     process.env.HARNESS_POSTGRES_URL = migrated;
     schemaReceipt('prepare', project, base, implementation);
@@ -119,9 +123,10 @@ async function rehearse() {
     const app = application(base, implementation, project);
     const joined = verifyPair(project, base, implementation, app, report);
     json(receipts, 'candidate-join.json', joined);
-    if (values.scenario === 'order') {
+    if (trial) {
       process.env.HARNESS_POSTGRES_URL = migrated;
-      qualifyOrder({ project, checker, base, implementation, change, report, app, run, receipts });
+      const qualify = values.scenario === 'receipt' ? qualifyReceipt : qualifyOrder;
+      qualify({ project, checker, base, implementation, change, report, app, run, receipts });
       console.log(JSON.stringify({ base, implementation, receipts }));
       return;
     }

@@ -37,7 +37,9 @@ export function verifyPair(project, base, head, application, harness, site, upgr
   )
     throw Error('Installed policy or distribution mismatch');
   if (application.verdict?.exit !== 0 || harness.verdict?.exit !== 0 || harness.verdict.status !== 'pass')
-    throw Error('Required verification failed');
+    throw Object.assign(Error('Required verification failed'), {
+      exitCode: [application.verdict?.exit,harness.verdict?.exit].every((v)=>v===0 || v===1) ? 1 : 2
+    });
   const expected = strict ? schemaReceipt('plan', project, base, head) : null;
   if (
     upgradeBaseline &&
@@ -121,17 +123,22 @@ export function verifyPair(project, base, head, application, harness, site, upgr
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [project, base, head, app, report, site, mode] = process.argv.slice(2);
-  console.log(
-    JSON.stringify(
-      verifyPair(
-        project,
-        base,
-        head,
-        JSON.parse(readFileSync(app)),
-        JSON.parse(readFileSync(report)),
-        site,
-        mode === '--upgrade-baseline',
+  try {
+    console.log(
+      JSON.stringify(
+        verifyPair(
+          project,
+          base,
+          head,
+          JSON.parse(readFileSync(app)),
+          JSON.parse(readFileSync(report)),
+          site,
+          mode === '--upgrade-baseline',
+        ),
       ),
-    ),
-  );
+    );
+  } catch (error) {
+    process.stderr.write(error.message+'\n');
+    process.exitCode = error.exitCode === 1 || error.status === 1 ? 1 : 2;
+  }
 }
