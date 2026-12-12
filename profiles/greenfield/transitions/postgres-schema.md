@@ -39,3 +39,16 @@ Harness 0.3.3 supports an optional `shared.persistedReceipt` on a shared transac
 Choose `identity` for direct keys or `sha256-utf8-hex` when the database stores a digest of a UTF-8 argument. Project bigint as decimal text. Use `exact` for database timestamps and `utc-ms` for a public UTC millisecond representation. Bind the allocating INSERT to its Git source. A protected read-only connection observes all affected tables together. A filtered projection also needs a whole-table census of the same unique keys. The coordinator runs both allocation orders and retries both keys against the existing population. Proof version 3 lets the CI join repeat these comparisons from the Git plan and the recorded statements, snapshots and public responses.
 
 Install the [accepted 0.3.3 distribution](persisted-release.json) with `node profiles/greenfield/start/setup.mjs install-receipts /tmp/receipt-checker`. With a disposable PostgreSQL 18 database in `HARNESS_POSTGRES_URL`, run `node profiles/greenfield/transitions/rehearse.mjs --scenario receipt --out /tmp/receipt-trial --checker /tmp/receipt-checker`. The output distinguishes complete conformance (0), observed violations (1) and incomplete evidence (2). In an incomplete report, inspect confirmed violations as well. Each consuming project approves adoption and its own binding separately.
+
+### Composite order references in 0.3.4
+
+For an attempt with `FOREIGN KEY (order_number, channel) REFERENCES public.orders(order_number, channel)`, keep the existing receipt binding to `order_number`. The order number needs a primary or unique key of its own. A validated and enforced FK must map the two bound columns at the same position, with its referential triggers active for normal writes. Under MATCH SIMPLE every companion referencing column needs a validated and enforced NOT NULL constraint. Under MATCH FULL a non-null order reference requires all its companions to be present. These rules qualify the receipt source. Attempt claiming, generated values, retries and the rest of UOW-01 retain their separate checks.
+
+Use Node 24 and a fresh directory to install the [0.3.4 distribution](composite-receipt-release.json). Run the trial against a disposable PostgreSQL 18 database using the environment described above.
+
+```sh
+node profiles/greenfield/start/setup.mjs install-composite-receipts /tmp/checker-034
+node profiles/greenfield/transitions/rehearse.mjs --scenario composite-receipt --out /tmp/receipt-034 --checker /tmp/checker-034
+```
+
+For adoption, use the installed `runner.json`, driver shrinkwrap and toolchain fingerprints through the project's normal distribution review and pin the kit revision in CI. Once the project adopts the pin, `install-project` selects both matching archives automatically.

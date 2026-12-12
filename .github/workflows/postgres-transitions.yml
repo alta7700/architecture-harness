@@ -143,6 +143,13 @@ jobs:
             ${{ runner.temp }}/order/history.json
             ${{ runner.temp }}/order/receipts/*.json
   persisted-order-receipts:
+    name: ${{ matrix.job }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { job: persisted-order-receipts, install: install-receipts, scenario: receipt }
+          - { job: composite-order-receipts, install: install-composite-receipts, scenario: composite-receipt }
     runs-on: ubuntu-latest
     timeout-minutes: 90
     services: *postgres
@@ -154,18 +161,23 @@ jobs:
         run: |
           npm ci --prefix examples/library --ignore-scripts --no-audit --no-fund
           examples/library/node_modules/.bin/playwright install --with-deps chromium
-          node profiles/greenfield/start/setup.mjs install-receipts "$RUNNER_TEMP/checker"
+          node profiles/greenfield/start/setup.mjs "${{ matrix.install }}" "$RUNNER_TEMP/checker"
       - name: Call both public orders and replay both receipts against PostgreSQL
         run: |
           export HARNESS_GREENFIELD_TOOLS="$RUNNER_TEMP/checker/node_modules/architecture-harness-greenfield-tools"
           node --test profiles/greenfield/test/transactions-review/persisted-receipts.test.mjs profiles/greenfield/test/transactions-review/receipt.test.mjs
+      - name: Verify the composite foreign key against live PostgreSQL catalogs
+        if: matrix.scenario == 'composite-receipt'
+        run: |
+          export HARNESS_GREENFIELD_TOOLS="$RUNNER_TEMP/checker/node_modules/architecture-harness-greenfield-tools"
+          node --test profiles/greenfield/test/transactions-review/composite-receipts.test.mjs
       - name: Check the independent Git target and join its application and architecture results
         run: |
-          node profiles/greenfield/transitions/rehearse.mjs --scenario receipt --out "$RUNNER_TEMP/receipt" --checker "$RUNNER_TEMP/checker"
+          node profiles/greenfield/transitions/rehearse.mjs --scenario "${{ matrix.scenario }}" --out "$RUNNER_TEMP/receipt" --checker "$RUNNER_TEMP/checker"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: persisted-order-receipts
+          name: ${{ matrix.job }}
           path: |
             ${{ runner.temp }}/receipt/history.json
             ${{ runner.temp }}/receipt/receipts/*.json
