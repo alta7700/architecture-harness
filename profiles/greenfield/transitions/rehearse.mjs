@@ -6,7 +6,7 @@ import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { orderTrial } from './fixture/order/trial.mjs';
 import { qualifyOrder } from './fixture/order/qualify.mjs';
-import { receiptTrial } from './fixture/receipt/trial.mjs';
+import { compositeReceiptTrial, receiptTrial } from './fixture/receipt/trial.mjs';
 import { qualifyReceipt } from './fixture/receipt/qualify.mjs';
 import { makeProject } from './project.mjs';
 import { closeTransition } from './history.mjs';
@@ -22,7 +22,12 @@ const { values } = parseArgs({
     'prepare-only': { type: 'boolean' }
   }
 });
-const trials = { order: orderTrial, receipt: receiptTrial, enrollment: undefined };
+const trials = {
+  order: orderTrial,
+  receipt: receiptTrial,
+  'composite-receipt': compositeReceiptTrial,
+  enrollment: undefined
+};
 assert.ok(Object.hasOwn(trials, values.scenario), 'Unknown trial scenario');
 const trial = trials[values.scenario];
 const checker = resolve(values.checker),
@@ -125,7 +130,7 @@ async function rehearse() {
     json(receipts, 'candidate-join.json', joined);
     if (trial) {
       process.env.HARNESS_POSTGRES_URL = migrated;
-      const qualify = values.scenario === 'receipt' ? qualifyReceipt : qualifyOrder;
+      const qualify = trial === orderTrial ? qualifyOrder : qualifyReceipt;
       qualify({ project, checker, base, implementation, change, report, app, run, receipts });
       console.log(JSON.stringify({ base, implementation, receipts }));
       return;

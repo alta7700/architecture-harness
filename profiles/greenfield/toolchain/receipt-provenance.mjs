@@ -28,6 +28,68 @@ function hasKey(catalog, table, keys) {
 function col(catalog, table, column) {
   return catalog.columns.find((c) => c.relation === table && c.name === column);
 }
+// Use the attested catalog for both the live run and replay. PostgreSQL deparses
+// these definitions with pg_catalog as the only schema on the search path.
+async function constraintNode(row) {
+  try {
+    const alter = (await statement('ALTER TABLE receipt_source ADD ' + row.definition)).AlterTableStmt;
+    return alter?.cmds?.[0]?.AlterTableCmd?.def?.Constraint;
+  } catch {
+    // An unsupported definition cannot supply evidence for this relationship.
+    return undefined;
+  }
+}
+
+function activeReferentialTriggers(catalog, fk, parent) {
+  const active = catalog.triggers.filter(
+    (t) =>
+      t.tgisinternal &&
+      t.constraint_relation === fk.relation &&
+      t.associated_constraint === fk.name &&
+      ['O', 'A'].includes(t.tgenabled)
+  );
+  // PostgreSQL creates one child check for INSERT and UPDATE and one parent
+  // action for DELETE and UPDATE. tgtype includes the AFTER ROW flag.
+  return [
+    [fk.relation, 5, /^"RI_FKey_check_ins"\(\)$/],
+    [fk.relation, 17, /^"RI_FKey_check_upd"\(\)$/],
+    [parent, 9, /^"RI_FKey_(noaction|restrict|cascade|setnull|setdefault)_del"\(\)$/],
+    [parent, 17, /^"RI_FKey_(noaction|restrict|cascade|setnull|setdefault)_upd"\(\)$/]
+  ].every(([table, event, fn]) =>
+    active.some((t) => t.relation === table && t.tgtype === event && fn.test(t.definition))
+  );
+}
+
+async function hasReceiptReference(catalog, attempt, receipt) {
+  const constraints = catalog.constraints.filter(
+    (c) => c.relation === attempt && c.convalidated && c.conenforced
+  );
+  const nonNull = new Set();
+  for (const row of constraints.filter((c) => c.type === 'n')) {
+    const node = await constraintNode(row);
+    const key = node?.keys?.[0]?.String?.sval;
+    if (node?.contype === 'CONSTR_NOTNULL' && col(catalog, attempt, key)?.required) nonNull.add(key);
+  }
+  for (const row of constraints.filter((c) => c.type === 'f')) {
+    const fk = await constraintNode(row);
+    if (
+      fk?.contype !== 'CONSTR_FOREIGN' ||
+      relation(fk.pktable) !== receipt.table ||
+      fk.fk_with_period ||
+      fk.pk_with_period
+    ) continue;
+    const source = fk.fk_attrs.map((field) => field.String.sval);
+    const matches = source.some(
+      (key, i) => key === receipt.reference && fk.pk_attrs?.[i]?.String?.sval === receipt.number
+    );
+    if (!matches) continue;
+    const mandatory =
+      fk.fk_matchtype === 'f' ||
+      (fk.fk_matchtype === 's' && source.every((key) => key === receipt.reference || nonNull.has(key)));
+    if (mandatory && activeReferentialTriggers(catalog, row, receipt.table)) return true;
+  }
+  return false;
+}
 async function projection(sql, table, catalog, filtered) {
   const select = (await statement(sql)).SelectStmt;
   const source = select?.fromClause?.[0]?.RangeVar;
@@ -200,19 +262,7 @@ export async function inspectReceiptSources(shared, catalog, ownership) {
       col(catalog, a, p.reference)?.type === col(catalog, p.table, p.number)?.type,
     'typed unique order and attempt'
   );
-  check(
-    catalog.constraints.some(
-      (c) =>
-        c.relation === a &&
-        c.type === 'f' &&
-        c.convalidated &&
-        c.conenforced &&
-        (c.definition + ' ').startsWith(
-          'FOREIGN KEY (' + p.reference + ') REFERENCES ' + p.table + '(' + p.number + ') '
-        )
-    ),
-    'attempt foreign key to order'
-  );
+  check(await hasReceiptReference(catalog, a, p), 'attempt foreign key to order');
   check(
     !catalog.triggers.some(
       (t) =>
