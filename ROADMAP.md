@@ -68,6 +68,10 @@ On 2026-12-11 the maintainer accepted Harness 0.3.2 at `b3f2a39` in PR 15. UOW-0
 
 On 2026-12-13 the maintainer accepted Harness 0.3.3 at `799251c` in PR 16. UOW-01 verifies a generated receipt against the order committed for the caller's attempt, including a retry after another order has committed. [Maintainer decision](https://github.com/alta7700/architecture-harness/blob/0d6261989d14591e201aab020ffb10afa7541352/openspec/changes/bind-uow-receipts-to-persisted-orders/acceptance.md) · [Harness model](docs/architecture/README.md#postgresql-schema-transitions)
 
+## Composite order references
+
+Harness 0.3.4 qualifies the saved order through an active composite foreign key. The package was accepted under the maintainer's scoped authorization on 2026-12-13 after independent review and a PostgreSQL 18.7 rehearsal from a separate project. [Release decision](https://github.com/alta7700/architecture-harness/blob/353067e/openspec/changes/qualify-composite-receipt-foreign-keys/acceptance.md) · [Package pins](profiles/greenfield/transitions/composite-receipt-release.json)
+
 ## After the greenfield reference works
 
 Brownfield adoption starts with read-only discovery, a reviewed baseline of existing debt and a ratchet against new violations. Later profiles may cover Rust for justified specialist use and Python or Go for existing systems. External profile extensions, stronger separation of authority, distributed-system checks and delivery infrastructure each need their own evidence and design. A database or web interface for the Harness would require a demonstrated need. Sequence these items after validation.
