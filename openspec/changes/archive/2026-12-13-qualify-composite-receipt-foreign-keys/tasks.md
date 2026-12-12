@@ -7,4 +7,6 @@
 ## 2. Delivery
 
 - [x] 2.1 Verify the installed packages, CI and independent conformance review.
-- [ ] 2.2 Record the scoped acceptance, synchronize the model, archive and send the pinned kit to the consumer.
+- [x] 2.2 Record the scoped acceptance, synchronize the model, archive and send the pinned kit to the consumer.
+
+The consumer received the pinned kit, installation and adoption instructions, schema result and hosted verification after the archive was published at `2cfdcf1`.
