@@ -8,7 +8,7 @@ We reproduced the reported SQL experiment with Node 24.18.0, installed producer 
 
 ## Goals / Non-Goals
 
-Prove which durable order a caller receives, including across replay, while allowing PostgreSQL to assign numbers and creation times. Retain the current protection of locks, SQL effects, owner boundaries and attempts. The command must answer immediately and a partial order is unacceptable. Its injected public ports continue to participate in the owner's single READ COMMITTED transaction. After an uncertain commit the stable attempt key resolves the durable outcome. A compensation or a new asynchronous order status would change that promise. [Interaction guidance](../../../docs/architecture/module-interactions.md)
+Prove which durable order a caller receives, including across replay, while allowing PostgreSQL to assign numbers and creation times. Retain the current protection of locks, SQL effects, owner boundaries and attempts. The command must answer immediately and a partial order is unacceptable. Its injected public ports continue to participate in the owner's single READ COMMITTED transaction. After an uncertain commit the stable attempt key resolves the durable outcome. A compensation or a new asynchronous order status would change that promise. [Interaction guidance](../../../../docs/architecture/module-interactions.md)
 
 This change is scoped to the Harness checker, its evidence and neutral qualification. Updating a project's launcher, approving its settings and admitting its command to Apply are separate decisions.
 

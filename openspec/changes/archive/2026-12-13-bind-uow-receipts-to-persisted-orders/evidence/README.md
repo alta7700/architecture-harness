@@ -5,7 +5,7 @@ Run from the root of this proposal's checkout with Node 24, a fresh destination 
 ```sh
 export HARNESS_CHECKER="$(mktemp -d)/checker"
 node profiles/greenfield/start/setup.mjs install-uow "$HARNESS_CHECKER"
-d=openspec/changes/bind-uow-receipts-to-persisted-orders/evidence
+d=openspec/changes/archive/2026-12-13-bind-uow-receipts-to-persisted-orders/evidence
 node "$d/reproduce.mjs" > "$HARNESS_CHECKER/observed.json"
 diff -u "$d/observed-032.json" "$HARNESS_CHECKER/observed.json"
 ```

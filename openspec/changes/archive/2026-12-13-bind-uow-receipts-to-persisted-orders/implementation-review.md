@@ -9,7 +9,7 @@
 | Accepted settings of the synthetic project | `af2744c7f4ae06dd964463e9baa504c504ef9e88` |
 | Synthetic implementation under test | `b433037a4cf3d47c48fccf1d9220de5b8261ccb8` |
 
-The public `Orders.place` command still claims the attempt and locks the authoritative row in one READ COMMITTED transaction. To verify a receipt, the installed checker reads the saved attempt by its key on another connection and follows its order reference. The Git-derived CI plan binds the independent observations, expected price and status, and allocating statement. At the allocation site a coordinator runs both dispatch orders while both clients hold compatible locks. Each client retries while both orders still exist. [Protected fixture](../../../profiles/greenfield/transitions/fixture/receipt/trial.mjs) · [Published archive digests](../../../profiles/greenfield/transitions/persisted-release.json)
+The public `Orders.place` command still claims the attempt and locks the authoritative row in one READ COMMITTED transaction. To verify a receipt, the installed checker reads the saved attempt by its key on another connection and follows its order reference. The Git-derived CI plan binds the independent observations, expected price and status, and allocating statement. At the allocation site a coordinator runs both dispatch orders while both clients hold compatible locks. Each client retries while both orders still exist. [Protected fixture](../../../../profiles/greenfield/transitions/fixture/receipt/trial.mjs) · [Published archive digests](../../../../profiles/greenfield/transitions/persisted-release.json)
 
 ## Independent transaction review
 
@@ -46,7 +46,7 @@ The [general architecture matrix](https://github.com/alta7700/architecture-harne
 
 ## Reproduction
 
-Use Node 24, Git, npm, Docker, the PostgreSQL client and a disposable PostgreSQL 18 database whose name ends in `_test`. Set `HARNESS_POSTGRES_URL` to that database. Set `PLAYWRIGHT_BROWSERS_PATH` to an absolute directory accessible to the application run and install Chromium there. Use new directories for the checker and trial. The PostgreSQL workflow provisions the database, installs dependencies and runs these commands. [CI job](../../../.github/workflows/postgres-transitions.yml)
+Use Node 24, Git, npm, Docker, the PostgreSQL client and a disposable PostgreSQL 18 database whose name ends in `_test`. Set `HARNESS_POSTGRES_URL` to that database. Set `PLAYWRIGHT_BROWSERS_PATH` to an absolute directory accessible to the application run and install Chromium there. Use new directories for the checker and trial. The PostgreSQL workflow provisions the database, installs dependencies and runs these commands. [CI job](../../../../.github/workflows/postgres-transitions.yml)
 
 ```sh
 npm ci --prefix examples/library --ignore-scripts --no-audit --no-fund
