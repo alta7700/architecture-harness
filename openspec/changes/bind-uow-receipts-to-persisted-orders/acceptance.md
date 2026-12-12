@@ -1,0 +1,5 @@
+# Maintainer acceptance
+
+On 2026-12-13 the maintainer accepted Harness 0.3.3 at `799251c5b7f73e32ac074bc576017821bc75a03b` in PR 16 after independent implementation review. For a shared command with the persisted receipt binding, UOW-01 verifies the caller's receipt against the order saved for that attempt. Either allocation order is valid. A retry must recover the original receipt and preserve the committed rows. [Accepted revision](https://github.com/alta7700/architecture-harness/commit/799251c5b7f73e32ac074bc576017821bc75a03b) · [Approved design](approval.md)
+
+Both npm archives come from producer `189588c834f6681709e26afba3735fd4621588d0`. The final CI qualification on `ac50ab64f8b34db2a3493a2d18e0c4efcad8aae1` verified both allocation orders and their retries on PostgreSQL 18.7. A wrong receipt gave exit 1. Missing evidence gave exit 2 and preserved independently confirmed violations. Each consuming project decides whether to adopt the package and its own binding. [Independent implementation review](implementation-review.md) · [CI qualification](https://github.com/alta7700/architecture-harness/actions/runs/48767873367/job/149924128877)
