@@ -274,6 +274,7 @@ export async function verifyShared({
   coveredSites,
   catalog,
   proofContext,
+  captureExpectation,
   inspection
 }) {
   const id = command.owner + '.' + command.operation;
@@ -343,6 +344,10 @@ export async function verifyShared({
           fault: extra.faultOwner ?? null
         })
       : undefined;
+    captureExpectation?.({
+      runId, branch, second: extra.secondBranch ?? branch, state: expectedState,
+      conflictResult: extra.expected?.result
+    });
     const beforeFact = p ? read(runId, 'before') : null;
     const before = p ? checkSnapshot(beforeFact, runId, 'before', receiptPlan, gap) : read();
     if (mode !== 'retry' && !sameState(before, recipe.shared.empty)) {

@@ -30,16 +30,18 @@ jobs:
       - &node
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with: { node-version: 24.18.0 }
-      - name: Install release, fixture dependencies and OpenSpec
-        run: |
-          npm ci --prefix examples/library --ignore-scripts --no-audit --no-fund
-          examples/library/node_modules/.bin/playwright install --with-deps chromium
+      - name: Install pinned OpenSpec
+        run: &install-openspec |
           tool="$RUNNER_TEMP/openspec"
           mkdir "$tool"
           curl -fsSL --retry 3 -o "$tool/package.tgz" https://github.com/Fission-AI/OpenSpec/releases/download/v2.2.0/openspec-linux-x64.tar.gz
           echo "f91f0bc22ecd51279178bf91aaf6149ceba5b95dae9cc46f80f91fb14633e594  $tool/package.tgz" | sha256sum --check
           tar -xzf "$tool/package.tgz" -C "$tool"
           dirname "$(realpath "$(find "$tool" -type f -name openspec -print -quit)")" >> "$GITHUB_PATH"
+      - name: Install release and fixture dependencies
+        run: |
+          npm ci --prefix examples/library --ignore-scripts --no-audit --no-fund
+          examples/library/node_modules/.bin/playwright install --with-deps chromium
           node profiles/greenfield/start/setup.mjs install-postgres "$RUNNER_TEMP/checker"
       - name: Prepare and seal the independent Git repository
         run: |
@@ -150,6 +152,7 @@ jobs:
         include:
           - { job: persisted-order-receipts, install: install-receipts, scenario: receipt }
           - { job: composite-order-receipts, install: install-composite-receipts, scenario: composite-receipt }
+          - { job: reviewed-order-receipts, install: install-readiness, scenario: reviewed-receipt }
     runs-on: ubuntu-latest
     timeout-minutes: 90
     services: *postgres
@@ -171,6 +174,9 @@ jobs:
         run: |
           export HARNESS_GREENFIELD_TOOLS="$RUNNER_TEMP/checker/node_modules/architecture-harness-greenfield-tools"
           node --test profiles/greenfield/test/transactions-review/composite-receipts.test.mjs
+      - name: Install OpenSpec for the archive gate
+        if: matrix.scenario == 'reviewed-receipt'
+        run: *install-openspec
       - name: Check the independent Git target and join its application and architecture results
         run: |
           node profiles/greenfield/transitions/rehearse.mjs --scenario "${{ matrix.scenario }}" --out "$RUNNER_TEMP/receipt" --checker "$RUNNER_TEMP/checker"

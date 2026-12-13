@@ -1,5 +1,6 @@
 import { canonicalDigest } from './postgres-schema.mjs';
 import { isDeepStrictEqual as same } from 'node:util';
+import { reviewedRow } from './reviewed-receipts.mjs';
 import { inspectWriteSites } from './write-sites.mjs';
 import { followWrites } from './sql-effects.mjs';
 import { inspectCommand, verifyShared } from './shared-transactions.mjs';
@@ -21,7 +22,7 @@ export async function planShared({ command, recipe, files, binding, publicEntrie
   };
 }
 
-export async function replayShared({ plan, catalog, rows, summary }) {
+export async function replayShared({ plan, catalog, rows, summary }, compare = false) {
   if (plan.version !== (plan.recipe.shared.persistedReceipt ? 3 : 2))
     throw Error('Unknown scoped transaction proof');
   let i = 0,
@@ -48,9 +49,11 @@ export async function replayShared({ plan, catalog, rows, summary }) {
       entries.set(id, entries.has(id) ? null : { row, index });
     }
   }
+  const expectations = [];
   let active;
   const shared = await verifyShared({
     ...plan,
+    captureExpectation: compare ? (scope) => expectations.push(scope) : undefined,
     catalog,
     gaps,
     blocking,
@@ -102,8 +105,15 @@ export async function replayShared({ plan, catalog, rows, summary }) {
       'Transaction replay failed: ' +
         JSON.stringify({ blocking, gaps, observations: i, received: rows.length })
     );
+    error.diagnostics = { blocking, gaps };
     error.exitCode = scoped && !gaps.length ? 1 : 2;
     throw error;
+  }
+  if (compare) {
+    if (!scoped) throw Error('Cross-run comparison requires a persisted receipt');
+    return { identities: rows.map((row, index) =>
+      reviewedRow(row, expectations[index], expectations[index - 1]?.state, plan.recipe.shared)
+    ) };
   }
   return { verified: true, observations: i };
 }

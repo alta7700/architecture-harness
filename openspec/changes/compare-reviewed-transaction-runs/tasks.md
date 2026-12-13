@@ -1,6 +1,6 @@
 ## 1. Design and implementation
 
-- [ ] 1.1 Reproduce the 0.3.4 failure and complete independent design review.
+- [x] 1.1 Reproduce the 0.3.4 failure and complete independent design review.
 - [ ] 1.2 Implement per-revision replay and scoped cross-run comparison for lifecycle and baseline adoption.
 - [ ] 1.3 Add gate, attribution, stable-evidence and historical controls, and qualify the installed 0.3.5 distribution.
 

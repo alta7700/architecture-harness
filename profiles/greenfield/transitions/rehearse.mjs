@@ -26,6 +26,7 @@ const trials = {
   order: orderTrial,
   receipt: receiptTrial,
   'composite-receipt': compositeReceiptTrial,
+  'reviewed-receipt': compositeReceiptTrial,
   enrollment: undefined
 };
 assert.ok(Object.hasOwn(trials, values.scenario), 'Unknown trial scenario');
@@ -128,7 +129,7 @@ async function rehearse() {
     const app = application(base, implementation, project);
     const joined = verifyPair(project, base, implementation, app, report);
     json(receipts, 'candidate-join.json', joined);
-    if (trial) {
+    if (trial && values.scenario !== 'reviewed-receipt') {
       process.env.HARNESS_POSTGRES_URL = migrated;
       const qualify = trial === orderTrial ? qualifyOrder : qualifyReceipt;
       qualify({ project, checker, base, implementation, change, report, app, run, receipts });
@@ -197,6 +198,12 @@ async function rehearse() {
       ref,
       warnings
     });
+    if (values.scenario === 'reviewed-receipt') {
+      execFileSync(process.execPath, [
+        join(root, 'profiles/greenfield/transitions/fixture/receipt/readiness.mjs'),
+        checker, receipts, base, implementation, change
+      ], { cwd: project, stdio: 'inherit' });
+    }
     // Exercise target-side admission in a clean, independent bare checkout.
     const control = join(out, 'control.git');
     execFileSync('git', ['clone', '-q', '--bare', project, control]);
