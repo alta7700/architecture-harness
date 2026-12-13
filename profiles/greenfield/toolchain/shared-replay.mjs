@@ -51,9 +51,10 @@ export async function replayShared({ plan, catalog, rows, summary }, compare = f
   }
   const expectations = [];
   let active;
+  const issueCount = () => gaps.length + blocking.length;
   const shared = await verifyShared({
     ...plan,
-    captureExpectation: compare ? (scope) => expectations.push(scope) : undefined,
+    captureExpectation: compare ? (scope) => expectations.push({ ...scope, issues: issueCount() }) : undefined,
     catalog,
     gaps,
     blocking,
@@ -97,23 +98,37 @@ export async function replayShared({ plan, catalog, rows, summary }, compare = f
       after = true;
       return row.trace;
     }
+  }).catch((error) => {
+    if (!compare) throw error;
+    gaps.push({ location: commandId, reason: error.message });
+    return undefined;
   });
+  const finalCount = issueCount();
   if (i !== rows.length || !same(summary, shared))
     gaps.push({ location: commandId, reason: 'Unexpected run count or summary' });
+  if (compare) {
+    if (!scoped) throw Error('Cross-run comparison requires a persisted receipt');
+    const identities = rows.map(() => null);
+    for (const [index, scope] of expectations.entries()) {
+      const entry = entries.get(scope.runId);
+      const nextCount = expectations[index + 1]?.issues ?? finalCount;
+      if (!entry || entry.index !== index || nextCount !== scope.issues) continue;
+      if (entry.row.mode === 'retry' && !identities[index - 1]) continue;
+      try {
+        identities[index] = reviewedRow(entry.row, scope, expectations[index - 1]?.state, plan.recipe.shared);
+      } catch (error) {
+        gaps.push({ location: commandId, reason: error.message });
+      }
+    }
+    return { identities, blocking, gaps };
+  }
   if (gaps.length || blocking.length) {
     const error = Error(
       'Transaction replay failed: ' +
         JSON.stringify({ blocking, gaps, observations: i, received: rows.length })
     );
-    error.diagnostics = { blocking, gaps };
     error.exitCode = scoped && !gaps.length ? 1 : 2;
     throw error;
-  }
-  if (compare) {
-    if (!scoped) throw Error('Cross-run comparison requires a persisted receipt');
-    return { identities: rows.map((row, index) =>
-      reviewedRow(row, expectations[index], expectations[index - 1]?.state, plan.recipe.shared)
-    ) };
   }
   return { verified: true, observations: i };
 }

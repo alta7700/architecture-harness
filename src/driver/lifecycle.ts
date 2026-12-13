@@ -1,6 +1,6 @@
 import { digest, inside, safePath, storefrontProfile } from '../core/public.js';
 import type { Input, Required, Result, finish } from '../core/public.js';
-import { compareTransactionEvidence } from './reviewed-transactions.js';
+import { comparePartialProofs, compareTransactionEvidence } from './reviewed-transactions.js';
 import { Snapshot } from './git.js';
 import { ancestor, changeDirectory, lastChange, selected } from './obligations.js';
 
@@ -115,13 +115,13 @@ export function compareReports(
 ) {
   const diagnostics = { blockers: [] as string[], gaps: [] as string[] };
   const reviewed = portableReport(left), submitted = portableReport(right);
-  compareTransactionEvidence(base, leftHead, change, reviewed, diagnostics);
-  compareTransactionEvidence(base, rightHead, change, submitted, diagnostics);
-  if (!diagnostics.gaps.length && !diagnostics.blockers.length &&
-      digest(baseline ? reviewed : reportIdentity(reviewed)) !== digest(baseline ? submitted : reportIdentity(submitted)))
+  const a = compareTransactionEvidence(base, leftHead, change, reviewed, diagnostics);
+  const b = compareTransactionEvidence(base, rightHead, change, submitted, diagnostics);
+  comparePartialProofs(a, b, reviewed, submitted, diagnostics.blockers);
+  if (digest(baseline ? reviewed : reportIdentity(reviewed)) !== digest(baseline ? submitted : reportIdentity(submitted)))
     diagnostics.blockers.push(baseline ? 'Independent next-baseline replay differs' :
       'Reviewed mechanical evidence differs from the submitted inputs or result');
-  return diagnostics;
+  return { ...diagnostics, persistedReceipts: a.size > 0 || b.size > 0 };
 }
 
 function earlier(before: Snapshot, after: Snapshot) {

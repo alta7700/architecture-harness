@@ -6,7 +6,10 @@ import { postgresPlan, postgresWorker, sharedBindings, sharedProof } from './pos
 
 type Report = ReturnType<typeof finish>;
 type Diagnostics = { blockers: string[]; gaps: string[] };
-type Row = { command: string };
+type Row = {
+  command: string; branch?: string; mode?: string; table?: string; schedule?: string; faultOwner?: string;
+};
+type CommandComparison = { complete: boolean; verified: Map<string, string> };
 type Fixture = { version: number; sha256: string; catalog: unknown };
 type Transactions = {
   observed: Row[];
@@ -23,12 +26,14 @@ function message(error: unknown) {
 export function compareTransactionEvidence(
   base: Snapshot, head: Snapshot, change: string | null, report: Report, diagnostics: Diagnostics
 ) {
+  const proofs = new Map<string, CommandComparison>();
   try {
-    if (!isGreenfield(base.json(policyFile).profile)) return;
+    if (!isGreenfield(base.json(policyFile).profile)) return proofs;
     const findings: Finding[] = [], problems: string[] = [];
     const effective = resolvePolicy(base, head, change, findings, problems);
     const commands = sharedBindings(effective).filter((entry) => entry.recipe.shared.persistedReceipt);
-    if (!commands.length) return;
+    if (!commands.length) return proofs;
+    for (const { id } of commands) proofs.set(id, { complete: false, verified: new Map() });
     if (findings.length || problems.length) throw Error('Cannot resolve protected receipt inputs');
     if (report.change !== change || report.input?.baseCommit !== base.commit ||
         report.input.baseTree !== base.tree || report.input.headCommit !== head.commit ||
@@ -59,27 +64,58 @@ export function compareTransactionEvidence(
         const outcome = postgresWorker(context.root, 'review-receipts', {
           plan, catalog: schema.catalog, rows: positions.map((i) => tx.observed[i]), summary: summaries[0]
         });
-        if (outcome.gaps || outcome.blocking) {
-          for (const item of outcome.blocking)
-            diagnostics.blockers.push(id + ' at ' + head.commit + ': ' + item.reason);
-          for (const item of outcome.gaps)
-            diagnostics.gaps.push(id + ' at ' + head.commit + ': ' + item.reason);
-          if (!outcome.gaps.length && !outcome.blocking.length) throw Error('Missing replay verdict');
-          continue;
-        }
-        if (!positions.length || !Array.isArray(outcome.identities) || positions.length !== outcome.identities.length ||
-            !outcome.identities.every((v: unknown) => typeof v === 'string' && /^[a-f0-9]{64}$/.test(v)))
+        for (const item of outcome.blocking)
+          diagnostics.blockers.push(id + ' at ' + head.commit + ': ' + item.reason);
+        for (const item of outcome.gaps)
+          diagnostics.gaps.push(id + ' at ' + head.commit + ': ' + item.reason);
+        const proof = proofs.get(id)!;
+        proof.complete = outcome.blocking.length === 0 && outcome.gaps.length === 0;
+        if (!Array.isArray(outcome.identities) || positions.length !== outcome.identities.length ||
+            (proof.complete && (!positions.length || outcome.identities.some((v: unknown) => v === null)))) {
+          proof.complete = false;
           throw Error('Missing verified transaction identities');
+        }
         const stablePlan = digest({ ...plan, proofContext: { ...plan.proofContext, head: '<verified head>' } });
         positions.forEach((position, i) => {
-          const identity = { command: id, plan: stablePlan, observation: outcome.identities[i] };
+          const value = outcome.identities[i];
+          if (value === null) return;
+          if (typeof value !== 'string' || !/^[a-f0-9]{64}$/.test(value))
+            throw Error('Invalid verified transaction identity');
+          const { mode, branch, schedule, table, faultOwner } = tx.observed[position];
+          const coordinate = digest({ mode, branch, schedule, table, faultOwner });
+          const identity = { command: id, plan: stablePlan, observation: value };
+          proof.verified.set(coordinate, digest(identity));
           tx.observed[position] = identity;
         });
       } catch (error) {
+        proofs.get(id)!.complete = false;
         diagnostics.gaps.push(id + ' at ' + head.commit + ': ' + message(error));
       }
     }
   } catch (error) {
     diagnostics.gaps.push('Transaction evidence at ' + head.commit + ': ' + message(error));
+  }
+  return proofs;
+}
+
+// Compare positive facts that survive a different row's proof gap. Missing
+// positions are diagnosed by replay and cannot establish a changed value.
+export function comparePartialProofs(
+  left: ReturnType<typeof compareTransactionEvidence>, right: ReturnType<typeof compareTransactionEvidence>,
+  reviewed: Report, submitted: Report, blockers: string[]
+) {
+  for (const id of new Set([...left.keys(), ...right.keys()])) {
+    const a = left.get(id), b = right.get(id);
+    if (a?.complete && b?.complete) continue;
+    for (const [coordinate, value] of a?.verified ?? []) {
+      const other = b?.verified.get(coordinate);
+      if (other !== undefined && other !== value)
+        blockers.push('Reviewed stable transaction evidence differs for ' + id);
+    }
+    for (const report of [reviewed, submitted]) {
+      const tx = report.evidence.transactions as Transactions;
+      if (Array.isArray(tx?.observed)) tx.observed = tx.observed.filter((row) => row?.command !== id);
+      if (Array.isArray(tx?.sharedCommands)) tx.sharedCommands = tx.sharedCommands.filter((row) => row?.command !== id);
+    }
   }
 }

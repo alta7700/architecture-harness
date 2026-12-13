@@ -21,7 +21,7 @@ try {
       try {
         result = await (await import('./shared-replay.mjs')).replayShared(request, true);
       } catch (error) {
-        result = error.diagnostics ?? { blocking: [], gaps: [{ reason: error.message }] };
+        result = { identities: [], blocking: [], gaps: [{ reason: error.message }] };
       }
       break;
     case 'shared-replay':

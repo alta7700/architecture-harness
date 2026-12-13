@@ -54,6 +54,14 @@ check('different stable statement evidence', (r) => {
 check('changed legacy observation', (r) => {
   r.evidence.transactions.observed.find((row) => row.command.startsWith('Storage.')).mode = 'other';
 }, true, false);
+check('unrelated legacy difference alongside a proof gap', (r) => {
+  delete slot(r).snapshots.before;
+  r.evidence.transactions.observed.find((row) => row.command.startsWith('Storage.')).mode = 'other';
+}, true, true);
+check('stable statement difference in a verified row alongside a proof gap', (r) => {
+  delete slot(r).snapshots.before;
+  placed(r).trace.events[0].locations.push('additional-site.ts:1');
+}, true, true);
 writeFileSync(join(receipts, 'readiness-controls.json'), JSON.stringify({
   base: base.commit, implementation: implementation.commit, evidence: evidence.commit, review: head.commit, controls
 }, null, 2) + '\n');

@@ -154,6 +154,15 @@ async function requirePass(
     throw Error('Receipt is missing the adopted scope, effective policy or observed PostgreSQL schema');
 }
 
+export class AdoptionComparisonError extends Error {
+  readonly exitCode: number;
+
+  constructor(blockers: string[], gaps: string[]) {
+    super([...blockers, ...gaps].join(', '));
+    this.exitCode = gaps.length ? 2 : 1;
+  }
+}
+
 export async function adoptTransition(
   request: Promotion,
   resolveSchema: ResolveSchema = async (base, head, effective) =>
@@ -242,8 +251,10 @@ export async function adoptTransition(
   for (const report of [receipts.baseline, receipts.replay])
     await requirePass(report, proposed, proposed, 'baseline', null, runner, resolveSchema);
   const compared = compareReports(proposed, proposed, proposed, null, receipts.baseline, receipts.replay, true);
-  if (compared.blockers.length || compared.gaps.length)
+  if (compared.blockers.length || compared.gaps.length) {
+    if (compared.persistedReceipts) throw new AdoptionComparisonError(compared.blockers, compared.gaps);
     throw Error([...compared.blockers, ...compared.gaps].join(', '));
+  }
   const application = receipts.application,
     joined = receipts.joined,
     nx = proposed.json('.architecture/nx-tasks.json');
