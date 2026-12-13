@@ -344,10 +344,15 @@ export async function verifyShared({
           fault: extra.faultOwner ?? null
         })
       : undefined;
-    captureExpectation?.({
+    const finish = captureExpectation?.({
       runId, branch, second: extra.secondBranch ?? branch, state: expectedState,
       conflictResult: extra.expected?.result
     });
+    const result = await checkRun(runId, mode, branch, expectedState, extra);
+    finish?.();
+    return result;
+  }
+  async function checkRun(runId, mode, branch, expectedState, extra) {
     const beforeFact = p ? read(runId, 'before') : null;
     const before = p ? checkSnapshot(beforeFact, runId, 'before', receiptPlan, gap) : read();
     if (mode !== 'retry' && !sameState(before, recipe.shared.empty)) {

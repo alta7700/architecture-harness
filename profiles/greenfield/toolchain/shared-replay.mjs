@@ -54,7 +54,12 @@ export async function replayShared({ plan, catalog, rows, summary }, compare = f
   const issueCount = () => gaps.length + blocking.length;
   const shared = await verifyShared({
     ...plan,
-    captureExpectation: compare ? (scope) => expectations.push({ ...scope, issues: issueCount() }) : undefined,
+    captureExpectation: compare ? (scope) => {
+      const start = issueCount();
+      const record = { ...scope, verified: false };
+      expectations.push(record);
+      return () => { record.verified = issueCount() === start; };
+    } : undefined,
     catalog,
     gaps,
     blocking,
@@ -103,7 +108,6 @@ export async function replayShared({ plan, catalog, rows, summary }, compare = f
     gaps.push({ location: commandId, reason: error.message });
     return undefined;
   });
-  const finalCount = issueCount();
   if (i !== rows.length || !same(summary, shared))
     gaps.push({ location: commandId, reason: 'Unexpected run count or summary' });
   if (compare) {
@@ -118,8 +122,7 @@ export async function replayShared({ plan, catalog, rows, summary }, compare = f
       if (entry.index < lastPosition)
         blocking.push({ location: commandId, reason: 'Misordered attributed transaction runs' });
       lastPosition = Math.max(lastPosition, entry.index);
-      const nextCount = expectations[index + 1]?.issues ?? finalCount;
-      if (nextCount !== scope.issues) continue;
+      if (!scope.verified) continue;
       const previous = expectations[index - 1];
       if (entry.row.mode === 'retry' && !identities[entries.get(previous?.runId)?.index]) continue;
       try {

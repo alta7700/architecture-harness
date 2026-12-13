@@ -74,7 +74,7 @@ check('reordered verified observation alongside a proof gap', (r) => {
   [rows[first - 1], rows[first]] = [rows[first], rows[first - 1]];
 }, true, true);
 check('an absent early row preserves an independent later difference', (r) => {
-  const other = orders(r).find((row) => row.mode === 'branch' && row.branch === 'another-attempt');
+  const other = orders(r).find((row) => row.mode === 'branch' && row.branch === 'stale-price');
   other.trace.events[0].locations.push('additional-site.ts:1');
   const rows = r.evidence.transactions.observed;
   rows.splice(rows.indexOf(placed(r)), 1);
