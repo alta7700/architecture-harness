@@ -73,6 +73,28 @@ check('reordered verified observation alongside a proof gap', (r) => {
   assert.ok(first > 0 && rows[first - 1].command.startsWith('Storage.'));
   [rows[first - 1], rows[first]] = [rows[first], rows[first - 1]];
 }, true, true);
+check('an absent early row preserves an independent later difference', (r) => {
+  const other = orders(r).find((row) => row.mode === 'branch' && row.branch === 'another-attempt');
+  other.trace.events[0].locations.push('additional-site.ts:1');
+  const rows = r.evidence.transactions.observed;
+  rows.splice(rows.indexOf(placed(r)), 1);
+}, true, true);
+check('two present attributed rows in the wrong order', (r) => {
+  const rows = r.evidence.transactions.observed;
+  const first = rows.indexOf(placed(r));
+  [rows[first], rows[first + 1]] = [rows[first + 1], rows[first]];
+}, true, false);
+check('an absent early row alone', (r) => {
+  const rows = r.evidence.transactions.observed;
+  rows.splice(rows.indexOf(placed(r)), 1);
+}, false, true);
+check('missing summary alone', (r) => {
+  delete r.evidence.transactions.sharedCommands;
+}, false, true);
+check('missing summary alongside a wrong public clock', (r) => {
+  shifted(r);
+  r.evidence.transactions.sharedCommands = [];
+}, true, true);
 writeFileSync(join(receipts, 'readiness-controls.json'), JSON.stringify({
   base: base.commit, implementation: implementation.commit, evidence: evidence.commit, review: head.commit, controls
 }, null, 2) + '\n');

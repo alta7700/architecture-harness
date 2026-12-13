@@ -65,7 +65,7 @@ export async function replayShared({ plan, catalog, rows, summary }, compare = f
       if (scoped) {
         if (stage === 'before') {
           active = entries.get(runId);
-          if (!active || active.index !== i)
+          if (!active || (!compare && active.index !== i))
             gaps.push({ location: commandId, reason: 'Missing or out-of-order attributed run' });
         } else i++;
         return active?.row.snapshots?.[stage];
@@ -109,13 +109,21 @@ export async function replayShared({ plan, catalog, rows, summary }, compare = f
   if (compare) {
     if (!scoped) throw Error('Cross-run comparison requires a persisted receipt');
     const identities = rows.map(() => null);
+    let lastPosition = -1;
     for (const [index, scope] of expectations.entries()) {
       const entry = entries.get(scope.runId);
+      if (!entry) continue;
+      // Missing earlier rows do not invalidate properly attributed later runs.
+      // Compare their physical order independently of their contents.
+      if (entry.index < lastPosition)
+        blocking.push({ location: commandId, reason: 'Misordered attributed transaction runs' });
+      lastPosition = Math.max(lastPosition, entry.index);
       const nextCount = expectations[index + 1]?.issues ?? finalCount;
-      if (!entry || entry.index !== index || nextCount !== scope.issues) continue;
-      if (entry.row.mode === 'retry' && !identities[index - 1]) continue;
+      if (nextCount !== scope.issues) continue;
+      const previous = expectations[index - 1];
+      if (entry.row.mode === 'retry' && !identities[entries.get(previous?.runId)?.index]) continue;
       try {
-        identities[index] = reviewedRow(entry.row, scope, expectations[index - 1]?.state, plan.recipe.shared);
+        identities[entry.index] = reviewedRow(entry.row, scope, previous?.state, plan.recipe.shared);
       } catch (error) {
         gaps.push({ location: commandId, reason: error.message });
       }

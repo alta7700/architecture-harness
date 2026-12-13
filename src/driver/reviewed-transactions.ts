@@ -49,8 +49,6 @@ export function compareTransactionEvidence(
         tx.schemaTransition.businessSchemaSha256 !== expected ||
         digest({ version: 1, catalog: schema.catalog }) !== expected)
       throw Error('Cannot establish the reviewed transaction catalog');
-    if (!Array.isArray(tx.observed) || !Array.isArray(tx.sharedCommands))
-      throw Error('Missing reviewed transaction inventory');
     const seen = new Set<string>();
     for (const { id, command, recipe } of commands) {
       try {
@@ -58,11 +56,12 @@ export function compareTransactionEvidence(
         seen.add(id);
         const plan = sharedProof(base, head, effective, context, command, recipe);
         if (plan?.version !== 3) throw Error('Missing protected version 3 proof');
-        const summaries = tx.sharedCommands.filter((row) => row.command === id);
-        if (summaries.length !== 1) throw Error('Missing unique transaction summary');
-        const positions = tx.observed.flatMap((row, i) => row.command === id ? [i] : []);
+        if (!Array.isArray(tx.observed)) throw Error('Missing reviewed transaction observations');
+        const summaries = Array.isArray(tx.sharedCommands)
+          ? tx.sharedCommands.filter((row) => row?.command === id) : [];
+        const positions = tx.observed.flatMap((row, i) => row?.command === id ? [i] : []);
         const outcome = postgresWorker(context.root, 'review-receipts', {
-          plan, catalog: schema.catalog, rows: positions.map((i) => tx.observed[i]), summary: summaries[0]
+          plan, catalog: schema.catalog, rows: positions.map((i) => tx.observed[i]), summary: summaries.length === 1 ? summaries[0] : undefined
         });
         for (const item of outcome.blocking)
           diagnostics.blockers.push(id + ' at ' + head.commit + ': ' + item.reason);
@@ -104,6 +103,7 @@ export function comparePartialProofs(
   left: ReturnType<typeof compareTransactionEvidence>, right: ReturnType<typeof compareTransactionEvidence>,
   reviewed: Report, submitted: Report
 ) {
+  const captures = [reviewed, submitted].map((r) => r.evidence.transactions as Transactions);
   for (const id of new Set([...left.keys(), ...right.keys()])) {
     const a = left.get(id), b = right.get(id);
     if (a?.complete && b?.complete) continue;
@@ -115,7 +115,6 @@ export function comparePartialProofs(
         comparable.add(other);
       }
     }
-    const captures = [reviewed, submitted].map((r) => r.evidence.transactions as Transactions);
     const bothSummaries = captures.every((tx) =>
       Array.isArray(tx?.sharedCommands) && tx.sharedCommands.filter((row) => row?.command === id).length === 1
     );
@@ -126,6 +125,18 @@ export function comparePartialProofs(
         tx.observed = tx.observed.filter((row) => row?.command !== id || comparable.has(row));
       if (!bothSummaries && Array.isArray(tx?.sharedCommands))
         tx.sharedCommands = tx.sharedCommands.filter((row) => row?.command !== id);
+    }
+  }
+  if ([...left.values(), ...right.values()].some((p) => !p.complete)) {
+    // When an entire collection is absent there is no pair to compare for it.
+    // The failed proof still reports the gap; other evidence remains comparable.
+    if (!captures.every(Boolean)) {
+      delete reviewed.evidence.transactions;
+      delete submitted.evidence.transactions;
+    } else {
+      for (const key of ['sharedCommands', 'observed'] as const)
+        if (!captures.every((tx) => Array.isArray(tx[key])))
+          for (const tx of captures) Reflect.deleteProperty(tx, key);
     }
   }
 }
