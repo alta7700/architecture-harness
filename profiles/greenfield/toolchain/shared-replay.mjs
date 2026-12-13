@@ -1,5 +1,6 @@
 import { canonicalDigest } from './postgres-schema.mjs';
 import { isDeepStrictEqual as same } from 'node:util';
+import { reviewedRow } from './reviewed-receipts.mjs';
 import { inspectWriteSites } from './write-sites.mjs';
 import { followWrites } from './sql-effects.mjs';
 import { inspectCommand, verifyShared } from './shared-transactions.mjs';
@@ -21,7 +22,7 @@ export async function planShared({ command, recipe, files, binding, publicEntrie
   };
 }
 
-export async function replayShared({ plan, catalog, rows, summary }) {
+export async function replayShared({ plan, catalog, rows, summary }, compare = false) {
   if (plan.version !== (plan.recipe.shared.persistedReceipt ? 3 : 2))
     throw Error('Unknown scoped transaction proof');
   let i = 0,
@@ -48,9 +49,17 @@ export async function replayShared({ plan, catalog, rows, summary }) {
       entries.set(id, entries.has(id) ? null : { row, index });
     }
   }
+  const expectations = [];
   let active;
+  const issueCount = () => gaps.length + blocking.length;
   const shared = await verifyShared({
     ...plan,
+    captureExpectation: compare ? (scope) => {
+      const start = issueCount();
+      const record = { ...scope, verified: false };
+      expectations.push(record);
+      return () => { record.verified = issueCount() === start; };
+    } : undefined,
     catalog,
     gaps,
     blocking,
@@ -61,7 +70,7 @@ export async function replayShared({ plan, catalog, rows, summary }) {
       if (scoped) {
         if (stage === 'before') {
           active = entries.get(runId);
-          if (!active || active.index !== i)
+          if (!active || (!compare && active.index !== i))
             gaps.push({ location: commandId, reason: 'Missing or out-of-order attributed run' });
         } else i++;
         return active?.row.snapshots?.[stage];
@@ -94,9 +103,36 @@ export async function replayShared({ plan, catalog, rows, summary }) {
       after = true;
       return row.trace;
     }
+  }).catch((error) => {
+    if (!compare) throw error;
+    gaps.push({ location: commandId, reason: error.message });
+    return undefined;
   });
   if (i !== rows.length || !same(summary, shared))
     gaps.push({ location: commandId, reason: 'Unexpected run count or summary' });
+  if (compare) {
+    if (!scoped) throw Error('Cross-run comparison requires a persisted receipt');
+    const identities = rows.map(() => null);
+    let lastPosition = -1;
+    for (const [index, scope] of expectations.entries()) {
+      const entry = entries.get(scope.runId);
+      if (!entry) continue;
+      // Missing earlier rows do not invalidate properly attributed later runs.
+      // Compare their physical order independently of their contents.
+      if (entry.index < lastPosition)
+        blocking.push({ location: commandId, reason: 'Misordered attributed transaction runs' });
+      lastPosition = Math.max(lastPosition, entry.index);
+      if (!scope.verified) continue;
+      const previous = expectations[index - 1];
+      if (entry.row.mode === 'retry' && !identities[entries.get(previous?.runId)?.index]) continue;
+      try {
+        identities[entry.index] = reviewedRow(entry.row, scope, previous?.state, plan.recipe.shared);
+      } catch (error) {
+        gaps.push({ location: commandId, reason: error.message });
+      }
+    }
+    return { identities, blocking, gaps };
+  }
   if (gaps.length || blocking.length) {
     const error = Error(
       'Transaction replay failed: ' +

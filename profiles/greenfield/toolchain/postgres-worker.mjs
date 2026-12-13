@@ -17,6 +17,13 @@ try {
     case 'shared-plan':
       result = await (await import('./shared-replay.mjs')).planShared(request);
       break;
+    case 'review-receipts':
+      try {
+        result = await (await import('./shared-replay.mjs')).replayShared(request, true);
+      } catch (error) {
+        result = { identities: [], blocking: [], gaps: [{ reason: error.message }] };
+      }
+      break;
     case 'shared-replay':
       result = await (await import('./shared-replay.mjs')).replayShared(request);
       break;

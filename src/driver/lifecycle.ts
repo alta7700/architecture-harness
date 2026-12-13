@@ -1,5 +1,6 @@
 import { digest, inside, safePath, storefrontProfile } from '../core/public.js';
 import type { Input, Required, Result, finish } from '../core/public.js';
+import { comparePartialProofs, compareTransactionEvidence } from './reviewed-transactions.js';
 import { Snapshot } from './git.js';
 import { ancestor, changeDirectory, lastChange, selected } from './obligations.js';
 
@@ -75,8 +76,7 @@ export function portableReport(report: Report): Report {
   return copy;
 }
 
-function reportIdentity(raw: Report) {
-  const report = portableReport(raw);
+function reportIdentity(report: Report) {
   const approval = report.evidence.lifecycle as {
     checkpoint: string;
     inventorySha256: string;
@@ -107,6 +107,21 @@ function reportIdentity(raw: Report) {
     ),
     approval: [approval.checkpoint, approval.inventorySha256, approval.checked]
   };
+}
+
+export function compareReports(
+  base: Snapshot, leftHead: Snapshot, rightHead: Snapshot, change: string | null,
+  left: Report, right: Report, baseline: boolean
+) {
+  const diagnostics = { blockers: [] as string[], gaps: [] as string[] };
+  const reviewed = portableReport(left), submitted = portableReport(right);
+  const a = compareTransactionEvidence(base, leftHead, change, reviewed, diagnostics);
+  const b = compareTransactionEvidence(base, rightHead, change, submitted, diagnostics);
+  comparePartialProofs(a, b, reviewed, submitted);
+  if (digest(baseline ? reviewed : reportIdentity(reviewed)) !== digest(baseline ? submitted : reportIdentity(submitted)))
+    diagnostics.blockers.push(baseline ? 'Independent next-baseline replay differs' :
+      'Reviewed mechanical evidence differs from the submitted inputs or result');
+  return { ...diagnostics, persistedReceipts: a.size > 0 || b.size > 0 };
 }
 
 function earlier(before: Snapshot, after: Snapshot) {
@@ -173,10 +188,12 @@ export function reviewEvidence(
       report.verdict.exit !== 0 ||
       report.input?.headCommit !== implementation.commit ||
       report.input.headTree !== implementation.tree ||
-      report.input.baseCommit !== base.commit ||
-      digest(reportIdentity(report)) !== digest(reportIdentity(current))
+      report.input.baseCommit !== base.commit
     )
       blockers.push('Reviewed mechanical evidence differs from the submitted inputs or result');
+    const comparison = compareReports(base, implementation, head, change, report, current, false);
+    blockers.push(...comparison.blockers);
+    gaps.push(...comparison.gaps);
     for (const id of report.verdict.warnings)
       if (typeof verdict.warnings?.[id] !== 'string' || !verdict.warnings[id].trim())
         blockers.push('Missing independent warning disposition: ' + id);

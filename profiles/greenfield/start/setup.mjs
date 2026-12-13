@@ -128,6 +128,10 @@ try {
   const [command, arg, ...extra] = process.argv.slice(2);
   if (command === 'doctor' && !arg) doctor();
   else if (command === 'install' && arg && !extra.length) await install(arg);
+  else if (command === 'install-readiness' && arg && !extra.length)
+    await install(arg, JSON.parse(readFileSync(join(kit, '../transitions/readiness-release.json'))));
+  else if (command === 'pack-readiness' && arg && extra.length === 1 && /^[a-f0-9]{40}$/.test(extra[0]))
+    await install(arg, { producer: extra[0], version: '0.3.5', archives: {} }, true);
   else if (command === 'install-composite-receipts' && arg && !extra.length)
     await install(arg, JSON.parse(readFileSync(join(kit, '../transitions/composite-receipt-release.json'))));
   else if (command === 'pack-composite-receipts' && arg && extra.length === 1 && /^[a-f0-9]{40}$/.test(extra[0]))
@@ -153,7 +157,7 @@ try {
       const file = join(kit, '..', profile, 'release.json');
       if (existsSync(file)) releases.push(JSON.parse(readFileSync(file)));
     }
-    for (const manifest of ['uow-candidate.json', 'persisted-release.json', 'composite-receipt-release.json']) {
+    for (const manifest of ['uow-candidate.json', 'persisted-release.json', 'composite-receipt-release.json', 'readiness-release.json']) {
       const file = join(kit, '../transitions', manifest);
       if (existsSync(file)) releases.push(JSON.parse(readFileSync(file)));
     }
@@ -184,7 +188,7 @@ try {
     console.log(source.replaceAll('HARNESS_KIT_REVISION', revision));
   } else
     throw Error(
-      'Usage: node setup.mjs doctor | install NEW_DIRECTORY | install-composite-receipts NEW_DIRECTORY | pack-composite-receipts NEW_DIRECTORY PRODUCER_SHA | install-receipts NEW_DIRECTORY | pack-receipts NEW_DIRECTORY PRODUCER_SHA | install-uow NEW_DIRECTORY | pack-uow NEW_DIRECTORY PRODUCER_SHA | install-astro NEW_DIRECTORY | pack-astro NEW_DIRECTORY PRODUCER_SHA | workflow | workflow-astro'
+      'Usage: node setup.mjs doctor | install NEW_DIRECTORY | install-readiness NEW_DIRECTORY | pack-readiness NEW_DIRECTORY PRODUCER_SHA | install-composite-receipts NEW_DIRECTORY | pack-composite-receipts NEW_DIRECTORY PRODUCER_SHA | install-receipts NEW_DIRECTORY | pack-receipts NEW_DIRECTORY PRODUCER_SHA | install-uow NEW_DIRECTORY | pack-uow NEW_DIRECTORY PRODUCER_SHA | install-astro NEW_DIRECTORY | pack-astro NEW_DIRECTORY PRODUCER_SHA | workflow | workflow-astro'
     );
 } catch (error) {
   console.error(error.message);
