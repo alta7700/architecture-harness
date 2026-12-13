@@ -9,7 +9,7 @@ type Diagnostics = { blockers: string[]; gaps: string[] };
 type Row = {
   command: string; branch?: string; mode?: string; table?: string; schedule?: string; faultOwner?: string;
 };
-type CommandComparison = { complete: boolean; verified: Map<string, string> };
+type CommandComparison = { complete: boolean; verified: Map<string, Row> };
 type Fixture = { version: number; sha256: string; catalog: unknown };
 type Transactions = {
   observed: Row[];
@@ -84,7 +84,7 @@ export function compareTransactionEvidence(
           const { mode, branch, schedule, table, faultOwner } = tx.observed[position];
           const coordinate = digest({ mode, branch, schedule, table, faultOwner });
           const identity = { command: id, plan: stablePlan, observation: value };
-          proof.verified.set(coordinate, digest(identity));
+          proof.verified.set(coordinate, identity);
           tx.observed[position] = identity;
         });
       } catch (error) {
@@ -102,20 +102,30 @@ export function compareTransactionEvidence(
 // positions are diagnosed by replay and cannot establish a changed value.
 export function comparePartialProofs(
   left: ReturnType<typeof compareTransactionEvidence>, right: ReturnType<typeof compareTransactionEvidence>,
-  reviewed: Report, submitted: Report, blockers: string[]
+  reviewed: Report, submitted: Report
 ) {
   for (const id of new Set([...left.keys(), ...right.keys()])) {
     const a = left.get(id), b = right.get(id);
     if (a?.complete && b?.complete) continue;
-    for (const [coordinate, value] of a?.verified ?? []) {
+    const comparable = new Set<Row>();
+    for (const [coordinate, row] of a?.verified ?? []) {
       const other = b?.verified.get(coordinate);
-      if (other !== undefined && other !== value)
-        blockers.push('Reviewed stable transaction evidence differs for ' + id);
+      if (other) {
+        comparable.add(row);
+        comparable.add(other);
+      }
     }
-    for (const report of [reviewed, submitted]) {
-      const tx = report.evidence.transactions as Transactions;
-      if (Array.isArray(tx?.observed)) tx.observed = tx.observed.filter((row) => row?.command !== id);
-      if (Array.isArray(tx?.sharedCommands)) tx.sharedCommands = tx.sharedCommands.filter((row) => row?.command !== id);
+    const captures = [reviewed, submitted].map((r) => r.evidence.transactions as Transactions);
+    const bothSummaries = captures.every((tx) =>
+      Array.isArray(tx?.sharedCommands) && tx.sharedCommands.filter((row) => row?.command === id).length === 1
+    );
+    for (const tx of captures) {
+      // Filtering only unmatched rows keeps the global order of every common
+      // verified row relative to the legacy commands and other receipt proofs.
+      if (Array.isArray(tx?.observed))
+        tx.observed = tx.observed.filter((row) => row?.command !== id || comparable.has(row));
+      if (!bothSummaries && Array.isArray(tx?.sharedCommands))
+        tx.sharedCommands = tx.sharedCommands.filter((row) => row?.command !== id);
     }
   }
 }

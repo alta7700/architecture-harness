@@ -117,7 +117,7 @@ export function compareReports(
   const reviewed = portableReport(left), submitted = portableReport(right);
   const a = compareTransactionEvidence(base, leftHead, change, reviewed, diagnostics);
   const b = compareTransactionEvidence(base, rightHead, change, submitted, diagnostics);
-  comparePartialProofs(a, b, reviewed, submitted, diagnostics.blockers);
+  comparePartialProofs(a, b, reviewed, submitted);
   if (digest(baseline ? reviewed : reportIdentity(reviewed)) !== digest(baseline ? submitted : reportIdentity(submitted)))
     diagnostics.blockers.push(baseline ? 'Independent next-baseline replay differs' :
       'Reviewed mechanical evidence differs from the submitted inputs or result');

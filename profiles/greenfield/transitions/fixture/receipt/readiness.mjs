@@ -62,6 +62,17 @@ check('stable statement difference in a verified row alongside a proof gap', (r)
   delete slot(r).snapshots.before;
   placed(r).trace.events[0].locations.push('additional-site.ts:1');
 }, true, true);
+check('different presented summary alongside a proof gap', (r) => {
+  delete slot(r).snapshots.before;
+  r.evidence.transactions.sharedCommands.find((c) => c.command === 'Orders.place').isolation = 'SERIALIZABLE';
+}, true, true);
+check('reordered verified observation alongside a proof gap', (r) => {
+  delete slot(r).snapshots.before;
+  const rows = r.evidence.transactions.observed;
+  const first = rows.indexOf(placed(r));
+  assert.ok(first > 0 && rows[first - 1].command.startsWith('Storage.'));
+  [rows[first - 1], rows[first]] = [rows[first], rows[first - 1]];
+}, true, true);
 writeFileSync(join(receipts, 'readiness-controls.json'), JSON.stringify({
   base: base.commit, implementation: implementation.commit, evidence: evidence.commit, review: head.commit, controls
 }, null, 2) + '\n');
