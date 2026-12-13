@@ -7,4 +7,4 @@
 ## 2. Delivery
 
 - [x] 2.1 Verify the hosted qualification, independently review the release and record the scoped decision.
-- [ ] 2.2 Sync the canonical model, archive the change and deliver the exact kit to the consumer.
+- [x] 2.2 Sync the canonical model, archive the change and deliver the exact kit to the consumer.
