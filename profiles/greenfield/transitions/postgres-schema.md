@@ -52,3 +52,21 @@ node profiles/greenfield/transitions/rehearse.mjs --scenario composite-receipt -
 ```
 
 For adoption, use the installed `runner.json`, driver shrinkwrap and toolchain fingerprints through the project's normal distribution review and pin the kit revision in CI. Once the project adopts the pin, `install-project` selects both matching archives automatically.
+
+### Review readiness in 0.3.5
+
+Record the implementation check as usual. The independent verdict names the implementation, the separate evidence commit and the digest of the complete recorded report. At readiness the checker reconstructs each persisted-receipt plan from the appropriate Git tree and replays its observations using the pinned toolchain. A generated creation time can differ across executions. Within each execution the receipt must match its own attempt and saved order. SQL, dispatch, participants, stable business facts and unrelated transaction checks still participate in the comparison. The same rule applies at archive and when comparing independent captures of the next baseline. A confirmed mismatch returns 1. Incomplete proof returns 2, with separately confirmed mismatches retained.
+
+On Node 24, install the [0.3.5 package pair](readiness-release.json) from a pinned kit checkout into a fresh directory:
+
+```sh
+node profiles/greenfield/start/setup.mjs install-readiness /tmp/checker-035
+```
+
+For the full rehearsal, set `HARNESS_POSTGRES_URL` to a disposable PostgreSQL 18 database ending in `_test`, set `PLAYWRIGHT_BROWSERS_PATH` to the matching browser installation, and run:
+
+```sh
+node profiles/greenfield/transitions/rehearse.mjs --scenario reviewed-receipt --out /tmp/receipt-readiness --checker /tmp/checker-035
+```
+
+A consumer adopts the driver, shrinkwrap, toolchain fingerprints and kit pin through its distribution review. A feature started on an older checker must supply evidence and independent review for its actual adopted base and implementation. Preserve historical reports with their original pins.
