@@ -6,6 +6,7 @@ import { createRequire } from 'node:module';
 import { greenfieldToolchain } from './greenfield.js';
 import { digest } from '../core/public.js';
 import type { Input, Policy, Required, Result } from '../core/public.js';
+import { arrayMapCallback, scalarRender, visitReturns } from './react-render.js';
 import { navigationContract } from './navigation-contract.js';
 
 type Tag = ts.JsxOpeningElement | ts.JsxSelfClosingElement;
@@ -129,31 +130,45 @@ export function inspectNavigation(dir: string, policy: Policy) {
     indexCount = 0,
     opaque = false;
   const seen = new Set<ts.Node>();
-  function visit(n: ts.Node, router = false, routes = false) {
+  // Branches that may render zero or more times can contain presentation, but
+  // cannot supply unconditional evidence for a finite route or menu inventory.
+  function visit(n: ts.Node, router = false, routes = false, conditional = false) {
     n = unwrap(n);
-    if (n.kind === ts.SyntaxKind.NullKeyword || ts.isStringLiteralLike(n)) return;
-    if (ts.isConditionalExpression(n)) {
-      // Conditional presentation is common inside a page. Conditional route
-      // declarations cannot prove a single finite mounted inventory.
-      const before = mounted.length + paths.length + links.length + routeSets + indexCount;
-      visit(n.whenTrue, router, routes);
-      visit(n.whenFalse, router, routes);
-      if (mounted.length + paths.length + links.length + routeSets + indexCount !== before) opaque = true;
-      return;
-    }
-    if (
-      ts.isExpression(n) &&
-      checker.getTypeAtLocation(n).flags &
-        (ts.TypeFlags.StringLike | ts.TypeFlags.NumberLike | ts.TypeFlags.BooleanLike)
-    )
-      return;
-    if (ts.isJsxExpression(n)) {
-      if (n.expression) visit(n.expression, router, routes);
-      return;
-    }
+    const child = (node: ts.Node) => visit(node, router, routes, conditional);
+    const optional = (node: ts.Node) => visit(node, router, routes, true);
     if (ts.isJsxText(n)) return;
+    if (ts.isJsxExpression(n)) {
+      if (n.expression) child(n.expression);
+      return;
+    }
     if (ts.isJsxFragment(n)) {
-      n.children.forEach((ch) => visit(ch, router, routes));
+      n.children.forEach(child);
+      return;
+    }
+    if (ts.isExpression(n) && scalarRender(checker.getTypeAtLocation(n))) return;
+    if (ts.isConditionalExpression(n)) {
+      optional(n.whenTrue);
+      optional(n.whenFalse);
+      return;
+    }
+    if (ts.isBinaryExpression(n) && n.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken) {
+      optional(n.right);
+      return;
+    }
+    if (ts.isCallExpression(n)) {
+      const callback = arrayMapCallback(n, checker, program);
+      if (!callback || !visitReturns(callback.body, checker, optional)) opaque = true;
+      return;
+    }
+    if (ts.isIdentifier(n)) {
+      const decl = symbol(n)?.valueDeclaration;
+      if (decl && ts.isVariableDeclaration(decl) && decl.initializer &&
+          (decl.parent.flags & ts.NodeFlags.Const) && !seen.has(decl) &&
+          relative(dir, decl.getSourceFile().fileName).startsWith(workspace.root + '/')) {
+        seen.add(decl);
+        child(decl.initializer);
+        seen.delete(decl);
+      } else opaque = true;
       return;
     }
     if (!ts.isJsxElement(n) && !ts.isJsxSelfClosingElement(n)) {
@@ -164,6 +179,10 @@ export function inspectNavigation(dir: string, policy: Policy) {
     const children = ts.isJsxElement(n) ? n.children : [];
     const key = tag.tagName;
     const routerTag = (name: string) => exported(key, dependency, name);
+    if (conditional && ['BrowserRouter', 'Routes', 'Route', 'Link', 'NavLink', 'Navigate'].some(routerTag)) {
+      opaque = true;
+      return;
+    }
     if (routerTag('BrowserRouter')) {
       const basename = literal(tag, 'basename');
       if (basename === null) opaque = true;
@@ -221,17 +240,10 @@ export function inspectNavigation(dir: string, policy: Policy) {
         if (
           typeof path !== 'string' ||
           /[:*?]/.test(path) ||
-          (!ts.isJsxSelfClosingElement(node) && !ts.isJsxElement(node))
+          (!ts.isJsxSelfClosingElement(node) && !ts.isJsxElement(node) && !ts.isJsxFragment(node))
         )
           opaque = true;
         else {
-          const elementTag = ts.isJsxSelfClosingElement(node) ? node.tagName : node.openingElement.tagName;
-          const d = symbol(elementTag)?.valueDeclaration;
-          if (
-            !/^[a-z]/.test(elementTag.getText()) &&
-            (!d || (ts.isVariableDeclaration(d) && d.initializer && ts.isCallExpression(d.initializer)))
-          )
-            opaque = true;
           paths.push('/' + path.replace(/^\//, ''));
           visit(node, router, false);
         }
@@ -264,7 +276,7 @@ export function inspectNavigation(dir: string, policy: Policy) {
       exported(key, 'react', 'StrictMode') ||
       exported(key, 'react', 'Fragment')
     ) {
-      children.forEach((ch) => visit(ch, router, routes));
+      children.forEach(child);
       return;
     }
     const decl = symbol(key)?.valueDeclaration;
@@ -285,23 +297,9 @@ export function inspectNavigation(dir: string, policy: Policy) {
       opaque = true;
       return;
     }
-    const body = fn.body;
-    const returns: ts.Expression[] = [];
-    if (!ts.isBlock(body)) returns.push(body);
-    else {
-      const find = (node: ts.Node) => {
-        if (ts.isFunctionLike(node)) return;
-        if (ts.isReturnStatement(node) && node.expression) returns.push(node.expression);
-        else ts.forEachChild(node, find);
-      };
-      ts.forEachChild(body, find);
-    }
-    if (returns.length !== 1) {
-      opaque = true;
-      return;
-    }
     seen.add(fn);
-    visit(returns[0], router, routes);
+    if (!visitReturns(fn.body, checker, (expr, guarded) => visit(expr, router, routes, conditional || guarded)))
+      opaque = true;
     seen.delete(fn);
   }
   let roots = 0;

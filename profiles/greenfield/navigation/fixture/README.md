@@ -25,6 +25,12 @@ Open `http://127.0.0.1:4173/desk/returns`. Signing in and reloading both keep th
 
 The host owns the sign-in form and validates both fields. The browser receives a session cookie scoped to `/desk`. The test-only authenticated endpoint `/desk/session-note` supplies staff text. Set `HARNESS_NAV_DOM_MARKER` or `HARNESS_NAV_ERROR_MARKER` to seed a private note or browser error for output-redaction checks. The values stay out of the Vite artifact.
 
+## Client-rendered session guard
+
+The 0.4.1 qualification uses `guarded/routes.tsx` as the route module in a fresh copy. The host serves the built React shell on a cold deep link. React checks the server session, renders the sign-in form and submits it to the same URL. The server validates the credentials and issues its session cookie. After sign-in React renders the literal route tree, including a JSX notice and a page fragment containing an inline list. The qualification configures the unknown document and missing JavaScript asset to return separate `404 text/plain` responses.
+
+The browser controls compile a second copy with only the sign-in heading changed. The two logged-out observations must detect the mismatch while the authenticated route inventory stays valid. Other controls exercise a different status, a media-type mismatch, a lost response and HTML heading mismatches. Run the existing packaged navigation suite from the kit root after building the fixture.
+
 ## Failure controls
 
 Set `NAV_FIXTURE_FAULTS` to a comma-separated selection and start a fresh host with the same build.
@@ -47,7 +53,7 @@ node scripts/source-control.mjs wrong-link "$fixture_copy"
 
 | Control | Change in the compiled application |
 | --- | --- |
-| `missing-page`, `duplicate-page` | Omit Returns or declare Loans twice. |
+| `missing-page`, `duplicate-page`, `extra-page` | Omit Returns, declare Loans twice or add an unbound desk. |
 | `wrong-link` | The link named Returns points to Loans. |
 | `unused-second-router` | A dormant function has the expected basename, while the mounted router uses another. |
 | `dynamic-page` | One path comes from the current browser address. |

@@ -105,15 +105,15 @@ export async function observeNavigation({
   async function unique(locator, reason) {
     if ((await locator.count()) !== 1 || !(await locator.isVisible())) fail(reason);
   }
+  async function visibleHeading(p, name) {
+    const heading = p.getByRole('heading', { name, exact: true });
+    await heading.first().waitFor({ timeout: 1800 }).catch(() => {});
+    await unique(heading, 'landmark');
+  }
   async function matchPage(p, page) {
     await p.waitForLoadState('domcontentloaded');
-    const heading = p.getByRole('heading', { name: page.heading, exact: true });
-    await heading
-      .first()
-      .waitFor({ timeout: 1800 })
-      .catch(() => {});
+    await visibleHeading(p, page.heading);
     address(p, c.mount + page.path);
-    await unique(heading, 'landmark');
     for (const other of c.pages.filter((other) => other.id !== page.id))
       if (
         await p
@@ -212,7 +212,7 @@ export async function observeNavigation({
       if (c.session) {
         await probe('logged-out/' + page.id, async () => {
           await document(await direct(), c.session);
-          await unique(p.getByRole('heading', { name: c.session.heading, exact: true }), 'landmark');
+          await visibleHeading(p, c.session.heading);
           if (await p.getByRole('heading', { name: page.heading, exact: true }).count()) fail('landmark');
         });
         await probe('login/' + page.id, () => login(p, page));
@@ -289,7 +289,7 @@ export async function observeNavigation({
       const p = await newPage(authenticated);
       await document(await p.goto(origin + c.unknown.path), c.unknown);
       address(p, c.unknown.path);
-      await unique(p.getByRole('heading', { name: c.unknown.heading, exact: true }), 'landmark');
+      if (c.unknown.type === 'text/html') await visibleHeading(p, c.unknown.heading);
     });
     const assetContext = authenticated ?? (await newContext());
     await probe('missing-asset', async () => {

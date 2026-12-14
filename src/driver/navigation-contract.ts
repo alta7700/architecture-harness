@@ -2,13 +2,18 @@ import { dirname } from 'node:path';
 import { digest, inside, safePath } from '../core/public.js';
 import type { Policy } from '../core/public.js';
 
-import type { NavigationDocument } from '../core/public.js';
+import type { NavigationContract, NavigationDocument } from '../core/public.js';
 const label = (v: unknown) => typeof v === 'string' && v.trim() === v && v.length > 0 && v.length <= 120;
 const id = (v: unknown) => typeof v === 'string' && /^[a-z][a-z0-9-]*$/.test(v);
 const path = (v: unknown) =>
   typeof v === 'string' && /^\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_-]+(?:\.[\w-]+)?$/.test(v);
 const doc = (v: NavigationDocument | undefined) =>
   v && Number.isInteger(v.status) && v.status >= 100 && v.status < 600 && v.type === 'text/html';
+
+function unknownDocument(value: NavigationContract['unknown'] | undefined) {
+  if (value?.type === 'text/plain') return value.status === 404 && !Object.hasOwn(value, 'heading');
+  return doc(value) && label(value?.heading);
+}
 
 export function navigationContract(policy: Policy) {
   const c = policy.greenfield?.navigation;
@@ -29,8 +34,7 @@ export function navigationContract(policy: Policy) {
     c.sentinel.startsWith(c.mount + '/') ||
     c.sentinel === c.mount ||
     !doc(c.document) ||
-    !doc(c.unknown) ||
-    !label(c.unknown.heading) ||
+    !unknownDocument(c.unknown) ||
     !c.missingAsset ||
     !Number.isInteger(c.missingAsset.status) ||
     c.missingAsset.status < 400 ||

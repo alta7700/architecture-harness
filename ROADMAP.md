@@ -80,6 +80,8 @@ Harness 0.3.5 passed independent review and a full local and hosted lifecycle un
 
 Harness 0.4.0 qualified optional React Router verification on 2026-12-14. The same kit verifies a standalone admin and a separately built admin alongside Astro. The first release covers finite literal pages in a single mounted BrowserRouter. [Architecture model](docs/architecture/README.md#routed-react-admin) · [Qualification and independent review](openspec/changes/archive/2026-12-14-verify-react-admin-routes/implementation-review.md)
 
+Harness 0.4.1 qualified guarded React routes and plain-text unknown pages on 2026-12-14. The compiler traces the mounted finite inventory through a sign-in screen and fragment page elements. Chromium verifies both the sign-in flow and the project’s declared 404 response. [Release decision](openspec/changes/archive/2026-12-14-qualify-guarded-react-navigation/acceptance.md) · [Hosted qualification](https://github.com/alta7700/architecture-harness/actions/runs/49303635593)
+
 ## After the greenfield reference works
 
 Brownfield adoption starts with read-only discovery, a reviewed baseline of existing debt and a ratchet against new violations. Later profiles may cover Rust for justified specialist use and Python or Go for existing systems. External profile extensions, stronger separation of authority, distributed-system checks and delivery infrastructure each need their own evidence and design. A database or web interface for the Harness would require a demonstrated need. Sequence these items after validation.

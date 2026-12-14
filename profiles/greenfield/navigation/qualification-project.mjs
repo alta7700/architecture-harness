@@ -64,9 +64,11 @@ function router(project) {
   const contract = read(here, 'contract.json');
   Object.assign(contract, { workspace: 'apps/web', entry: 'apps/web/src/main.tsx', routes: 'apps/web/src/routes.tsx',
     build: 'apps/web/dist', host: 'test/navigation/host.mjs' });
+  contract.unknown = {path: contract.unknown.path, status: 404, type: 'text/plain'};
   const from = join(here, 'fixture');
-  for (const file of ['index.html','vite.config.ts','src/main.tsx','src/routes.tsx','src/session-note.tsx'])
+  for (const file of ['index.html','vite.config.ts','src/main.tsx'])
     cpSync(join(from, 'apps/admin', file), join(project, 'apps/web', file));
+  cpSync(join(from, 'guarded/routes.tsx'), join(project, contract.routes));
   const pkg = read(project, 'apps/web/package.json'), fixtureLock = read(from, 'package-lock.json');
   const lock = read(project, 'package-lock.json');
   pkg.dependencies['react-router-dom'] = fixtureLock.packages['apps/admin'].dependencies['react-router-dom'];
@@ -87,6 +89,7 @@ const marker = (name) => createHash('sha256').update('navigation-qualification/'
 const server = await startFixture({
   port: Number(process.env.PORT), buildDir: process.env.ADMIN_BUILD_DIR,
   user: process.env.HARNESS_NAV_USER, password: process.env.HARNESS_NAV_PASSWORD,
+  clientGuard: true, unknownType: 'text/plain',
   note: marker('note'),
   errorMarker: [marker('browser'), process.env.HARNESS_NAV_USER, process.env.HARNESS_NAV_PASSWORD].join(' '),
   faults: seed.faults

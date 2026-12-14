@@ -12,6 +12,18 @@ A project with a separately mounted React admin can adopt this rule on the TypeS
 
 The supported source shape is one HTML module entry, one React root mounted on a unique DOM ID, one BrowserRouter and declarative Routes with finite literal paths. Unsupported dynamic declarations and unverifiable builds report incomplete evidence. The browser checks the observed document, address, unique page heading, current navigation link, direct entry, reload, history and both failure outcomes. After an independent failure, subsequent usable probes still run. Join returns 1 for a proved violation and 2 for missing or inconsistent evidence, retaining independently observed violations in its report.
 
+### Guarded pages and unknown documents
+
+A mounted component can return a sign-in or loading screen before its terminal route tree. Its named pages can use fragments, local JSX constants and inline array mapping of presentation. The compiler checks the reachable tree and reports incomplete coverage when a conditional branch or list constructs routing declarations. The browser observes cold entry through the real sign-in form and checks the requested page after authentication. Both client-rendered and server-rendered sign-in forms are supported.
+
+For an HTML unknown page, bind its path, status, `text/html` media type and visible heading as in the example. For a plain-text 404, use the following shape. The browser checks the main-document address, status and media type. Parameters such as `charset=utf-8` are allowed.
+
+```json
+{"path": "/desk/missing", "status": 404, "type": "text/plain"}
+```
+
+To reconstruct an accepted project, run `node profiles/greenfield/start/setup.mjs install-project NEW_DIRECTORY PROJECT_DIR ACCEPTED_SHA` from the kit checkout. Its manifest lookup supports the [historical 0.4.0 distribution](release-0.4.0.json) and the [current distribution](release.json). When proposing adoption, review the new runner, driver shrinkwrap, toolchain fingerprints and generated workflow together with the actual project contract.
+
 ## Repeat the neutral qualification
 
 Install the [fixture](fixture/README.md) dependencies and build it with Node 24. With the fixture's Chromium installed, run `node --test profiles/greenfield/navigation/checks.test.mjs` from the kit. Use `HARNESS_CHECKER` for a packaged installation. The local source test uses the built driver and separately installed greenfield toolchain dependencies. Run `npm test` in the kit for the driver regression suite.
