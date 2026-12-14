@@ -67,6 +67,38 @@ jobs:
           node "$kit/privacy.mjs" "$LAYOUT" "$trial/public"
           cat "$log"
           exit "$status"
+      - name: Run the production application worker against the passing revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          kit=profiles/greenfield/navigation
+          trial="$RUNNER_TEMP/nav"
+          history="$trial/public/evidence/history.json"
+          export BASE="$(jq -er .base "$history")" HEAD="$(jq -er .passing "$history")"
+          export DATABASE_URL="$HARNESS_POSTGRES_URL"
+          worker="$trial/worker"
+          shipment="$trial/public/worker"
+          mkdir -p "$worker" "$shipment"
+          log="$trial/public/evidence/worker.log"
+          status=0
+          bash profiles/greenfield/astro/application-ci.sh "$trial/consumer" "$worker" > "$log" 2>&1 || status=$?
+          node "$kit/privacy.mjs" "$LAYOUT" "$log" "$worker"
+          cat "$log"
+          if [[ "$status" != 0 ]]; then exit "$status"; fi
+          jq -e '.taskUid == 1000 and .verdict.exit == 0 and (.navigation.probes | length > 0) and all(.navigation.probes[]; .status == "pass")' "$worker/application.json" > /dev/null
+          cp "$worker/application.json" "$worker/admin.tar" "$shipment/"
+          if jq -e 'any(.tasks[]; .id == "library-checks:site-pages")' "$worker/application.json" > /dev/null; then
+            test "$LAYOUT" = mixed
+            cp "$worker/site.tar" "$shipment/"
+          else
+            test ! -e "$worker/site.tar"
+          fi
+          node "$kit/privacy.mjs" "$LAYOUT" "$shipment"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: navigation-worker-${{ matrix.layout }}
+          path: ${{ runner.temp }}/nav/public/worker
+          if-no-files-found: error
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: navigation-evidence-${{ matrix.layout }}
@@ -76,12 +108,14 @@ jobs:
         with:
           name: navigation-admin-${{ matrix.layout }}
           path: ${{ runner.temp }}/nav/public/admin
+          include-hidden-files: true
           if-no-files-found: error
       - if: matrix.layout == 'mixed'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: navigation-site-mixed
           path: ${{ runner.temp }}/nav/public/site
+          include-hidden-files: true
           if-no-files-found: error
   join:
     name: Join downloaded navigation (${{ matrix.layout }})
@@ -116,6 +150,10 @@ jobs:
         with:
           name: navigation-site-mixed
           path: ${{ runner.temp }}/nav/public/site
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: navigation-worker-${{ matrix.layout }}
+          path: ${{ runner.temp }}/nav/public/worker
       - name: Scan downloaded bytes and replay the independent join
         shell: bash
         run: |
@@ -130,10 +168,39 @@ jobs:
           node "$kit/privacy.mjs" "$LAYOUT" "$trial/public"
           cat "$log"
           exit "$status"
+      - name: Join the downloaded production worker report and tars
+        shell: bash
+        run: |
+          set -euo pipefail
+          kit=profiles/greenfield/navigation
+          trial="$RUNNER_TEMP/nav"
+          worker="$trial/public/worker"
+          dir="$trial/transferred-worker"
+          mkdir -p "$dir/admin"
+          tar -xf "$worker/admin.tar" -C "$dir/admin"
+          site=""
+          if [[ -f "$worker/site.tar" ]]; then
+            site="$dir/site"
+            mkdir -p "$site"
+            tar -xf "$worker/site.tar" -C "$site"
+          fi
+          node "$kit/privacy.mjs" "$LAYOUT" "$dir" "$worker"
+          export HARNESS_CHECKER="$RUNNER_TEMP/checker"
+          evidence="$trial/public/evidence"
+          base="$(jq -er .base "$evidence/history.json")"
+          head="$(jq -er .passing "$evidence/history.json")"
+          report="$evidence/passing/join-worker.json"
+          status=0
+          node profiles/greenfield/astro/join.mjs "$trial/consumer" "$base" "$head" "$worker/application.json" "$evidence/passing/architecture.json" "$site" "" "$dir/admin" > "$report" 2> "$evidence/join-worker.log" || status=$?
+          node "$kit/privacy.mjs" "$LAYOUT" "$evidence"
+          cat "$evidence/join-worker.log"
+          if [[ "$status" != 0 ]]; then exit "$status"; fi
+          jq -e '.exit == 0 and .navigation.exit == 0' "$report" > /dev/null
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: navigation-join-${{ matrix.layout }}
           path: |
             ${{ runner.temp }}/nav/public/evidence/*/join*.json
             ${{ runner.temp }}/nav/public/evidence/join.log
+            ${{ runner.temp }}/nav/public/evidence/join-worker.log
           if-no-files-found: error
