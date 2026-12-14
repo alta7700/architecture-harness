@@ -277,6 +277,7 @@ test('ambiguous and unreachable rendered branches cannot prove a finite inventor
   const cases = [
     ['alternative guard', point, point + '\n  if (document.hidden) return ' + fallback + ';'],
     ['unreachable terminal', point, point + '\n  return <h1>Loading</h1>;'],
+    ['constant guard hides terminal', point, point + '\n  const closed = "yes"; if (closed) return <p>Closed</p>;'],
     ['conditional declaration', '<Routes>', '<Routes>{document.hidden && <Route path="loans" element={<p>Other</p>} />}'],
     ['generated declaration', '<Routes>',
       '<Routes>{["loans"].map(path => <Route key={path} path={path} element={<p>Desk</p>} />)}'],
