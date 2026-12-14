@@ -65,9 +65,12 @@ export async function observeNavigation({
       });
     }
   }
-  async function context() {
+  async function newContext() {
     const ctx = await browser.newContext({ serviceWorkers: 'block' });
     await ctx.route('**/*', (r) => (new URL(r.request().url()).origin === origin ? r.continue() : r.abort()));
+    return ctx;
+  }
+  async function newPage(ctx) {
     const p = await ctx.newPage();
     p.setDefaultTimeout(4500);
     p.setDefaultNavigationTimeout(8000);
@@ -204,7 +207,7 @@ export async function observeNavigation({
     browser = await chromium.launch();
     let authenticated;
     for (const page of c.pages) {
-      const p = await context();
+      const p = await newPage(await newContext());
       const direct = () => p.goto(origin + c.mount + page.path);
       if (c.session) {
         await probe('logged-out/' + page.id, async () => {
@@ -222,10 +225,10 @@ export async function observeNavigation({
         await document(await p.reload(), c.document, true);
         await matchPage(p, page);
       });
-      if (rows.get('direct/' + page.id)?.status === 'pass') authenticated = p;
+      if (rows.get('direct/' + page.id)?.status === 'pass') authenticated = p.context();
     }
     for (const [i, target] of c.pages.entries()) {
-      const p = authenticated,
+      const p = authenticated && (await newPage(authenticated)),
         start = c.pages[(i + 1) % c.pages.length];
       let token;
       const predecessor = (id) => {
@@ -256,9 +259,10 @@ export async function observeNavigation({
         await sameDoc();
       });
     }
-    const p = authenticated,
+    const p = authenticated && (await newPage(authenticated)),
       index = c.pages.find((page) => page.id === c.index);
     await probe('index', async () => {
+      if (!p) gap('session');
       await p.goto(origin + c.sentinel);
       address(p, c.sentinel);
       const link = p.locator('a').filter({ visible: true });
@@ -281,12 +285,15 @@ export async function observeNavigation({
       await matchPage(p, index);
     });
     await probe('unknown', async () => {
+      if (!authenticated) gap('session');
+      const p = await newPage(authenticated);
       await document(await p.goto(origin + c.unknown.path), c.unknown);
       address(p, c.unknown.path);
       await unique(p.getByRole('heading', { name: c.unknown.heading, exact: true }), 'landmark');
     });
+    const assetContext = authenticated ?? (await newContext());
     await probe('missing-asset', async () => {
-      const r = await p.request.get(origin + c.missingAsset.path, { maxRedirects: 0 });
+      const r = await assetContext.request.get(origin + c.missingAsset.path, { maxRedirects: 0 });
       if (
         r.status() !== c.missingAsset.status ||
         mime(r.headers()['content-type']) !== c.missingAsset.type ||
@@ -299,7 +306,7 @@ export async function observeNavigation({
       if (badBytes.size || !seenScripts.size) gap('build-identity');
       for (const [name, hash] of files) {
         if (name === 'index.html') continue; // Authenticated document loads already verified the shell bytes.
-        const r = await p.request.get(
+        const r = await assetContext.request.get(
           origin + c.mount + '/' + name.split('/').map(encodeURIComponent).join('/'),
           { maxRedirects: 0 }
         );

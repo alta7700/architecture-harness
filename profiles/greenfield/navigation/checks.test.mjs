@@ -168,6 +168,18 @@ test('fresh browser capture, independent artifact and mixed typed failures', asy
   assert.equal(failure.exit, 2);
   assert.ok(failure.probes.some((p) => p.id === 'missing-asset' && p.status === 'violation'));
   for (const value of Object.values(markers)) assert.ok(!JSON.stringify(failure).includes(value));
+  for (const faults of ['drop-returns', 'drop-returns,wrong-unknown']) {
+    const independent = await observe(dir, { NAV_FIXTURE_FAULTS: faults });
+    assert.equal(independent.exit, 2);
+    for (const id of ['index', 'index-back', 'index-forward'])
+      assert.equal(independent.probes.find((p) => p.id === id).status, 'pass', id);
+    assert.deepEqual(
+      independent.probes.find((p) => p.id === 'unknown'),
+      faults.includes('wrong-unknown')
+        ? { id: 'unknown', status: 'violation', reason: 'document' }
+        : { id: 'unknown', status: 'pass', reason: 'matched' }
+    );
+  }
   const host = join(dir, c.host),
     original = readFileSync(host, 'utf8');
   writeFileSync(
