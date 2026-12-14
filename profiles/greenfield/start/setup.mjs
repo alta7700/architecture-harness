@@ -131,7 +131,7 @@ try {
   else if (command === 'install-navigation' && arg && !extra.length)
     await install(arg, JSON.parse(readFileSync(join(kit, '../navigation/release.json'))));
   else if (command === 'pack-navigation' && arg && extra.length === 1 && /^[a-f0-9]{40}$/.test(extra[0]))
-    await install(arg, { producer: extra[0], version: '0.4.0', archives: {} }, true);
+    await install(arg, { producer: extra[0], version: '0.4.1', archives: {} }, true);
   else if (command === 'install-readiness' && arg && !extra.length)
     await install(arg, JSON.parse(readFileSync(join(kit, '../transitions/readiness-release.json'))));
   else if (command === 'pack-readiness' && arg && extra.length === 1 && /^[a-f0-9]{40}$/.test(extra[0]))
@@ -161,6 +161,7 @@ try {
       const file = join(kit, '..', profile, 'release.json');
       if (existsSync(file)) releases.push(JSON.parse(readFileSync(file)));
     }
+    releases.push(JSON.parse(readFileSync(join(kit, '../navigation/release-0.4.0.json'))));
     for (const manifest of ['uow-candidate.json', 'persisted-release.json', 'composite-receipt-release.json', 'readiness-release.json']) {
       const file = join(kit, '../transitions', manifest);
       if (existsSync(file)) releases.push(JSON.parse(readFileSync(file)));
