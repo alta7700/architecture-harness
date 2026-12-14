@@ -4,6 +4,8 @@
 
 Harness 0.4.0 requires an HTML heading even when the project serves a plain-text 404 for an unknown admin address. Its compiler also loses literal routes when their component first returns a sign-in screen or a page element wraps its heading in a JSX fragment. An application can therefore satisfy the browser behavior while its real contract cannot be adopted.
 
+The [neutral reproduction](evidence/README.md) isolates these cases against the published package and compares the HTTP and compiler observations.
+
 ## What Changes
 
 - Allow an unknown page to declare a plain-text 404 with no heading. Preserve the existing HTML contract and its visible heading.

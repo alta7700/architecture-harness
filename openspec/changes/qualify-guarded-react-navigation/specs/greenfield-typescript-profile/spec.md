@@ -49,6 +49,11 @@ For a project that adopts React admin routing, the verifier SHALL resolve the ap
 - **WHEN** a reachable component returns a presentation-only sign-in screen early and its terminal render contains the one approved finite route inventory, including literal pages with fragment elements, local JSX values and presentational lists
 - **THEN** the compiler SHALL verify that inventory through the mounted root, and the browser SHALL verify the sign-in flow, destinations and page identities independently.
 
+#### Scenario: The guarded component supplies the sign-in screen
+
+- **WHEN** the server delivers the built React entry at a cold deep link and the mounted component owns the sign-in screen
+- **THEN** the browser SHALL observe the bound heading and form in the early branch and, after sign-in, the terminal page at the original address. Changing only the sign-in heading SHALL fail the signed-out observation. Existing server-rendered sign-in screens remain supported.
+
 #### Scenario: A render branch prevents establishing a single active inventory
 
 - **WHEN** a competing branch, lazy component, unknown renderer or dynamically built route prevents proof of a single reachable inventory

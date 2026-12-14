@@ -1,0 +1,95 @@
+{
+  "kit": "523f0605ebceff3687616f3d73ab8a9ad335ce1d",
+  "producer": "016990a1c7134c973525fda44fe4d8428a5c4364",
+  "version": "0.4.0",
+  "binding": {
+    "htmlWithHeading": "accepted",
+    "plainTextWithoutHeading": "rejected"
+  },
+  "http": {
+    "unknown": {
+      "status": 404,
+      "type": "text/plain"
+    },
+    "missingAsset": {
+      "status": 404,
+      "type": "text/plain"
+    }
+  },
+  "compiler": {
+    "clean": {
+      "mounted": 1,
+      "routeSets": 1,
+      "pages": [
+        "loans",
+        "returns"
+      ],
+      "violations": [],
+      "gaps": []
+    },
+    "guarded": {
+      "mounted": 1,
+      "routeSets": 0,
+      "pages": [],
+      "violations": [],
+      "gaps": [
+        "unresolved-mounted-router"
+      ]
+    },
+    "fragment": {
+      "mounted": 1,
+      "routeSets": 1,
+      "pages": [
+        "returns"
+      ],
+      "violations": [],
+      "gaps": [
+        "unresolved-mounted-router"
+      ]
+    },
+    "localNotice": {
+      "mounted": 1,
+      "routeSets": 1,
+      "pages": [
+        "loans",
+        "returns"
+      ],
+      "violations": [],
+      "gaps": [
+        "unresolved-mounted-router"
+      ]
+    },
+    "pageList": {
+      "mounted": 1,
+      "routeSets": 1,
+      "pages": [
+        "loans",
+        "returns"
+      ],
+      "violations": [],
+      "gaps": [
+        "unresolved-mounted-router"
+      ]
+    }
+  },
+  "browser": {
+    "html": {
+      "exit": 0,
+      "passed": 20,
+      "other": [],
+      "artifactSha256": "3618381b2ef425def01c00d19fc1165e0a5ceb14ccbb90deac7e7441ab31a51e"
+    },
+    "textWithHtmlExpectation": {
+      "exit": 1,
+      "passed": 19,
+      "other": [
+        {
+          "id": "unknown",
+          "status": "violation",
+          "reason": "document"
+        }
+      ],
+      "artifactSha256": "3618381b2ef425def01c00d19fc1165e0a5ceb14ccbb90deac7e7441ab31a51e"
+    }
+  }
+}
