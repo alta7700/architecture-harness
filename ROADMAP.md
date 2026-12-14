@@ -76,6 +76,10 @@ Harness 0.3.4 qualifies the saved order through an active composite foreign key.
 
 Harness 0.3.5 passed independent review and a full local and hosted lifecycle under the maintainer’s scoped authorization. Readiness, archive and target adoption now accept independently verified receipts for the same obligations across runs. [Release decision](https://github.com/alta7700/architecture-harness/blob/96bc6e87069c156e7ed483d22e1d14de5eab6e86/openspec/changes/compare-reviewed-transaction-runs/acceptance.md) · [Package pins](profiles/greenfield/transitions/readiness-release.json)
 
+## React admin navigation
+
+Harness 0.4.0 qualified optional React Router verification on 2026-12-14. The same kit verifies a standalone admin and a separately built admin alongside Astro. The first release covers finite literal pages in a single mounted BrowserRouter. [Architecture model](docs/architecture/README.md#routed-react-admin) · [Qualification and independent review](openspec/changes/archive/2026-12-14-verify-react-admin-routes/implementation-review.md)
+
 ## After the greenfield reference works
 
 Brownfield adoption starts with read-only discovery, a reviewed baseline of existing debt and a ratchet against new violations. Later profiles may cover Rust for justified specialist use and Python or Go for existing systems. External profile extensions, stronger separation of authority, distributed-system checks and delivery infrastructure each need their own evidence and design. A database or web interface for the Harness would require a demonstrated need. Sequence these items after validation.
