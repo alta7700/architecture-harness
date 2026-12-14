@@ -241,6 +241,10 @@ test('each finite presentation construct is independent of route inventory', asy
   const cases = [
     ['conditional setup before render', '  return (',
       "  let label = 'Staff'; if (document.hidden) { label = 'Away'; } else { label = 'Here'; }\n  return ("],
+    ['ordinary setup control flow', '  return (',
+      "  let value = 0; for (const n of [1, 2]) value += n;\n" +
+      "  try { value++; } finally { value--; }\n" +
+      "  switch (value) { case 0: value++; break; default: value--; }\n  return ("],
     ['simple guard', '  return (',
       "  if (document.hidden) return <p>Loading</p>;\n  return ("],
     ['braced guard', '  return (',
@@ -278,6 +282,8 @@ test('ambiguous and unreachable rendered branches cannot prove a finite inventor
     ['alternative guard', point, point + '\n  if (document.hidden) return ' + fallback + ';'],
     ['unreachable terminal', point, point + '\n  return <h1>Loading</h1>;'],
     ['constant guard hides terminal', point, point + '\n  const closed = "yes"; if (closed) return <p>Closed</p>;'],
+    ['nonreturning initializer', point, point + '\n  const stop = (): never => { throw Error("Closed"); }; const value = stop();'],
+    ['unconditional stop before terminal', point, point + '\n  while (true) { document.title = "Closed"; }'],
     ['conditional declaration', '<Routes>', '<Routes>{document.hidden && <Route path="loans" element={<p>Other</p>} />}'],
     ['generated declaration', '<Routes>',
       '<Routes>{["loans"].map(path => <Route key={path} path={path} element={<p>Desk</p>} />)}'],

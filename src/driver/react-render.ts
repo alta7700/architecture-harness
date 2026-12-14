@@ -1,7 +1,7 @@
 import ts from 'typescript';
 
 const scalar = ts.TypeFlags.StringLike | ts.TypeFlags.NumberLike | ts.TypeFlags.BooleanLike |
-  ts.TypeFlags.BigIntLike | ts.TypeFlags.Null | ts.TypeFlags.Undefined | ts.TypeFlags.Void | ts.TypeFlags.Never;
+  ts.TypeFlags.BigIntLike | ts.TypeFlags.Null | ts.TypeFlags.Undefined | ts.TypeFlags.Void;
 
 export function scalarRender(type: ts.Type): boolean {
   return type.isUnion() ? type.types.every(scalarRender) : Boolean(type.flags & scalar);
@@ -20,15 +20,20 @@ function directReturn(statement: ts.Statement): ts.ReturnStatement | undefined {
     return statement.statements[0];
 }
 
-// These statements do not introduce a second component-level control-flow path.
-// The bodies of event handlers, effects and callbacks are separate return scopes.
-function setupStatement(statement: ts.Statement): boolean {
-  if (ts.isBlock(statement)) return statement.statements.every(setupStatement);
-  if (ts.isIfStatement(statement))
-    return setupStatement(statement.thenStatement) && (!statement.elseStatement || setupStatement(statement.elseStatement));
-  return ts.isVariableStatement(statement) || ts.isFunctionDeclaration(statement) ||
-    ts.isExpressionStatement(statement) || ts.isEmptyStatement(statement) ||
-    ts.isTypeAliasDeclaration(statement) || ts.isInterfaceDeclaration(statement);
+// Setup may use loops, switches, try/finally or nested blocks. Only control
+// flow in the current render scope can prevent its final return from running.
+function mayInterruptSetup(node: ts.Node, checker: ts.TypeChecker): boolean {
+  if (ts.isFunctionLike(node)) return false;
+  if (ts.isReturnStatement(node) || ts.isThrowStatement(node)) return true;
+  if (ts.isForStatement(node) || ts.isDoStatement(node) || ts.isWhileStatement(node)) {
+    const condition = ts.isForStatement(node) ? node.condition : node.expression;
+    if (!condition || constantCondition(checker.getTypeAtLocation(condition), checker) === true)
+      return true;
+  }
+  if ((ts.isCallExpression(node) || ts.isNewExpression(node)) &&
+      (checker.getTypeAtLocation(node).flags & ts.TypeFlags.Never))
+    return true;
+  return ts.forEachChild(node, child => mayInterruptSetup(child, checker) || undefined) === true;
 }
 
 export function visitReturns(
@@ -45,15 +50,17 @@ export function visitReturns(
       if (statement.expression) render(statement.expression, false);
       return true;
     }
-    if (setupStatement(statement)) continue;
-    if (!ts.isIfStatement(statement) || statement.elseStatement) return false;
-    const early = directReturn(statement.thenStatement);
-    if (!early) return false;
-    const condition = constantCondition(checker.getTypeAtLocation(statement.expression), checker);
-    if (condition === false) continue;
-    const terminal = condition === true;
-    if (early.expression) render(early.expression, !terminal);
-    if (terminal) return true;
+    if (ts.isIfStatement(statement) && !statement.elseStatement) {
+      const early = directReturn(statement.thenStatement);
+      if (early) {
+        const condition = constantCondition(checker.getTypeAtLocation(statement.expression), checker);
+        if (condition === false) continue;
+        if (early.expression) render(early.expression, condition !== true);
+        if (condition === true) return true;
+        continue;
+      }
+    }
+    if (mayInterruptSetup(statement, checker)) return false;
   }
   return true;
 }
