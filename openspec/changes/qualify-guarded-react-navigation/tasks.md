@@ -3,7 +3,7 @@
 ## 1. Design and admission
 
 - [x] 1.1 Record the neutral reproduction on the accepted 0.4.0 package and kit.
-- [ ] 1.2 Obtain independent design review and record the maintainer's decision on the exact revision.
+- [x] 1.2 Obtain independent design review and record the maintainer's decision on the exact revision.
 
 ## 2. Implementation
 
