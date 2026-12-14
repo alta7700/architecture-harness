@@ -16,6 +16,10 @@ The accepted greenfield profile (`greenfield-typescript@0.1.0`) ships as two npm
 
 During onboarding the driver identifies the backend and frontend workspaces at a committed revision. The project records its module boundaries, data owners, public operations, transactional commands and migration tools. Each PostgreSQL or SQLite store has a versioned migration binding. Independent review and maintainer adoption establish the baseline for feature verification. [Profile guide](../../profiles/greenfield/README.md)
 
+## Routed React admin
+
+Harness 0.4.0 can qualify a separately mounted React admin in a standalone workspace or alongside an Astro storefront. The driver resolves the application's HTML entry, React root and mounted router against the accepted inventory. The application worker builds the admin and observes its served bytes, deep links, session, navigation history and failure responses in Chromium. A separate verifier ties the observations to the Git event, project settings and transferred build. Each project chooses its route inventory and adopts the rule through its protected settings. [Project adoption guide](../../profiles/greenfield/navigation/README.md) · [Canonical requirement](../../openspec/specs/greenfield-typescript-profile/spec.md#requirement-verify-an-adopted-react-admin-route-inventory)
+
 ## Public Astro storefront
 
 A project can adopt `greenfield-astro@0.1.0` for a prerendered public site with a Hono/OpenAPI backend and PostgreSQL. The storefront can be the sole frontend or share the backend with a separately built React application. In the reference, Catalog owns product data. At build time the site reads one public catalog edition through its generated SDK. A browser filter requests the edition embedded in the page, so an open tab retains its view when a new edition is published. Catalog and product pages serve indexable HTML before JavaScript runs. [Canonical storefront requirements](../../openspec/specs/astro-storefront/spec.md) · [Adoption guide](../../profiles/greenfield/astro/README.md)

@@ -1,0 +1,206 @@
+name: React admin navigation qualification
+on:
+  pull_request:
+    paths:
+      - 'profiles/greenfield/**'
+      - 'src/**'
+      - 'examples/library-history/library.bundle'
+      - 'scripts/history.mjs'
+      - 'package.json'
+      - 'npm-shrinkwrap.json'
+      - '.github/workflows/react-admin-navigation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify navigation (${{ matrix.layout }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        layout: [react, mixed]
+    services:
+      db:
+        image: postgres@sha256:194e55feb2597b1465dbee81cc9fd8d204566cd2eb42c8d22fd6c931a38781b1
+        env:
+          POSTGRES_PASSWORD: profile_fixture
+          POSTGRES_DB: navigation_test
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      LAYOUT: ${{ matrix.layout }}
+      HARNESS_POSTGRES_URL: postgresql://postgres:profile_fixture@127.0.0.1:5432/navigation_test
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24.18.0
+      - name: Install the pinned checker and the fixture browser
+        run: |
+          node profiles/greenfield/start/setup.mjs install-navigation "$RUNNER_TEMP/checker"
+          cd profiles/greenfield/navigation/fixture
+          npm ci --no-fund --no-audit
+          node node_modules/playwright/cli.js install --with-deps chromium
+      - name: Verify the compiler controls and the served admin bytes
+        if: matrix.layout == 'react'
+        run: |
+          npm run build --prefix profiles/greenfield/navigation/fixture
+          npm test --prefix profiles/greenfield/navigation/fixture
+          HARNESS_CHECKER="$RUNNER_TEMP/checker" node --test profiles/greenfield/navigation/checks.test.mjs
+      - name: Run the driver and Nx against the synthetic Git revisions
+        shell: bash
+        run: |
+          set -euo pipefail
+          kit=profiles/greenfield/navigation
+          trial="$RUNNER_TEMP/nav"
+          mkdir -p "$trial/public/evidence"
+          log="$trial/public/evidence/verify.log"
+          status=0
+          node "$kit/rehearse.mjs" --stage verify --layout "$LAYOUT" --out "$trial" --checker "$RUNNER_TEMP/checker" > "$log" 2>&1 || status=$?
+          node "$kit/privacy.mjs" "$LAYOUT" "$trial/public"
+          cat "$log"
+          exit "$status"
+      - name: Run the production application worker against the passing revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          kit=profiles/greenfield/navigation
+          trial="$RUNNER_TEMP/nav"
+          history="$trial/public/evidence/history.json"
+          export BASE="$(jq -er .base "$history")" HEAD="$(jq -er .passing "$history")"
+          export DATABASE_URL="$HARNESS_POSTGRES_URL"
+          worker="$trial/worker"
+          shipment="$trial/public/worker"
+          mkdir -p "$worker" "$shipment"
+          log="$trial/public/evidence/worker.log"
+          status=0
+          bash profiles/greenfield/astro/application-ci.sh "$trial/consumer" "$worker" > "$log" 2>&1 || status=$?
+          node "$kit/privacy.mjs" "$LAYOUT" "$log" "$worker"
+          cat "$log"
+          if [[ "$status" != 0 ]]; then exit "$status"; fi
+          jq -e '.taskUid == 1000 and .verdict.exit == 0 and (.navigation.probes | length > 0) and all(.navigation.probes[]; .status == "pass")' "$worker/application.json" > /dev/null
+          cp "$worker/application.json" "$worker/admin.tar" "$shipment/"
+          if jq -e 'any(.tasks[]; .id == "library-checks:site-pages")' "$worker/application.json" > /dev/null; then
+            test "$LAYOUT" = mixed
+            cp "$worker/site.tar" "$shipment/"
+          else
+            test ! -e "$worker/site.tar"
+          fi
+          node "$kit/privacy.mjs" "$LAYOUT" "$shipment"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: navigation-worker-${{ matrix.layout }}
+          path: ${{ runner.temp }}/nav/public/worker
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: navigation-evidence-${{ matrix.layout }}
+          path: ${{ runner.temp }}/nav/public/evidence
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: navigation-admin-${{ matrix.layout }}
+          path: ${{ runner.temp }}/nav/public/admin
+          include-hidden-files: true
+          if-no-files-found: error
+      - if: matrix.layout == 'mixed'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: navigation-site-mixed
+          path: ${{ runner.temp }}/nav/public/site
+          include-hidden-files: true
+          if-no-files-found: error
+  join:
+    name: Join downloaded navigation (${{ matrix.layout }})
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        layout: [react, mixed]
+    env:
+      LAYOUT: ${{ matrix.layout }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24.18.0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: navigation-evidence-${{ matrix.layout }}
+          path: ${{ runner.temp }}/nav/public/evidence
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: navigation-admin-${{ matrix.layout }}
+          path: ${{ runner.temp }}/nav/public/admin
+      - if: matrix.layout == 'mixed'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: navigation-site-mixed
+          path: ${{ runner.temp }}/nav/public/site
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: navigation-worker-${{ matrix.layout }}
+          path: ${{ runner.temp }}/nav/public/worker
+      - name: Scan downloaded bytes and replay the independent join
+        shell: bash
+        run: |
+          set -euo pipefail
+          kit=profiles/greenfield/navigation
+          trial="$RUNNER_TEMP/nav"
+          node profiles/greenfield/start/setup.mjs install-navigation "$RUNNER_TEMP/checker"
+          node "$kit/privacy.mjs" "$LAYOUT" "$trial/public"
+          log="$trial/public/evidence/join.log"
+          status=0
+          node "$kit/rehearse.mjs" --stage join --layout "$LAYOUT" --out "$trial" --checker "$RUNNER_TEMP/checker" > "$log" 2>&1 || status=$?
+          node "$kit/privacy.mjs" "$LAYOUT" "$trial/public"
+          cat "$log"
+          exit "$status"
+      - name: Join the downloaded production worker report and tars
+        shell: bash
+        run: |
+          set -euo pipefail
+          kit=profiles/greenfield/navigation
+          trial="$RUNNER_TEMP/nav"
+          worker="$trial/public/worker"
+          dir="$trial/transferred-worker"
+          mkdir -p "$dir/admin"
+          tar -xf "$worker/admin.tar" -C "$dir/admin"
+          site=""
+          if [[ -f "$worker/site.tar" ]]; then
+            site="$dir/site"
+            mkdir -p "$site"
+            tar -xf "$worker/site.tar" -C "$site"
+          fi
+          node "$kit/privacy.mjs" "$LAYOUT" "$dir" "$worker"
+          export HARNESS_CHECKER="$RUNNER_TEMP/checker"
+          evidence="$trial/public/evidence"
+          base="$(jq -er .base "$evidence/history.json")"
+          head="$(jq -er .passing "$evidence/history.json")"
+          report="$evidence/passing/join-worker.json"
+          status=0
+          node profiles/greenfield/astro/join.mjs "$trial/consumer" "$base" "$head" "$worker/application.json" "$evidence/passing/architecture.json" "$site" "" "$dir/admin" > "$report" 2> "$evidence/join-worker.log" || status=$?
+          node "$kit/privacy.mjs" "$LAYOUT" "$evidence"
+          cat "$evidence/join-worker.log"
+          if [[ "$status" != 0 ]]; then exit "$status"; fi
+          jq -e '.exit == 0 and .navigation.exit == 0' "$report" > /dev/null
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: navigation-join-${{ matrix.layout }}
+          path: |
+            ${{ runner.temp }}/nav/public/evidence/*/join*.json
+            ${{ runner.temp }}/nav/public/evidence/join.log
+            ${{ runner.temp }}/nav/public/evidence/join-worker.log
+          if-no-files-found: error

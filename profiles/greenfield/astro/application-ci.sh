@@ -23,11 +23,16 @@ fi
 worker=$(docker build --quiet "$kit/delivery/worker")
 network=host
 if [[ "$(uname -s)" == Darwin ]]; then network=bridge; fi
+status=0
 docker run --rm --init --network "$network" --shm-size=1g \
   -v "$kit/delivery:/kit:ro" -v "$kit/start:/kit-start:ro" \
   -v "$input/project:/input:ro" -v "$result:/result:rw" \
   -e BASE -e "SOURCE=$HEAD" -e "POLICY=$BASE" -e EVENT=pull_request -e STAGE=checks \
-  "${checker[@]}" -e DATABASE_URL "$worker" /bin/bash /kit/worker/run.sh
+  "${checker[@]}" -e DATABASE_URL "$worker" /bin/bash /kit/worker/run.sh || status=$?
 if [[ -d "$result/application.json.site" ]]; then
   tar -C "$result/application.json.site" -cf "$result/site.tar" .
 fi
+if [[ -d "$result/application.json.admin" ]]; then
+  tar -C "$result/application.json.admin" -cf "$result/admin.tar" .
+fi
+exit "$status"

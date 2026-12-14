@@ -11,6 +11,7 @@ import {
   safePath
 } from '../core/public.js';
 import type { Budget, Finding, Policy } from '../core/public.js';
+import { navigationContract } from './navigation-contract.js';
 import { git, Snapshot } from './git.js';
 import { changedPointers, planTransition } from './transition.js';
 
@@ -261,6 +262,8 @@ function greenfieldInputs(policy: Policy): string[] {
       !inside(config.generatedRoot, config.workspaces.find((w) => w.role === 'astro')!.root))
   )
     throw Error('Bind a dedicated generated SDK directory inside the storefront');
+  if (Boolean(navigationContract(policy)) !== Boolean(policy.required['EVD-01']?.includes('react-admin-navigation')))
+    throw Error('Bind both the navigation contract and its required verification scope');
   const mandatory = {
     'OWN-01': 'postgres-write-ownership',
     'EVD-01': 'public-contracts',
