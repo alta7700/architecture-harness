@@ -200,11 +200,15 @@ type SharedCommand = {
   isolation: string;
 };
 
+export function transactionCommands(effective: Effective): SharedCommand[] {
+  const path = effective.policy.greenfield!.transactions;
+  return JSON.parse(effective.overrides.get(path)!.toString()).commands;
+}
+
 export function sharedBindings(effective: Effective) {
   const config = effective.policy.greenfield!;
-  const transactions = JSON.parse(effective.overrides.get(config.transactions)!.toString());
   const probes = JSON.parse(effective.overrides.get(config.transactionProbes)!.toString());
-  return (transactions.commands as SharedCommand[])
+  return transactionCommands(effective)
     .filter((command) => command.participants)
     .map((command) => {
       const id = command.owner + '.' + command.operation;
@@ -314,6 +318,7 @@ export async function postgresCommand(args: string[]) {
       seeds: candidate?.qualification ?? null
     };
     const result = {
+      transactionCommands: transactionCommands(effective).map((command) => command.owner + '.' + command.operation),
       shared,
       qualificationInputs,
       base: base.commit,

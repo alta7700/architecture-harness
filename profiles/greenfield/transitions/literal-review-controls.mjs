@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { verifyPair } from '../astro/join.mjs';
 import { checkStaleDecisions } from './literal-review-stale.mjs';
 
 const [checker, receipts, baseId, implementationId, change, scenario] = process.argv.slice(2);
@@ -29,9 +30,10 @@ assert.notEqual(a.trace.events[0].runId, b.trace.events[0].runId);
 assert.deepEqual(a.trace.value, b.trace.value);
 if (!mixed) assert.equal(typeof a.trace.value.runId, 'string');
 const checks = [];
-function check(label, mutate, blocked, incomplete) {
+function check(label, mutate, blocked, incomplete, both = false) {
   const submitted = structuredClone(right), reviewed = structuredClone(left);
   mutate(reviewed);
+  if (both) mutate(submitted);
   const original = JSON.stringify([reviewed, submitted]);
   const result = compareReports(base, implementation, head, change, reviewed, submitted, false);
   assert.equal(Boolean(result.blockers.length), blocked, label + ': ' + JSON.stringify(result));
@@ -49,6 +51,15 @@ function reorder(r) {
 }
 function wrongResult(r) { placed(r).trace.value.status = 'NOT_RECORDED'; }
 check('both independently replayed reports', () => {}, false, false);
+const application = read('application-' + implementationId + '.json');
+for (const name of ['Unknown.command', 'Storage.acceptCopy']) {
+  const extra = (r) => { rows(r).push({ ...structuredClone(placed(r)), command: name }); };
+  check('unclaimed scoped row on both heads as ' + name, extra, false, true, true);
+  const unclaimed = structuredClone(read('check-' + implementationId + '.json'));
+  extra(unclaimed);
+  assert.throws(() => verifyPair(process.cwd(), baseId, implementationId, application, unclaimed),
+    (error) => error.exitCode === 2 && error.message.includes('misattributed transaction observation'));
+}
 check('literal statement text', (r) => { placed(r).trace.events[0].sql += ' '; }, true, false);
 check('participating operation site', (r) => {
   placed(r).trace.events[1].locations.push('apps/api/extra.ts:19');

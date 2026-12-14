@@ -2,7 +2,7 @@ import { digest, isGreenfield, policyFile } from '../core/public.js';
 import type { Finding, finish } from '../core/public.js';
 import { Snapshot } from './git.js';
 import { resolvePolicy } from './policy.js';
-import { postgresPlan, postgresWorker, scopedProofVersion, sharedBindings, sharedProof } from './postgres.js';
+import { postgresPlan, postgresWorker, scopedProofVersion, sharedBindings, sharedProof, transactionCommands } from './postgres.js';
 
 type Report = ReturnType<typeof finish>;
 type Diagnostics = { blockers: string[]; gaps: string[] };
@@ -25,6 +25,18 @@ function message(error: unknown) {
   return error instanceof Error ? error.message : String(error);
 }
 
+// Limit this check to protocol locations. Business data may legitimately use
+// runId on every version, including a single-owner operation.
+export function hasTransactionRunReference(row: unknown) {
+  type Trace = { events?: unknown[]; first?: Trace; second?: Trace; expiry?: Record<string, Record<string, object>> };
+  const entry = row as { trace?: Trace; snapshots?: { before?: object; after?: object } } | null;
+  const trace = entry?.trace;
+  const attributed = (v: unknown) => v !== null && typeof v === 'object' && Object.hasOwn(v, 'runId');
+  return [trace, trace?.first, trace?.second].some((t) => Array.isArray(t?.events) && t.events.some(attributed)) ||
+    [trace?.expiry?.during, trace?.expiry?.after].some((ops) => ops && Object.values(ops).some(attributed)) ||
+    [entry?.snapshots?.before, entry?.snapshots?.after].some(attributed);
+}
+
 // Only the comparison copy is changed. The evidence commit and the reviewer's
 // digest continue to identify the complete, original capture.
 export function compareTransactionEvidence(
@@ -35,11 +47,27 @@ export function compareTransactionEvidence(
     if (!isGreenfield(base.json(policyFile).profile)) return proofs;
     const findings: Finding[] = [], problems: string[] = [];
     const effective = resolvePolicy(base, head, change, findings, problems);
-    const commands = sharedBindings(effective).flatMap(({ command, id, recipe }) => {
+    const shared = sharedBindings(effective);
+    const commands = shared.flatMap(({ command, id, recipe }) => {
       const version = scopedProofVersion(command, recipe);
       return version ? [{ command, id, recipe, version }] : [];
     });
     const tx = report.evidence.transactions as Transactions;
+    const registered = new Set(transactionCommands(effective).map((c) => c.owner + '.' + c.operation));
+    const scoped = new Set(commands.map((c) => c.id));
+    if (Array.isArray(tx?.observed)) {
+      const owned = tx.observed.filter((row) => registered.has(row?.command) &&
+        (scoped.has(row.command) || !hasTransactionRunReference(row)));
+      if (owned.length !== tx.observed.length) {
+        diagnostics.gaps.push('Unknown or misattributed transaction observation at ' + head.commit);
+        tx.observed = owned;
+      }
+    }
+    const sharedIds = new Set(shared.map((c) => c.id));
+    if (Array.isArray(tx?.sharedCommands) && tx.sharedCommands.some((row) => !sharedIds.has(row?.command))) {
+      diagnostics.gaps.push('Unknown shared transaction summary at ' + head.commit);
+      tx.sharedCommands = tx.sharedCommands.filter((row) => sharedIds.has(row?.command));
+    }
     const parents = Array.isArray(tx?.parentLocks) ? tx.parentLocks : [];
     if ((tx?.parentLocks !== undefined && !Array.isArray(tx.parentLocks)) || parents.some((row) =>
       !row || !commands.some(({ id, recipe }) => id === row.command && recipe.shared.parentLock)))

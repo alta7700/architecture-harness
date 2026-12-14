@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { closeSync, mkdtempSync, openSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { isDeepStrictEqual as same } from 'node:util';
@@ -268,6 +269,18 @@ export function verifySchemaPair(expected, application, harness, upgradeBaseline
     );
   }
   const failures = [];
+  // The current installed plan enumerates all protected operations. Earlier
+  // pinned releases retain their original comparison and inventory formats.
+  if (Object.hasOwn(expected, 'transactionCommands')) {
+    const registered = new Set(expected.transactionCommands);
+    const scoped = new Set(shared.filter((c) => c.proof).map((c) => c.command));
+    const { hasTransactionRunReference } = createRequire(import.meta.url)(
+      join(process.env.HARNESS_CHECKER, 'node_modules/architecture-harness/dist/driver/reviewed-transactions.js')
+    );
+    if (!Array.isArray(tx.observed) || tx.observed.some((row) => !registered.has(row?.command) ||
+        (!scoped.has(row.command) && hasTransactionRunReference(row))))
+      failures.push({ code: 2, message: 'Unknown or misattributed transaction observation' });
+  }
   const summaries = tx.sharedCommands ?? [];
   if (!Array.isArray(summaries) ||
       !same(summaries.map((c) => c?.command).sort(), shared.map((c) => c.command).sort()))
