@@ -23,3 +23,13 @@ For a project that adopts React admin routing, the verifier SHALL resolve the ap
 
 - **WHEN** the accepted policy does not select this routing capability
 - **THEN** its existing verification requirements continue to apply.
+
+#### Scenario: An admin artifact is missing or stale in a mixed project
+
+- **WHEN** the public site is verified but the selected admin target, its transferred React artifact or its matching navigation receipt is missing or stale
+- **THEN** the join reports incomplete admin verification even if the Astro build passed, and the same admin proof is required for a standalone React project.
+
+#### Scenario: A route fails while another observation is missing
+
+- **WHEN** a complete browser trial proves a contradiction and a separate trial or artifact lacks coverage
+- **THEN** the reports preserve both diagnoses, return incomplete status, and expose only bound identifiers and typed reasons in the diagnostics.
