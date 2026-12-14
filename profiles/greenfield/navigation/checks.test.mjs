@@ -130,7 +130,11 @@ test('fresh browser capture, independent artifact and mixed typed failures', asy
       }
     ]
   };
-  const a = { navigation: proof, uncached: true, tasks: [{ id: 'p:nav', buildExit: 0, exit: 0, status: 'passed' }] };
+  const a = {
+    navigation: proof,
+    uncached: true,
+    tasks: [{ id: 'p:nav', buildExit: 0, exit: 0, status: 'passed' }]
+  };
   const check = (r = a, report = h, artifact = file(dir, 'dist')) =>
     navigationJoin(binding, scope, 'p:nav', r, report, artifact, expected);
   assert.equal(check().exit, 0);
@@ -178,6 +182,21 @@ test('fresh browser capture, independent artifact and mixed typed failures', asy
     brokenIndex.probes.find((p) => p.id === 'index'),
     { id: 'index', status: 'violation', reason: 'document' }
   );
+  const assetRead = "await readFile(resolve(buildDir, 'assets', match[1]))";
+  assert.ok(original.includes(assetRead));
+  writeFileSync(
+    host,
+    original.replace(
+      assetRead,
+      `Buffer.concat([await readFile(resolve(buildDir, 'assets', match[1])), Buffer.from('/* other build */')])`
+    )
+  );
+  const otherBytes = await observe(dir);
+  assert.deepEqual(
+    otherBytes.probes.find((p) => p.id === 'artifact'),
+    { id: 'artifact', status: 'gap', reason: 'build-identity' }
+  );
+  assert.equal(otherBytes.probes.find((p) => p.id === 'direct/loans').status, 'pass');
 });
 test('selection includes page-only, server and shared changes and skips reviewed documentation', () => {
   const docs = ['docs/**/*.md'];
