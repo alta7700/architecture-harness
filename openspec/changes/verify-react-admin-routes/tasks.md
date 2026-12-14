@@ -1,7 +1,7 @@
 ## Design and admission
 
 - [x] Define the opt-in boundary and synthetic qualification cases.
-- [ ] Obtain independent design review and maintainer approval of the exact revision.
+- [x] Obtain independent design review and maintainer approval of the exact revision.
 
 ## After approval
 
