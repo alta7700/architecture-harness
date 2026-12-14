@@ -47,7 +47,7 @@ function targets(project, layout, navigation) {
   if (navigation) {
     names.push(navigation.target);
     def.targets[navigation.target] = {
-      command: 'npm run build --workspace @library/web', inputs: ['web','shared','{workspaceRoot}/' + navigation.host,
+      command: 'npm run build --workspace @library/web && node test/navigation/finish.mjs', inputs: ['web','shared','{workspaceRoot}/' + navigation.host,
         '{workspaceRoot}/test/navigation/**/*'], cache: false, outputs: ['{workspaceRoot}/' + navigation.build],
     };
   }
@@ -94,6 +94,16 @@ const server = await startFixture({
 process.once('SIGTERM', () => server.close());
 `);
   cpSync(join(from, 'scripts/host.mjs'), join(project, 'test/navigation/server.mjs'));
+  put(project, 'test/navigation/finish.mjs', `import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+const scenario = JSON.parse(readFileSync(new URL('./scenario.json', import.meta.url)));
+if (scenario.failTarget) {
+  const marker = name => createHash('sha256').update('navigation-qualification/' + name + '/' + scenario.layout).digest('hex');
+  console.log(marker('browser'));
+  console.error(marker('note'));
+  process.exitCode = 7;
+}
+`);
   return contract;
 }
 
@@ -140,7 +150,7 @@ export function prepareNavigation(project, layout, checker) {
   const passing = commit(project, 'Change the accessible navigation name in the routed application');
   json(project, 'test/navigation/scenario.json', {layout,faults:['asset-html']});
   const violation = commit(project, 'Exercise a single complete missing asset contradiction');
-  json(project, 'test/navigation/scenario.json', {layout,faults:['drop-returns','asset-html','browser-error']});
+  json(project, 'test/navigation/scenario.json', {layout,failTarget:true,faults:['drop-returns','asset-html','browser-error']});
   const failing = commit(project, 'Exercise simultaneous asset and document failures in the synthetic host');
   for (const [label, sha] of Object.entries({legacy,base,passing,violation,failing}))
     git(project,'update-ref','refs/heads/navigation-'+label,sha);
