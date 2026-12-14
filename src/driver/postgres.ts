@@ -1,3 +1,4 @@
+import { navigationContract } from './navigation-contract.js';
 import { createHash } from 'node:crypto';
 import { closeSync, mkdtempSync, openSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -313,6 +314,7 @@ export async function postgresCommand(args: string[]) {
       observed,
       verification,
       approvedPaths: candidate ? [...candidate.files.keys()] : [],
+      ...(effective.policy.greenfield?.navigation && { navigation: navigationContract(effective.policy) }),
       nx: nxBytes ? JSON.parse(nxBytes.toString()) : null,
       receiptSha256: digest(receipt)
     };

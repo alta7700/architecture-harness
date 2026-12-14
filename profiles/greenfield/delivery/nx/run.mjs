@@ -1,3 +1,4 @@
+import { navigationRequired } from './navigation-proof.mjs';
 import { spawnSync } from 'node:child_process';
 import {
   cpSync,
@@ -32,6 +33,7 @@ const isolated = process.env.HARNESS_TASK_UID !== undefined;
 const taskHome = isolated ? join(scratch, 'task-home') : scratch;
 const { base, head } = values;
 const acceptedPolicy = values.policy ?? base;
+let navigationEnabled = false;
 const report = {
   base,
   head,
@@ -194,6 +196,10 @@ async function run() {
     !policy.targets.every((name) => /^[\w-]+$/.test(name))
   )
     throw Error('Incomplete accepted task inventory');
+  const navigation = resolved?.navigation;
+  navigationEnabled = Boolean(navigation);
+  if (navigation && (!policy.targets.includes(navigation.contract.target) || policy.storefrontEvidenceTarget === navigation.contract.target))
+    throw Error('navigation-target');
   const ids = policy.targets.map((name) => policy.project + ':' + name);
   const task = (id, reason) => ({ id, reason, status: 'pending', exit: null });
   report.tasks = ids.map((id) => task(id, 'Full accepted inventory'));
@@ -238,10 +244,14 @@ async function run() {
     (file) => !match(file, [...policy.affectedPaths, ...policy.documentation])
   );
   const inputs = report.changedFiles.filter((file) => !match(file, policy.documentation));
-  const uncached = isolated || Boolean(resolved && (values.full || resolved.schema.transition));
+  const navScope=navigation && {base,head,tree:report.tree,workspace:navigation.workspace,contractSha256:navigation.contractSha256,
+    effectivePolicySha256:resolved.schema.effectivePolicySha256};
+  const requireNavigation=navigation && navigationRequired(navigation.contract,report.changedFiles,policy.documentation,
+    values.full || base===head || !report.mergeBase || Boolean(resolved?.schema.transition));
+  const uncached = navigationEnabled || isolated || Boolean(resolved && (values.full || resolved.schema.transition));
   report.uncached = uncached;
   let fallback =
-    values.full || resolved?.schema.transition
+    values.full || resolved?.schema.transition || (navigationEnabled && base===head)
       ? 'Complete application requested for the candidate tree'
       : report.protectedChanges.length
         ? 'Protected settings changed since the comparison base and match the accepted policy revision'
@@ -250,7 +260,7 @@ async function run() {
           : unclassified.length
             ? 'Shared or unclassified inputs: ' + unclassified.join(', ')
             : '';
-  if (!fallback && inputs.length === 0) {
+  if (!fallback && inputs.length === 0 && !requireNavigation) {
     report.mode = 'none';
     report.tasks = [];
     report.reason = report.changedFiles.length
@@ -332,6 +342,15 @@ async function run() {
     if (!graph || !Object.keys(graph.tasks).length || inputs.some((file) => !covered.has(file)))
       fallback = 'Nx could not establish affected tasks for every changed application input';
   }
+  if (requireNavigation && !fallback && !Object.hasOwn(graph.tasks,policy.project+':'+navigation.contract.target)) {
+    // Ask Nx for this target and its prerequisites while retaining its normal
+    // affected selection for every other workspace task.
+    checked(process.execPath,[nx,'run',policy.project+':'+navigation.contract.target,'--graph='+graphFile]);
+    const requiredGraph=JSON.parse(readFileSync(graphFile)).tasks;
+    if(!Object.hasOwn(requiredGraph.tasks,policy.project+':'+navigation.contract.target)) throw Error('navigation-target');
+    Object.assign(graph.tasks,requiredGraph.tasks);
+    Object.assign(graph.dependencies,requiredGraph.dependencies);
+  }
   if (fallback) {
     checked(process.execPath, [nx, 'run-many', ...targets, '--graph=' + graphFile]);
     graph = JSON.parse(readFileSync(graphFile)).tasks;
@@ -380,6 +399,11 @@ async function run() {
       taskEnv.ASTRO_REPORT = join(proofDir, 'receipt.json');
       taskEnv.ASTRO_ARTIFACT = join(proofDir, 'site');
     }
+    const isNavigation=navigation && t.id === policy.project+':'+navigation.contract.target;
+    if(isNavigation) {
+      const { freshBuild }=await import('./navigation-target.mjs');
+      freshBuild(cwd,navigation.contract.build,files,isolated);
+    }
     const result = command(process.execPath, [
       nx,
       'run',
@@ -409,15 +433,30 @@ async function run() {
           ? 'cached'
           : 'passed'
         : 'failed';
-    if (result.code !== 0) t.diagnostic = (result.out + result.err).replaceAll(cwd, '<project>').slice(-4000);
+    if(isNavigation) {
+      const {collectNavigation}=await import('./navigation-target.mjs');
+      report.navigation=await collectNavigation({binding:navigation,scope:navScope,cwd,output:reportFile+'.admin',
+        browserModule:env.WORKSHOP_BROWSER_MODULE,env:{...taskEnv,HARNESS_NAV_USER:process.env.HARNESS_NAV_USER,
+          HARNESS_NAV_PASSWORD:process.env.HARNESS_NAV_PASSWORD},isolated});
+      t.buildExit=result.code;
+      t.exit=report.navigation.exit || (result.code===0?0:1);
+      t.status=t.exit===0?'passed':'failed';
+    }
+    if (result.code !== 0 && !navigationEnabled) t.diagnostic = (result.out + result.err).replaceAll(cwd, '<project>').slice(-4000);
     console.log(t.id, t.status);
   }
-  report.verdict.exit = report.tasks.every((t) => ['passed', 'cached'].includes(t.status)) ? 0 : 1;
+  if((requireNavigation || navigation && fallback) && !report.navigation) {
+    const {missingNavigation}=await import('./navigation-target.mjs');
+    report.navigation=missingNavigation(navigation,navScope);
+    report.verdict.exit=2;
+    return;
+  }
+  report.verdict.exit = report.navigation?.exit === 2 ? 2 : report.tasks.every((t) => ['passed', 'cached'].includes(t.status)) ? 0 : 1;
 }
 try {
   await run();
 } catch (error) {
-  report.verdict.diagnostic = error.message;
+  report.verdict.diagnostic = navigationEnabled ? 'navigation-worker-incomplete' : error.message;
 } finally {
   rmSync(scratch, { recursive: true, force: true });
   mkdirSync(dirname(reportFile), { recursive: true });

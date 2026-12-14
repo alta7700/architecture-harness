@@ -128,6 +128,10 @@ try {
   const [command, arg, ...extra] = process.argv.slice(2);
   if (command === 'doctor' && !arg) doctor();
   else if (command === 'install' && arg && !extra.length) await install(arg);
+  else if (command === 'install-navigation' && arg && !extra.length)
+    await install(arg, JSON.parse(readFileSync(join(kit, '../navigation/release.json'))));
+  else if (command === 'pack-navigation' && arg && extra.length === 1 && /^[a-f0-9]{40}$/.test(extra[0]))
+    await install(arg, { producer: extra[0], version: '0.4.0', archives: {} }, true);
   else if (command === 'install-readiness' && arg && !extra.length)
     await install(arg, JSON.parse(readFileSync(join(kit, '../transitions/readiness-release.json'))));
   else if (command === 'pack-readiness' && arg && extra.length === 1 && /^[a-f0-9]{40}$/.test(extra[0]))
@@ -153,7 +157,7 @@ try {
   else if (command === 'install-project' && arg && extra.length === 2 && /^[a-f0-9]{40}$/.test(extra[1])) {
     const adopted = JSON.parse(run('git', ['show', extra[1] + ':.architecture/runner.json'], extra[0]));
     const releases = [{ producer, archives }, JSON.parse(readFileSync(join(kit, '../astro/release.json')))];
-    for (const profile of ['transitions', 'upgrade']) {
+    for (const profile of ['transitions', 'upgrade', 'navigation']) {
       const file = join(kit, '..', profile, 'release.json');
       if (existsSync(file)) releases.push(JSON.parse(readFileSync(file)));
     }
@@ -176,7 +180,7 @@ try {
   else if (command === 'pack-astro' && arg && extra.length === 1 && /^[a-f0-9]{40}$/.test(extra[0])) {
     const { version } = JSON.parse(readFileSync(join(kit, '../astro/release.json')));
     await install(arg, { producer: extra[0], version, archives: {} }, true);
-  } else if (['workflow', 'workflow-astro', 'workflow-postgres'].includes(command) && !arg) {
+  } else if (['workflow', 'workflow-astro', 'workflow-postgres', 'workflow-navigation'].includes(command) && !arg) {
     const revision = run('git', ['rev-parse', 'HEAD'], harness);
     const template = command === 'workflow' ? 'start' : 'astro';
     const source = run(
@@ -188,7 +192,7 @@ try {
     console.log(source.replaceAll('HARNESS_KIT_REVISION', revision));
   } else
     throw Error(
-      'Usage: node setup.mjs doctor | install NEW_DIRECTORY | install-readiness NEW_DIRECTORY | pack-readiness NEW_DIRECTORY PRODUCER_SHA | install-composite-receipts NEW_DIRECTORY | pack-composite-receipts NEW_DIRECTORY PRODUCER_SHA | install-receipts NEW_DIRECTORY | pack-receipts NEW_DIRECTORY PRODUCER_SHA | install-uow NEW_DIRECTORY | pack-uow NEW_DIRECTORY PRODUCER_SHA | install-astro NEW_DIRECTORY | pack-astro NEW_DIRECTORY PRODUCER_SHA | workflow | workflow-astro'
+      'Usage: node setup.mjs doctor | install-navigation NEW_DIRECTORY | pack-navigation NEW_DIRECTORY PRODUCER_SHA | workflow-navigation | install NEW_DIRECTORY | install-readiness NEW_DIRECTORY | pack-readiness NEW_DIRECTORY PRODUCER_SHA | install-composite-receipts NEW_DIRECTORY | pack-composite-receipts NEW_DIRECTORY PRODUCER_SHA | install-receipts NEW_DIRECTORY | pack-receipts NEW_DIRECTORY PRODUCER_SHA | install-uow NEW_DIRECTORY | pack-uow NEW_DIRECTORY PRODUCER_SHA | install-astro NEW_DIRECTORY | pack-astro NEW_DIRECTORY PRODUCER_SHA | workflow | workflow-astro'
     );
 } catch (error) {
   console.error(error.message);

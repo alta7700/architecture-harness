@@ -1,3 +1,4 @@
+export type { NavigationContract, NavigationDocument } from './navigation.js';
 import { createHash } from 'node:crypto';
 
 export const profile = 'graph-budget-slice@0.1.0';
@@ -75,6 +76,7 @@ export interface Policy {
     workspaces: { role: 'backend' | 'react' | 'astro'; root: string; manifest: string; config: string }[];
     assets: string[];
     generatedRoot?: string;
+    navigation?: import('./navigation.js').NavigationContract;
     ownership: string;
     contracts: string;
     transactions: string;
@@ -124,7 +126,9 @@ export function requirements(policy: Policy, paths: string[]): Required[] {
           rule,
           scope,
           expected:
-            check === budgets
+            check === 'react-admin-navigation'
+              ? paths.filter(f => inside(f, policy.greenfield!.workspaces.find(w => w.role === 'react')!.root) && /\.[cm]?[jt]sx?$/.test(f)).sort()
+              : check === budgets
               ? authored.filter((f) => inside(f, scope))
               : backend && ['postgres-write-ownership', 'transaction-participation'].includes(check)
                 ? files.filter((f) => inside(f, backend.root))
@@ -214,7 +218,7 @@ export function finish(
     matched.add(key);
     const reportsVerdict =
       isGreenfield(input?.profile) &&
-      ['postgres-write-ownership', 'public-contracts', 'transaction-participation', 'lifecycle'].includes(
+      ['postgres-write-ownership', 'public-contracts', 'transaction-participation', 'lifecycle', 'react-admin-navigation'].includes(
         row.check
       );
     const expectedExit = result.unresolved.length

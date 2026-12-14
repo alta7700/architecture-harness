@@ -94,9 +94,11 @@ jobs:
           path: |
             ${{ runner.temp }}/application/application.json
             ${{ runner.temp }}/application/site.tar
+            ${{ runner.temp }}/application/admin.tar
           if-no-files-found: error
   verify:
     needs: [architecture, application]
+    if: always() && !cancelled() && github.event.pull_request.base.ref == github.event.repository.default_branch
     runs-on: ubuntu-latest
     permissions: { contents: read }
     env:
@@ -117,15 +119,22 @@ jobs:
             export HARNESS_CHECKER="$RUNNER_TEMP/checker"
             node kit/profiles/greenfield/start/setup.mjs install-project "$HARNESS_CHECKER" project "$BASE"
           fi
-          site=()
+          site=""
+          admin=""
           if [[ -f application/site.tar ]]; then
             mkdir served
             tar -C served -xf application/site.tar
-            site=(served)
+            site=served
           fi
-          node kit/profiles/greenfield/astro/join.mjs project "$BASE" "$HEAD" application/application.json architecture/report.json "${site[@]}" > joined.json
+          if [[ -f application/admin.tar ]]; then
+            mkdir admin-served
+            tar -C admin-served -xf application/admin.tar
+            admin=admin-served
+          fi
+          node kit/profiles/greenfield/astro/join.mjs project "$BASE" "$HEAD" application/application.json architecture/report.json "$site" "" "$admin" > joined.json
           cat joined.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
         with: { name: joined-report, path: joined.json }
   head-status:
     if: always() && github.event.pull_request.base.ref == github.event.repository.default_branch

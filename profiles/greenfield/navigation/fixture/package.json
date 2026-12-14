@@ -1,0 +1,15 @@
+{
+  "name": "synthetic-navigation-fixture",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "workspaces": ["apps/admin"],
+  "scripts": {
+    "build": "npm run build --workspace @fixture/admin",
+    "fixture": "node scripts/host.mjs",
+    "test": "node --test test/host.test.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}

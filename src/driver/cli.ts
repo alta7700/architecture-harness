@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { projectNavigation } from './react-navigation.js';
 import { createHash } from 'node:crypto';
 import { mkdtempSync, realpathSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -147,6 +148,7 @@ async function check() {
       isGreenfield(effective.policy.profile)
         ? [
             ...effective.policy.greenfield!.assets,
+            ...(effective.policy.greenfield?.navigation ? [effective.policy.greenfield.navigation.workspace + '/index.html'] : []),
             ...required.flatMap((row) => row.expected.filter((p) => p.endsWith('.astro')))
           ]
         : []
@@ -182,6 +184,11 @@ async function check() {
         toolchain.lockSha256 !== effective.policy.greenfield.toolchain.lockSha256
       )
         throw Error('Unadopted Astro analyzer');
+    }
+    if (effective.policy.greenfield?.navigation) {
+      const navigation = projectNavigation(dir,effective.policy,input,required);
+      evidence.navigation = navigation.raw;
+      results.push(navigation.result);
     }
     const analyzed = analyze(dir, scratch, input, effective.policy, required, effective.exception);
     Object.assign(evidence, analyzed.evidence);

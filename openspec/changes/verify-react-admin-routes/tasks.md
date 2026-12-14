@@ -5,7 +5,7 @@
 
 ## After approval
 
-- [ ] Implement protected route bindings and compiler-based resolution.
+- [x] Implement protected route bindings and compiler-based resolution.
 - [ ] Observe the served application and bind its report to the driver report in join.
 - [ ] Qualify positive, negative, incomplete and historical fixtures, then package the release.
 - [ ] Submit implementation evidence and independent conformance review before adoption.
