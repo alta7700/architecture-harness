@@ -136,6 +136,9 @@ export function prepareNavigation(project, layout, checker) {
   targets(project, layout, null);
   const legacy = adopt(project,'navigation-opt-out');
   const contract = router(project);
+  const ownership = read(project, '.architecture/ownership.json');
+  ownership.externals.push('react-router-dom');
+  json(project, '.architecture/ownership.json', ownership);
   json(project, 'test/navigation/scenario.json', {layout, faults:[]});
   const p = read(project, policyFile);
   p.greenfield.navigation = contract;
