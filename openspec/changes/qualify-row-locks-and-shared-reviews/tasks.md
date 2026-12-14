@@ -3,7 +3,7 @@
 ## 1. Design and admission
 
 - [x] 1.1 Reproduce both 0.4.1 limitations with public fixtures. Record versions, commands, observed outcomes and the scope of each control.
-- [ ] 1.2 Obtain independent design review and record the maintainer's authorization for the exact design.
+- [x] 1.2 Obtain independent design review and record the maintainer's authorization for the exact design.
 
 ## 2. PostgreSQL lock qualification
 
