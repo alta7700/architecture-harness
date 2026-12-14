@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { verifyPair } from '../astro/join.mjs';
@@ -48,6 +49,17 @@ function browserDriver() {
   return join(browser,'node_modules/playwright');
 }
 
+function browserCache(driver) {
+  // Nx gives each application a fresh HOME. Use Playwright's installed browser in that environment too.
+  const { chromium } = createRequire(import.meta.url)(driver);
+  let directory = dirname(chromium.executablePath());
+  while (dirname(directory) !== directory) {
+    if (/[/\\]chromium-\d+$/.test(directory)) return dirname(directory);
+    directory = dirname(directory);
+  }
+  throw Error('Cannot locate the installed Playwright Chromium cache');
+}
+
 process.env.HARNESS_CHECKER=checker;
 process.env.HARNESS_GREENFIELD_TOOLS=join(checker,'node_modules/architecture-harness-greenfield-tools');
 mkdirSync(evidence,{recursive:true});
@@ -69,8 +81,10 @@ const expected=id=>id==='violation'?1:id==='failing'?2:0;
 function verify(id,db) {
   const {base,head}=pair(id), dir=join(evidence,id);
   mkdirSync(dir,{recursive:true});
+  const browser = browserDriver();
   const env={...process.env,DATABASE_URL:db,HARNESS_POSTGRES_URL:db,
-    WORKSHOP_BROWSER_MODULE:browserDriver(),HARNESS_NAV_USER:canaries[0],HARNESS_NAV_PASSWORD:canaries[1]};
+    WORKSHOP_BROWSER_MODULE:browser,PLAYWRIGHT_BROWSERS_PATH:browserCache(browser),
+    HARNESS_NAV_USER:canaries[0],HARNESS_NAV_PASSWORD:canaries[1]};
   const previous=process.env.HARNESS_POSTGRES_URL;
   process.env.HARNESS_POSTGRES_URL=db;
   try { schemaReceipt('prepare',project,base,head,checker); }
@@ -109,6 +123,9 @@ function verify(id,db) {
   }
   if(id!=='legacy') {
     assert.equal(app.uncached,true);
+    const target = app.tasks.find(t=>t.id==='library-checks:admin-navigation');
+    assert.ok(Number.isInteger(target?.buildExit));
+    assert.equal(target.buildExit===0,id!=='failing','Expected the seeded Nx build result');
     const rows=app.navigation.probes;
     assert.ok(rows.some(r=>r.status==='pass'));
     if(id==='passing') assert.ok(rows.every(r=>r.status==='pass'));
