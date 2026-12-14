@@ -239,6 +239,8 @@ test('unknown document policy preserves HTML and admits a heading-free plain-tex
 
 test('each finite presentation construct is independent of route inventory', async (t) => {
   const cases = [
+    ['conditional setup before render', '  return (',
+      "  let label = 'Staff'; if (document.hidden) { label = 'Away'; } else { label = 'Here'; }\n  return ("],
     ['simple guard', '  return (',
       "  if (document.hidden) return <p>Loading</p>;\n  return ("],
     ['braced guard', '  return (',

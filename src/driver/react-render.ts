@@ -22,7 +22,10 @@ function directReturn(statement: ts.Statement): ts.ReturnStatement | undefined {
 
 // These statements do not introduce a second component-level control-flow path.
 // The bodies of event handlers, effects and callbacks are separate return scopes.
-function setupStatement(statement: ts.Statement) {
+function setupStatement(statement: ts.Statement): boolean {
+  if (ts.isBlock(statement)) return statement.statements.every(setupStatement);
+  if (ts.isIfStatement(statement))
+    return setupStatement(statement.thenStatement) && (!statement.elseStatement || setupStatement(statement.elseStatement));
   return ts.isVariableStatement(statement) || ts.isFunctionDeclaration(statement) ||
     ts.isExpressionStatement(statement) || ts.isEmptyStatement(statement) ||
     ts.isTypeAliasDeclaration(statement) || ts.isInterfaceDeclaration(statement);
