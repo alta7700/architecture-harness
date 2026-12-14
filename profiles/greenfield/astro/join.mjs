@@ -8,6 +8,37 @@ import { verifySchemaPair } from '../transitions/join.mjs';
 import { navigationJoin, navigationRequired } from '../delivery/nx/navigation-proof.mjs';
 import { artifactDigest } from '../delivery/nx/artifact.mjs';
 
+// The public site and the admin are separate deliverables in a mixed project.
+function storefrontProof(application, profile, policy, site) {
+  const target = policy.project + ':' + policy.storefrontEvidenceTarget;
+  const ranSite = application?.tasks?.some(t => t.id === target);
+  if (!site) {
+    if (ranSite || application?.storefront ||
+        (profile === 'greenfield-astro@0.1.0' && application?.mode === 'full'))
+      throw Error('Missing required storefront artifact');
+    return null;
+  }
+  if (!ranSite) throw Error('Missing executed storefront target');
+  if (!application.storefront || application.storefront.artifactSha256 !== artifactDigest(site))
+    throw Error('Served storefront artifact mismatch');
+  const first = application.storefront.firstScreen;
+  if (
+    !first?.browser ||
+    !Array.isArray(first.viewport) ||
+    first.viewport.length !== 2 ||
+    !first.viewport.every((n) => Number.isSafeInteger(n) && n > 0) ||
+    !Number.isSafeInteger(first.initialJavaScriptBytes) ||
+    first.initialJavaScriptBytes < 0 ||
+    !first.hero?.url ||
+    first.hero.initiator !== 'img' ||
+    !Number.isFinite(first.hero.start) ||
+    !Number.isSafeInteger(first.hero.bytes) ||
+    first.hero.bytes <= 0
+  )
+    throw Error('Incomplete first-screen evidence');
+  return { artifactSha256: application.storefront.artifactSha256, firstScreen: first };
+}
+
 export function verifyPair(project, base, head, application, harness, site, upgradeBaseline = false, admin) {
   const git = (...args) => execFileSync('git', args, { cwd: project, encoding: 'utf8' }).trim();
   if (![base, head].every((id) => /^[a-f0-9]{40}$/.test(id)))
@@ -26,7 +57,8 @@ export function verifyPair(project, base, head, application, harness, site, upgr
   if (!(profile === 'greenfield-astro@0.1.0' || (strict && profile === 'greenfield-typescript@0.1.0')))
     throw Error('Application and Harness revision or policy mismatch');
   const expected = strict ? schemaReceipt('plan', project, base, head) : null;
-  let navigation;
+  const policy = expected?.nx ?? JSON.parse(git('show', base + ':.architecture/nx-tasks.json'));
+  let navigation, storefront;
   if (expected?.navigation) {
     const b=expected.navigation;
     const scope={base,head,tree,workspace:b.workspace,contractSha256:b.contractSha256,effectivePolicySha256:expected.schema.effectivePolicySha256};
@@ -41,6 +73,13 @@ export function verifyPair(project, base, head, application, harness, site, upgr
     const changes=git('diff','--name-only','-z',base,head).split('\0').filter(Boolean);
     const required=navigationRequired(b.contract,changes,expected.nx.documentation,application?.mode==='full' || base===head || !appBound);
     navigation=navigationJoin(b,scope,expected.nx.project+':'+b.contract.target,appBound?application:null,checkBound && harness.input.effectivePolicySha256===scope.effectivePolicySha256?harness:null,admin,{files,version},required);
+    try {
+      storefront = storefrontProof(application, profile, policy, site);
+    } catch {
+      throw Object.assign(Error('Incomplete storefront evidence'), {
+        exitCode: 2, navigation, storefront: { status: 'gap', reason: 'storefront-evidence' },
+      });
+    }
     if(navigation.exit || application?.verdict?.exit || harness?.verdict?.exit) {
       const statuses=[navigation.exit, application?.verdict?.exit, harness?.verdict?.exit];
       const exitCode=statuses.some(v=>v!==0 && v!==1)?2:1;
@@ -68,7 +107,6 @@ export function verifyPair(project, base, head, application, harness, site, upgr
         tree,
       }
     : {};
-  const policy = expected?.nx ?? JSON.parse(git('show', base + ':.architecture/nx-tasks.json'));
   const target = policy.project + ':' + policy.storefrontEvidenceTarget;
   const ids = new Set(policy.targets.map((name) => policy.project + ':' + name));
   const tasks = application.tasks;
@@ -90,47 +128,16 @@ export function verifyPair(project, base, head, application, harness, site, upgr
     )
       throw Error('Unverified empty application plan');
   }
-  const ranSite = tasks.some((t) => t.id === target);
-  if (!site) {
-    if (ranSite || application.storefront) throw Error('Missing required storefront artifact');
-    return {
-      base,
-      head,
-      policyOrigin: adoption.origin,
-      ...(navigation && {navigation}),
-      ...proof,
-      mode: application.mode,
-      targets: tasks.map((t) => t.id),
-      exit: 0,
-    };
-  }
-  if (!ranSite) throw Error('Missing executed storefront target');
-  if (!application.storefront || application.storefront.artifactSha256 !== artifactDigest(site))
-    throw Error('Served storefront artifact mismatch');
-  const first = application.storefront.firstScreen;
-  if (
-    !first?.browser ||
-    !Array.isArray(first.viewport) ||
-    first.viewport.length !== 2 ||
-    !first.viewport.every((n) => Number.isSafeInteger(n) && n > 0) ||
-    !Number.isSafeInteger(first.initialJavaScriptBytes) ||
-    first.initialJavaScriptBytes < 0 ||
-    !first.hero?.url ||
-    first.hero.initiator !== 'img' ||
-    !Number.isFinite(first.hero.start) ||
-    !Number.isSafeInteger(first.hero.bytes) ||
-    first.hero.bytes <= 0
-  )
-    throw Error('Incomplete first-screen evidence');
+  if (!navigation) storefront = storefrontProof(application, profile, policy, site);
   return {
     base,
     head,
     policyOrigin: adoption.origin,
     ...proof,
-    effectivePolicySha256: harness.input.effectivePolicySha256,
-    artifactSha256: application.storefront.artifactSha256,
     ...(navigation && {navigation}),
-    firstScreen: application.storefront.firstScreen,
+    ...(storefront
+      ? {effectivePolicySha256: harness.input.effectivePolicySha256, ...storefront}
+      : {mode: application.mode, targets: tasks.map(t => t.id)}),
     exit: 0,
   };
 }
@@ -151,7 +158,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       ),
     );
   } catch (error) {
-    if (error.navigation) console.log(JSON.stringify({exit:error.exitCode,navigation:error.navigation}));
+    if (error.navigation) console.log(JSON.stringify({exit:error.exitCode,navigation:error.navigation,storefront:error.storefront}));
     process.stderr.write(error.message+'\n');
     process.exitCode = error.exitCode === 1 || error.status === 1 ? 1 : 2;
   }

@@ -142,7 +142,7 @@ function joinCase(id) {
   const a=read(join(dir,'application.json')), h=read(join(dir,'architecture.json'));
   const site=layout==='mixed'?join(publicDir,'site',id):undefined;
   const admin=id==='legacy'?undefined:join(publicDir,'admin',id);
-  const check=(app=a,report=h,artifact=admin)=>verifyPair(project,base,head,app,report,site,id==='legacy',artifact);
+  const check=(app=a,report=h,artifact=admin,siteArtifact=site)=>verifyPair(project,base,head,app,report,siteArtifact,id==='legacy',artifact);
   const reject=(call,code,validate=()=>{})=>{
     let err;try{call();}catch(e){err=e;}
     assert.ok(err,'Expected independent join to reject this control');
@@ -155,6 +155,18 @@ function joinCase(id) {
       assert.equal(e.navigation.probes.some(p=>p.status==='gap'),id==='failing');
       write(join(dir,'join.json'),{exit:e.exitCode,navigation:e.navigation});
     });
+    if(layout==='mixed' && id==='violation') {
+      const controls=[];
+      for (const [label,siteArtifact] of [['missing-site',''],['admin-as-site',admin]]) {
+        reject(()=>check(a,h,admin,siteArtifact),2,e=>{
+          assert.equal(e.exitCode,2);
+          assert.equal(e.storefront?.status,'gap');
+          assert.ok(e.navigation.probes.some(p=>p.id==='missing-asset' && p.status==='violation'));
+        });
+        controls.push(label);
+      }
+      write(join(dir,'join-controls.json'),{controls});
+    }
   }else{
     const good=check();assert.equal(good.exit,0);write(join(dir,'join.json'),good);
     if(id==='passing') {
