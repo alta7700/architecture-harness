@@ -6,6 +6,7 @@ const fixture = fileURLToPath(new URL('../', import.meta.url));
 const root = "createRoot(document.getElementById('root')!).render(";
 const controls = {
   'missing-page': ['routes.tsx', '          <Route path="returns" element={<h1>Return desk</h1>} />\n', ''],
+  'extra-page': ['routes.tsx', '</Routes>', '<Route path="other" element={<p>Another desk</p>} /></Routes>'],
   'duplicate-page': ['routes.tsx', 'path="returns"', 'path="loans"'],
   'wrong-link': ['routes.tsx', '<NavLink to="/returns">Returns', '<NavLink to="/loans">Returns'],
   'index-push': ['routes.tsx', '<Navigate to="/loans" replace />', '<Navigate to="/loans" />'],

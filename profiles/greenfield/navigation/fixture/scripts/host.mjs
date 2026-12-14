@@ -5,11 +5,11 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const allowedFaults = [
-  'missing-fallback', 'asset-html', 'wrong-unknown', 'drop-returns', 'forget-deep-link', 'browser-error',
+  'missing-fallback', 'unknown-status', 'drop-unknown', 'asset-html', 'wrong-unknown', 'drop-returns', 'forget-deep-link', 'browser-error',
 ];
 
 export async function startFixture({
-  port, buildDir, user, password, faults = [], note = 'Synthetic staff note', errorMarker = 'Synthetic browser error',
+  port, buildDir, user, password, clientGuard = false, unknownType = 'text/html', faults = [], note = 'Synthetic staff note', errorMarker = 'Synthetic browser error',
 }) {
   if (!user || !password) throw Error('Fixture requires a synthetic user and password');
   if (faults.some((fault) => !allowedFaults.includes(fault))) throw Error('Unknown fixture fault');
@@ -54,11 +54,13 @@ export async function startFixture({
     }
     if (request.method !== 'GET' && request.method !== 'HEAD') return send(405, 'text/plain', 'Method unavailable');
     if (path === '/sentinel') return send(200, 'text/html', sentinel);
-    if (path === '/desk/index.html') return send(200, 'text/html', authenticated ? shell : login);
+    if (path === '/desk/index.html') return send(200, 'text/html', authenticated || clientGuard ? shell : login);
     if (path === '/fixture-error.js' && enabled.has('browser-error'))
       return send(200, 'application/javascript', 'throw new Error(' + JSON.stringify(errorMarker) + ');');
-    if (path === '/desk/session-note') return authenticated
-      ? send(200, 'text/plain', note) : send(401, 'text/plain', 'Sign in required');
+    if (path === '/desk/session-note') {
+      if (clientGuard && enabled.has('browser-error')) response.setHeader('X-Fixture-Error', errorMarker);
+      return authenticated ? send(200, 'text/plain', note) : send(401, 'text/plain', 'Sign in required');
+    }
     if (path.startsWith('/desk/assets/')) {
       const match = /^\/desk\/assets\/([A-Za-z0-9_-]+(\.js|\.css))$/.exec(path);
       if (match) {
@@ -70,10 +72,14 @@ export async function startFixture({
       }
       return enabled.has('asset-html') ? send(200, 'text/html', shell) : send(404, 'text/plain', 'Missing asset');
     }
-    if (!routes.has(path)) return enabled.has('wrong-unknown') && path === '/desk/missing'
-      ? send(200, 'text/html', shell) : send(404, 'text/html', unknown);
+    if (!routes.has(path)) {
+      if (enabled.has('drop-unknown')) return response.destroy();
+      if (enabled.has('wrong-unknown') && path === '/desk/missing') return send(200, 'text/html', shell);
+      return send(enabled.has('unknown-status') ? 410 : 404, unknownType,
+        unknownType === 'text/html' ? unknown : 'Missing page');
+    }
     if (enabled.has('drop-returns') && path === '/desk/returns') return response.destroy();
-    if (!authenticated) return send(200, 'text/html', login);
+    if (!authenticated && !clientGuard) return send(200, 'text/html', login);
     if (enabled.has('missing-fallback') && path === '/desk/returns') return send(404, 'text/html', unknown);
     send(200, 'text/html', shell);
   }
@@ -91,6 +97,8 @@ export async function startFixture({
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const server = await startFixture({
     port: Number(process.env.PORT ?? 4173),
+    clientGuard: process.env.NAV_FIXTURE_CLIENT_GUARD === '1',
+    unknownType: process.env.NAV_FIXTURE_UNKNOWN_TYPE ?? 'text/html',
     buildDir: resolve(process.env.ADMIN_BUILD_DIR ?? 'apps/admin/dist'),
     user: process.env.HARNESS_NAV_USER,
     password: process.env.HARNESS_NAV_PASSWORD,

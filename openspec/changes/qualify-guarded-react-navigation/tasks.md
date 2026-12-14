@@ -7,8 +7,8 @@
 
 ## 2. Implementation
 
-- [ ] 2.1 Update the unknown-document contract and probe. Verify HTML compatibility, valid plain text, invalid settings, wrong responses and missing evidence.
-- [ ] 2.2 Resolve the guarded terminal route tree, fragments and presentation expressions from the mounted root. Exercise each independent control and the combined fixture.
+- [x] 2.1 Update the unknown-document contract and probe. Verify HTML compatibility, valid plain text, invalid settings, wrong responses and missing evidence.
+- [x] 2.2 Resolve the guarded terminal route tree, fragments and presentation expressions from the mounted root. Exercise each independent control and the combined fixture.
 - [ ] 2.3 Package the 0.4.1 candidate, document adoption, and verify historical and candidate project pins and generated workflows.
 
 ## 3. Qualification and delivery

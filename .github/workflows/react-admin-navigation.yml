@@ -48,6 +48,29 @@ jobs:
           cd profiles/greenfield/navigation/fixture
           npm ci --no-fund --no-audit
           node node_modules/playwright/cli.js install --with-deps chromium
+      - name: Reconstruct an accepted 0.4.0 project pin with the candidate kit
+        if: matrix.layout == 'react'
+        shell: bash
+        run: |
+          set -euo pipefail
+          prior=523f0605ebceff3687616f3d73ab8a9ad335ce1d
+          fixture="$RUNNER_TEMP/historical-pin"
+          git worktree add --quiet --detach "$RUNNER_TEMP/kit-040" "$prior"
+          setup=profiles/greenfield/start/setup.mjs
+          node "$RUNNER_TEMP/kit-040/$setup" install-navigation "$RUNNER_TEMP/checker-040"
+          mkdir -p "$fixture/.architecture"
+          cp "$RUNNER_TEMP/checker-040/runner.json" "$fixture/.architecture/"
+          git -C "$fixture" init -q
+          git -C "$fixture" add .architecture
+          git -C "$fixture" -c user.name=Fixture -c user.email=fixture@example.test commit -qm "Pin historical checker"
+          node "$setup" install-project "$RUNNER_TEMP/replay-040" "$fixture" "$(git -C "$fixture" rev-parse HEAD)"
+          for file in runner.json toolchain.json node_modules/architecture-harness/npm-shrinkwrap.json; do
+            cmp "$RUNNER_TEMP/checker-040/$file" "$RUNNER_TEMP/replay-040/$file"
+          done
+          node "$RUNNER_TEMP/kit-040/$setup" workflow-navigation > "$RUNNER_TEMP/workflow-040.yml"
+          node "$setup" workflow-navigation > "$RUNNER_TEMP/workflow-current.yml"
+          grep -Fq "ref: $prior" "$RUNNER_TEMP/workflow-040.yml"
+          grep -Fq "ref: $(git rev-parse HEAD)" "$RUNNER_TEMP/workflow-current.yml"
       - name: Verify the compiler controls and the served admin bytes
         if: matrix.layout == 'react'
         run: |

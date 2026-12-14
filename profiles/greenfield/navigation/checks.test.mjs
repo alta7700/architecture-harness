@@ -56,6 +56,7 @@ test('compiler checks the mounted HTML, DOM container, package, routes and liter
     clean: 0,
     'missing-page': 1,
     'duplicate-page': 1,
+    'extra-page': 1,
     'unused-second-router': 1,
     'wrong-link': 1,
     'index-push': 1,
@@ -91,10 +92,10 @@ const scope = {
   contractSha256: binding.contractSha256,
   effectivePolicySha256: 'd'.repeat(64)
 };
-async function observe(dir, env = {}) {
+async function observe(dir, env = {}, contractBinding = binding) {
   return observeNavigation({
-    binding,
-    scope,
+    binding: contractBinding,
+    scope: {...scope, contractSha256: contractBinding.contractSha256},
     cwd: dir,
     build: file(dir, 'dist'),
     browserModule: join(fixture, 'node_modules/playwright'),
@@ -221,4 +222,142 @@ test('selection includes page-only, server and shared changes and skips reviewed
     assert.ok(navigationRequired(c, [changed], docs, false));
   assert.equal(navigationRequired(c, ['docs/guide.md'], docs, false), false);
   assert.ok(navigationRequired(c, [], docs, true));
+});
+
+test('unknown document policy preserves HTML and admits a heading-free plain-text 404', () => {
+  function bind(unknown) {
+    return navigationContract({greenfield: {...policy.greenfield, navigation: {...c, unknown}}});
+  }
+  const text = {path: c.unknown.path, status: 404, type: 'text/plain'};
+  assert.equal(bind(c.unknown).contractSha256, digest(c));
+  assert.notEqual(bind(text).contractSha256, binding.contractSha256);
+  for (const invalid of [
+    {...text, status: 200}, {...text, type: 'application/json'}, {...text, heading: 'Missing'},
+    {path: text.path, status: 404, type: 'text/html'}, {...text, path: c.missingAsset.path},
+  ]) assert.throws(() => bind(invalid), /Invalid adopted React navigation contract/);
+});
+
+test('each finite presentation construct is independent of route inventory', async (t) => {
+  const cases = [
+    ['simple guard', '  return (',
+      "  if (document.hidden) return <p>Loading</p>;\n  return ("],
+    ['braced guard', '  return (',
+      "  if (document.hidden) { return <p>Loading</p>; }\n  return ("],
+    ['JSX fragment and local child', '<h1>Loan desk</h1>',
+      '<><h1>Loan desk</h1><SessionNote /></>'],
+    ['immutable local alias in shell', '  return (',
+      '  const notice = <aside>Information</aside>;\n  return (', '<main>', '<main>{notice}'],
+    ['conditional content', '<h1>Loan desk</h1>',
+      '<div><h1>Loan desk</h1>{document.hidden && <p>Waiting</p>}{document.hidden ? <span>Closed</span> : <span>Open</span>}</div>'],
+    ['inline list expression', '<h1>Loan desk</h1>',
+      "<div><h1>Loan desk</h1>{['Desk'].map(name => <p key={name}>{name}</p>)}</div>"],
+    ['inline list block', '<h1>Loan desk</h1>',
+      "<div><h1>Loan desk</h1>{['Desk'].map(name => { return <p key={name}>{name}</p>; })}</div>"],
+  ];
+  for (const [name, before, after, beforeMore, afterMore] of cases) {
+    await t.test(name, (t) => {
+      const dir = copy(t);
+      replace(dir, 'src/routes.tsx', before, after);
+      if (beforeMore) replace(dir, 'src/routes.tsx', beforeMore, afterMore);
+      const facts = inspectNavigation(dir, policy);
+      assert.deepEqual(facts.pages, ['loans', 'returns']);
+      assert.equal(facts.mounted, 1);
+      assert.equal(facts.routeSets, 1);
+      assert.deepEqual(facts.gaps, []);
+      assert.deepEqual(facts.violations, []);
+    });
+  }
+});
+
+test('ambiguous and unreachable rendered branches cannot prove a finite inventory', async (t) => {
+  const point = 'export function AdminRoutes() {';
+  const fallback = '<Routes><Route path="alternative" element={<p>Other</p>} /></Routes>';
+  const cases = [
+    ['alternative guard', point, point + '\n  if (document.hidden) return ' + fallback + ';'],
+    ['unreachable terminal', point, point + '\n  return <h1>Loading</h1>;'],
+    ['conditional declaration', '<Routes>', '<Routes>{document.hidden && <Route path="loans" element={<p>Other</p>} />}'],
+    ['generated declaration', '<Routes>',
+      '<Routes>{["loans"].map(path => <Route key={path} path={path} element={<p>Desk</p>} />)}'],
+    ['generated menu link', '<main>',
+      '<main>{["loans"].map(path => <NavLink key={path} to={path}>Loans</NavLink>)}'],
+  ];
+  for (const [name, before, after] of cases) {
+    await t.test(name, (t) => {
+      const dir = copy(t);
+      replace(dir, 'src/routes.tsx', before, after);
+      const facts = inspectNavigation(dir, policy);
+      assert.ok(facts.gaps.length, JSON.stringify(facts));
+      if (name === 'unreachable terminal') assert.deepEqual(facts.pages, []);
+    });
+  }
+});
+
+test('a proved routing mismatch survives independent dynamic presentation', (t) => {
+  const dir = copy(t);
+  replace(dir, 'src/routes.tsx', '<Routes>',
+    '<Routes>{["loans"].map(path => <Route key={path} path={path} element={<p>Desk</p>} />)}' +
+    '<Route path="other" element={<p>Extra</p>} />');
+  const facts = inspectNavigation(dir, policy);
+  assert.ok(facts.violations.includes('page-inventory'));
+  assert.ok(facts.gaps.includes('unresolved-mounted-router'));
+});
+
+test('Chromium observes the mounted session guard and the configured unknown response', async (t) => {
+  const dir = copy(t);
+  const guardedFile = join(dir, 'guarded/routes.tsx');
+  cpSync(guardedFile, join(dir, c.routes));
+  const text = {path: c.unknown.path, status: 404, type: 'text/plain'};
+  const textPolicy = {greenfield: {...policy.greenfield, navigation: {...c, unknown: text}}};
+  const textBinding = navigationContract(textPolicy);
+  const facts = inspectNavigation(dir, textPolicy);
+  assert.deepEqual(facts.violations, []);
+  assert.deepEqual(facts.gaps, []);
+  assert.deepEqual(facts.pages, ['loans', 'returns']);
+  function build() {
+    execFileSync('npm', ['run', 'build', '--workspace', '@fixture/admin'], {cwd: dir, stdio: 'pipe'});
+  }
+  build();
+  const env = {NAV_FIXTURE_CLIENT_GUARD: '1', NAV_FIXTURE_UNKNOWN_TYPE: 'text/plain'};
+  const correct = await observe(dir, env, textBinding);
+  assert.equal(correct.exit, 0, JSON.stringify(correct.probes.filter(p => p.status !== 'pass')));
+  assert.equal(correct.probes.length, 20);
+
+  const scenarios = [
+    ['different status', {...env, NAV_FIXTURE_FAULTS: 'unknown-status'}, textBinding, 1, 'document'],
+    ['HTML served for text', {...env, NAV_FIXTURE_UNKNOWN_TYPE: 'text/html'}, textBinding, 1, 'document'],
+    ['text served for HTML', env, binding, 1, 'document'],
+    ['response unavailable', {...env, NAV_FIXTURE_FAULTS: 'drop-unknown'}, textBinding, 2, null],
+  ];
+  for (const [name, host, adopted, exit, reason] of scenarios) {
+    await t.test(name, async () => {
+      const proof = await observe(dir, host, adopted);
+      assert.equal(proof.exit, exit);
+      const unknown = proof.probes.find(p => p.id === 'unknown');
+      assert.equal(unknown.status, exit === 1 ? 'violation' : 'gap');
+      if (reason) assert.equal(unknown.reason, reason);
+      assert.equal(proof.probes.filter(p => p.status === 'pass').length, 19);
+    });
+  }
+  const html = {...env, NAV_FIXTURE_UNKNOWN_TYPE: 'text/html'};
+  for (const [name, heading] of [['incorrect HTML heading', '<h1>Another page</h1>'], ['missing HTML heading', '<p>Unknown page</p>']]) {
+    await t.test(name, async () => {
+      const source = readFileSync(join(fixture, c.host), 'utf8');
+      assert.ok(source.includes('<h1>Unknown page</h1>'));
+      writeFileSync(join(dir, c.host), source.replace('<h1>Unknown page</h1>', heading));
+      const proof = await observe(dir, html, binding);
+      assert.equal(proof.exit, 1);
+      assert.deepEqual(proof.probes.find(p => p.id === 'unknown'),
+        {id: 'unknown', status: 'violation', reason: 'landmark'});
+    });
+  }
+  cpSync(join(fixture, c.host), join(dir, c.host));
+  replace(dir, 'src/routes.tsx', '<h1>Staff sign in</h1>', '<h1>Different entrance</h1>');
+  build();
+  const wrongHeading = await observe(dir, env, textBinding);
+  for (const page of c.pages) {
+    assert.deepEqual(wrongHeading.probes.find(p => p.id === 'logged-out/' + page.id),
+      {id: 'logged-out/' + page.id, status: 'violation', reason: 'landmark'});
+    assert.equal(wrongHeading.probes.find(p => p.id === 'login/' + page.id).status, 'pass');
+  }
+  assert.equal(wrongHeading.exit, 1);
 });
