@@ -116,7 +116,11 @@ export async function inspectCommand(command, recipe, ownership, publicEntries, 
       witnesses.some((w) => !p.writes.includes(w.table))
     )
       throw Error('Missing write inventory for ' + p.owner);
-    return { ...p, entry, repository, sites, witnesses };
+    const parentOperation = p.owner === command.owner && recipe.shared.parentLock?.operation === p.operation;
+    return {
+      ...p, entry, repository, sites, witnesses,
+      ...(parentOperation ? { publicOperation: declaration(p.entry, files, p.operation) } : {})
+    };
   });
   const targets = specs.flatMap((p) => p.writes);
   if (!isDeepStrictEqual([...new Set(targets)].sort(), Object.keys(recipe.shared.observations).sort())) {
@@ -348,6 +352,7 @@ export async function verifyShared({
       runId, branch, second: extra.secondBranch ?? branch, state: expectedState,
       conflictResult: extra.expected?.result
     });
+    if (mode === 'fault' && !extra.faultSite) gap('Missing bound rollback site for ' + extra.faultOwner);
     const result = await checkRun(runId, mode, branch, expectedState, extra);
     finish?.();
     return result;
@@ -357,7 +362,7 @@ export async function verifyShared({
     const before = p ? checkSnapshot(beforeFact, runId, 'before', receiptPlan, gap) : read();
     if (mode !== 'retry' && !sameState(before, recipe.shared.empty)) {
       gap('Missing clean seed for ' + mode);
-      if (!p) return;
+      if (!p && !captureExpectation) return;
     }
     const result = run({ mode, branch, specs, runId, terminal: claimPlan?.terminal, ...extra });
     const afterFact = p ? read(runId, 'after') : null;
@@ -372,7 +377,15 @@ export async function verifyShared({
     const resolve = (v) => (resolver ? resolver.resolve(v) : v);
     const materialize = (b) => ({ ...b, result: resolve(b.result), replayResult: resolve(b.replayResult) });
     const compareState = (observedState, template) => {
-      if (!p) return isDeepStrictEqual(observedState, template);
+      if (!p) {
+        if (!extended) return isDeepStrictEqual(observedState, template);
+        const tables = Object.keys(template);
+        if (!observedState || typeof observedState !== 'object' ||
+            tables.some((t) => !Array.isArray(observedState[t])))
+          gap('Missing independently observed table state for ' + mode);
+        return Object.keys(observedState ?? {}).every((t) => tables.includes(t)) &&
+          tables.every((t) => !Array.isArray(observedState?.[t]) || isDeepStrictEqual(observedState[t], template[t]));
+      }
       // checkSnapshot reports unavailable tables as gaps. Compare every
       // complete table so other confirmed violations survive that gap.
       return Object.keys(observedState).every((table) =>
@@ -503,7 +516,7 @@ export async function verifyShared({
     if (result.failure) {
       if (
         (['fault', 'before-commit', 'late'].includes(mode) && !compareState(after, expectedState)) ||
-        (mode === 'retry' && (p ? changedObservedTables(before, after) : !sameState(before, after)))
+        (mode === 'retry' && (p ? changedObservedTables(before, after) : !compareState(after, expectedState)))
       )
         violation(mode + ' persisted an unexpected branch outcome');
       if (extended) {
@@ -791,12 +804,19 @@ export async function verifyShared({
       const success = observed.find(
         (o) => o.command === id && o.mode === 'branch' && o.branch === successful.id
       );
-      const writes = (success?.trace.events ?? []).flatMap((q) =>
-        p.sites.filter((s) => s.sql === q.sql && q.locations.includes(s.location))
-      );
+      const events = success?.trace?.events;
+      const writes = Array.isArray(events) ? events.flatMap((q) =>
+        p.sites.filter((s) => s.sql === q?.sql && Array.isArray(q.locations) && q.locations.includes(s.location))
+      ) : [];
       const last = writes.at(-1);
       if (!last) {
         gap('No observed last participant write for ' + p.owner);
+        // Replay still knows this coordinate from the approved participant
+        // list. Its rollback proof cannot be completed without the source site.
+        if (extended && !p && captureExpectation) {
+          reset();
+          await check('fault', successful, recipe.shared.empty, { faultOwner: p.owner });
+        }
         continue;
       }
       reset();

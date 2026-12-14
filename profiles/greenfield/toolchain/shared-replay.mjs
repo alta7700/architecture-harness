@@ -1,6 +1,8 @@
 import { canonicalDigest } from './postgres-schema.mjs';
 import { isDeepStrictEqual as same } from 'node:util';
-import { reviewedRow } from './reviewed-receipts.mjs';
+import { reviewedRow, reviewedLiteralRow, literalFragments, literalStatement } from './reviewed-receipts.mjs';
+import { optedIn } from './shared-proof.mjs';
+import { reviewParentLocks } from './parent-lock.mjs';
 import { inspectWriteSites } from './write-sites.mjs';
 import { followWrites } from './sql-effects.mjs';
 import { inspectCommand, verifyShared } from './shared-transactions.mjs';
@@ -10,7 +12,10 @@ export async function planShared({ command, recipe, files, binding, publicEntrie
   if (sources.gaps.length) throw Error('Unresolved Git SQL inventory: ' + sources.gaps[0].reason);
   const { witnesses, blocking, gaps } = followWrites(binding.schema, sources.writes, binding.owners);
   if (gaps.length || blocking.length) throw Error('Unresolved Git write ownership');
-  const ownership = { sites: sources.sites, witnesses };
+  const ownership = { sites: sources.sites, witnesses,
+    ...(Object.hasOwn(recipe.shared, 'parentLock')
+      ? { parentOwners: binding.owners[recipe.shared.parentLock?.table] ?? [] } : {})
+  };
   const inspection = await inspectCommand(command, recipe, ownership, publicEntries, files);
   return {
     version: recipe.shared.persistedReceipt ? 3 : 2,
@@ -22,103 +27,110 @@ export async function planShared({ command, recipe, files, binding, publicEntrie
   };
 }
 
-export async function replayShared({ plan, catalog, rows, summary }, compare = false) {
-  if (plan.version !== (plan.recipe.shared.persistedReceipt ? 3 : 2))
+// A public return value has no separate run reference. A trace containing
+// only another invocation's statements cannot attest to this return value.
+function attributedLiteralTrace(trace, mode, runId, gap) {
+  function invocation(run, expected) {
+    if (Array.isArray(run?.events) && !run.events.every(literalStatement))
+      gap('Missing literal SQL statement or completion metadata');
+    if (!run || !Object.hasOwn(run, 'value') ||
+        (Array.isArray(run.events) && run.events.some((event) => event?.runId === expected)))
+      return run;
+    const { value, ...observations } = run;
+    return observations;
+  }
+  if (['race-commit', 'race-rollback', 'compatible-readers'].includes(mode)) {
+    return { ...trace, first: invocation(trace.first, runId + '/first'),
+      second: invocation(trace.second, runId + '/second') };
+  }
+  return invocation(trace, runId);
+}
+
+export async function replayShared({ plan, catalog, rows, summary, parentLocks = [] }, compare = false) {
+  const generated = Boolean(plan.recipe.shared.persistedReceipt);
+  if (!optedIn(plan.command, plan.recipe) || plan.version !== (generated ? 3 : 2))
     throw Error('Unknown scoped transaction proof');
-  let i = 0,
-    after = false;
-  const gaps = [],
-    blocking = [],
-    observed = [];
-  const scoped = plan.version === 3;
+  const gaps = [], blocking = [], observed = [];
   const commandId = plan.command.owner + '.' + plan.command.operation;
+  const gap = (reason) => gaps.push({ location: commandId, reason });
   const entries = new Map();
-  if (scoped) {
-    for (const [index, row] of rows.entries()) {
-      if (!row || row.command !== commandId) continue;
-      const id = canonicalDigest({
-        version: 3,
-        proofContext: plan.proofContext,
-        id: commandId,
-        mode: row.mode,
-        branch: row.branch,
-        schedule: row.schedule ?? null,
-        table: row.table ?? null,
-        fault: row.faultOwner ?? null
-      });
-      entries.set(id, entries.has(id) ? null : { row, index });
-    }
+  for (const [index, row] of rows.entries()) {
+    if (!row || row.command !== commandId) continue;
+    const id = canonicalDigest({
+      version: plan.version,
+      ...(generated ? { schedule: row.schedule ?? null } : {}),
+      proofContext: plan.proofContext, id: commandId, mode: row.mode, branch: row.branch,
+      table: row.table ?? null, fault: row.faultOwner ?? null
+    });
+    entries.set(id, entries.has(id) ? null : { row, index });
   }
   const expectations = [];
-  let active;
+  let active, prior, after;
   const issueCount = () => gaps.length + blocking.length;
   const shared = await verifyShared({
-    ...plan,
-    captureExpectation: compare ? (scope) => {
+    ...plan, catalog, gaps, blocking, observed, coveredSites: new Set(), reset() {},
+    captureExpectation(scope) {
       const start = issueCount();
+      prior = active;
+      active = entries.get(scope.runId);
+      after = false;
       const record = { ...scope, verified: false };
+      if (!active || (!compare && active.index !== expectations.length))
+        gap('Missing or out-of-order attributed run');
       expectations.push(record);
       return () => { record.verified = issueCount() === start; };
-    } : undefined,
-    catalog,
-    gaps,
-    blocking,
-    observed,
-    coveredSites: new Set(),
-    reset() {},
-    read(runId, stage) {
-      if (scoped) {
-        if (stage === 'before') {
-          active = entries.get(runId);
-          if (!active || (!compare && active.index !== i))
-            gaps.push({ location: commandId, reason: 'Missing or out-of-order attributed run' });
-        } else i++;
-        return active?.row.snapshots?.[stage];
-      }
-      if (!rows[i]) throw Error('Missing required transaction run');
-      if (!after) return stage ? rows[i].snapshots?.before : rows[i].before;
-      after = false;
-      const row = rows[i++];
-      return stage ? row.snapshots?.after : row.after;
     },
-    run({ mode, branch, table, faultOwner, schedule }) {
-      const row = scoped ? active?.row : rows[i];
-      if (scoped && !row?.trace) return { failure: 'Missing attributed command trace', events: [] };
-      if (
-        row.command !== plan.command.owner + '.' + plan.command.operation ||
-        row.mode !== mode ||
-        row.branch !== branch.id ||
-        row.table !== table ||
-        row.faultOwner !== faultOwner ||
-        row.schedule !== schedule
-      )
-        throw Error('Unexpected transaction receipt for ' + mode + '/' + branch.id);
-      if (
-        plan.version === 3 &&
-        (!same(row.before, row.snapshots?.before?.tables) || !same(row.after, row.snapshots?.after?.tables))
-      )
-        gaps.push({ location: row.command, reason: 'Inconsistent snapshot projection' });
-      if (plan.version === 2 && mode === 'retry' && !same(rows[i - 1]?.after, row.before))
-        throw Error('Retry fixture differs from committed state');
+    read(runId, stage) {
+      if (generated) return active?.row.snapshots?.[stage];
+      return active?.row[after ? 'after' : 'before'];
+    },
+    run({ mode, branch, table, faultOwner, schedule, runId }) {
       after = true;
-      return row.trace;
+      const row = active?.row;
+      if (!row?.trace || row.mode !== mode || row.branch !== branch.id ||
+          row.table !== table || row.faultOwner !== faultOwner || row.schedule !== schedule)
+        return { failure: 'Missing attributed command trace', events: [] };
+      if (generated && (!same(row.before, row.snapshots?.before?.tables) ||
+          !same(row.after, row.snapshots?.after?.tables)))
+        gap('Inconsistent snapshot projection');
+      if (!generated && mode === 'retry' && (!prior || !same(prior.row.after, row.before)))
+        gap('Retry fixture differs from committed state');
+      return generated ? row.trace : attributedLiteralTrace(row.trace, mode, runId, gap);
     }
   }).catch((error) => {
     if (!compare) throw error;
-    gaps.push({ location: commandId, reason: error.message });
+    gap(error.message);
     return undefined;
   });
-  if (i !== rows.length || !same(summary, shared))
-    gaps.push({ location: commandId, reason: 'Unexpected run count or summary' });
+  const expected = new Set(expectations.map((e) => e.runId));
+  if (expectations.length !== rows.length || expected.size !== expectations.length ||
+      [...entries].some(([id, entry]) => !entry || !expected.has(id)))
+    gap('Unexpected run count');
+  if (!same(summary, shared) || !shared) {
+    // When every literal execution is independently verified, a different
+    // attributed participant is a contradiction. An absent summary is a gap.
+    if (!generated && !issueCount() && summary && shared &&
+        Array.isArray(summary.participants) && summary.participants.length === shared.participants.length &&
+        summary.participants.every((p) => typeof p?.owner === 'string' && typeof p?.operation === 'string') &&
+        summary.participants.some((p, i) =>
+          p.owner !== shared.participants[i].owner || p.operation !== shared.participants[i].operation))
+      blocking.push({ location: commandId, reason: 'Reported participant differs from verified execution' });
+    else gap('Missing or inconsistent command summary');
+  }
+  const parent = await reviewParentLocks(plan, catalog, parentLocks);
+  blocking.push(...parent.blocking);
+  gaps.push(...parent.gaps);
   if (compare) {
-    if (!scoped) throw Error('Cross-run comparison requires a persisted receipt');
     const identities = rows.map(() => null);
+    const fragments = rows.map(() => null);
     let lastPosition = -1;
     for (const [index, scope] of expectations.entries()) {
       const entry = entries.get(scope.runId);
       if (!entry) continue;
-      // Missing earlier rows do not invalidate properly attributed later runs.
-      // Compare their physical order independently of their contents.
+      if (!generated) {
+        fragments[entry.index] = literalFragments(entry.row, scope);
+        if (!scope.verified) continue;
+      }
       if (entry.index < lastPosition)
         blocking.push({ location: commandId, reason: 'Misordered attributed transaction runs' });
       lastPosition = Math.max(lastPosition, entry.index);
@@ -126,20 +138,20 @@ export async function replayShared({ plan, catalog, rows, summary }, compare = f
       const previous = expectations[index - 1];
       if (entry.row.mode === 'retry' && !identities[entries.get(previous?.runId)?.index]) continue;
       try {
-        identities[entry.index] = reviewedRow(entry.row, scope, previous?.state, plan.recipe.shared);
+        identities[entry.index] = generated
+          ? reviewedRow(entry.row, scope, previous?.state, plan.recipe.shared)
+          : reviewedLiteralRow(entry.row, scope, plan.recipe.shared);
       } catch (error) {
-        gaps.push({ location: commandId, reason: error.message });
+        gap(error.message);
       }
     }
-    return { identities, blocking, gaps };
+    return { identities, blocking, gaps, parentIdentity: parent.identity, ...(!generated ? { fragments } : {}) };
   }
   if (gaps.length || blocking.length) {
-    const error = Error(
-      'Transaction replay failed: ' +
-        JSON.stringify({ blocking, gaps, observations: i, received: rows.length })
-    );
-    error.exitCode = scoped && !gaps.length ? 1 : 2;
+    const error = Error('Transaction replay failed: ' +
+      JSON.stringify({ blocking, gaps, observations: expectations.length, received: rows.length }));
+    error.exitCode = gaps.length ? 2 : 1;
     throw error;
   }
-  return { verified: true, observations: i };
+  return { verified: true, observations: expectations.length };
 }

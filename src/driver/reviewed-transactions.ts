@@ -2,18 +2,22 @@ import { digest, isGreenfield, policyFile } from '../core/public.js';
 import type { Finding, finish } from '../core/public.js';
 import { Snapshot } from './git.js';
 import { resolvePolicy } from './policy.js';
-import { postgresPlan, postgresWorker, sharedBindings, sharedProof } from './postgres.js';
+import { postgresPlan, postgresWorker, scopedProofVersion, sharedBindings, sharedProof } from './postgres.js';
 
 type Report = ReturnType<typeof finish>;
 type Diagnostics = { blockers: string[]; gaps: string[] };
 type Row = {
   command: string; branch?: string; mode?: string; table?: string; schedule?: string; faultOwner?: string;
 };
-type CommandComparison = { complete: boolean; verified: Map<string, Row> };
+type CommandComparison = {
+  version: number; complete: boolean; verified: Map<string, Row>; parent?: Row;
+  fragments: Map<string, Record<string, string>>;
+};
 type Fixture = { version: number; sha256: string; catalog: unknown };
 type Transactions = {
   observed: Row[];
   sharedCommands: Row[];
+  parentLocks?: Row[];
   schemaTransition: { schema: Fixture; businessSchemaSha256: string };
 };
 
@@ -31,9 +35,17 @@ export function compareTransactionEvidence(
     if (!isGreenfield(base.json(policyFile).profile)) return proofs;
     const findings: Finding[] = [], problems: string[] = [];
     const effective = resolvePolicy(base, head, change, findings, problems);
-    const commands = sharedBindings(effective).filter((entry) => entry.recipe.shared.persistedReceipt);
+    const commands = sharedBindings(effective).flatMap(({ command, id, recipe }) => {
+      const version = scopedProofVersion(command, recipe);
+      return version ? [{ command, id, recipe, version }] : [];
+    });
+    const tx = report.evidence.transactions as Transactions;
+    const parents = Array.isArray(tx?.parentLocks) ? tx.parentLocks : [];
+    if ((tx?.parentLocks !== undefined && !Array.isArray(tx.parentLocks)) || parents.some((row) =>
+      !row || !commands.some(({ id, recipe }) => id === row.command && recipe.shared.parentLock)))
+      diagnostics.gaps.push('Unexpected parent lock evidence inventory at ' + head.commit);
     if (!commands.length) return proofs;
-    for (const { id } of commands) proofs.set(id, { complete: false, verified: new Map() });
+    for (const { id, version } of commands) proofs.set(id, { version, complete: false, verified: new Map(), fragments: new Map() });
     if (findings.length || problems.length) throw Error('Cannot resolve protected receipt inputs');
     if (report.change !== change || report.input?.baseCommit !== base.commit ||
         report.input.baseTree !== base.tree || report.input.headCommit !== head.commit ||
@@ -41,7 +53,6 @@ export function compareTransactionEvidence(
       throw Error('Transaction evidence has the wrong Git revision or tree');
 
     const context = postgresPlan(base, head, effective);
-    const tx = report.evidence.transactions as Transactions;
     const schema = tx?.schemaTransition?.schema;
     const expected = context.receipt.expected.businessSchemaSha256;
     if (digest(report.evidence.schema) !== digest(context.receipt) ||
@@ -50,18 +61,19 @@ export function compareTransactionEvidence(
         digest({ version: 1, catalog: schema.catalog }) !== expected)
       throw Error('Cannot establish the reviewed transaction catalog');
     const seen = new Set<string>();
-    for (const { id, command, recipe } of commands) {
+    for (const { id, command, recipe, version } of commands) {
       try {
         if (seen.has(id)) throw Error('Duplicate protected receipt command');
         seen.add(id);
         const plan = sharedProof(base, head, effective, context, command, recipe);
-        if (plan?.version !== 3) throw Error('Missing protected version 3 proof');
-        if (!Array.isArray(tx.observed)) throw Error('Missing reviewed transaction observations');
+        if (plan?.version !== version) throw Error('Missing protected version ' + version + ' proof');
+        const observations = Array.isArray(tx.observed) ? tx.observed : [];
         const summaries = Array.isArray(tx.sharedCommands)
           ? tx.sharedCommands.filter((row) => row?.command === id) : [];
-        const positions = tx.observed.flatMap((row, i) => row?.command === id ? [i] : []);
+        const positions = observations.flatMap((row, i) => row?.command === id ? [i] : []);
+        const parentRows = parents.filter((row) => row?.command === id);
         const outcome = postgresWorker(context.root, 'review-receipts', {
-          plan, catalog: schema.catalog, rows: positions.map((i) => tx.observed[i]), summary: summaries.length === 1 ? summaries[0] : undefined
+          plan, catalog: schema.catalog, parentLocks: parentRows, rows: positions.map((i) => observations[i]), summary: summaries.length === 1 ? summaries[0] : undefined
         });
         for (const item of outcome.blocking)
           diagnostics.blockers.push(id + ' at ' + head.commit + ': ' + item.reason);
@@ -75,13 +87,28 @@ export function compareTransactionEvidence(
           throw Error('Missing verified transaction identities');
         }
         const stablePlan = digest({ ...plan, proofContext: { ...plan.proofContext, head: '<verified head>' } });
+        if (outcome.parentIdentity != null) {
+          if (parentRows.length !== 1 || typeof outcome.parentIdentity !== 'string' ||
+              !/^[a-f0-9]{64}$/.test(outcome.parentIdentity))
+            throw Error('Invalid verified parent lock identity');
+          const identity = { command: id, plan: stablePlan, observation: outcome.parentIdentity };
+          proof.parent = identity;
+          parents[parents.indexOf(parentRows[0])] = identity;
+        }
         positions.forEach((position, i) => {
           const value = outcome.identities[i];
+          const { mode, branch, schedule, table, faultOwner } = tx.observed[position];
+          const coordinate = digest({ mode, branch, schedule, table, faultOwner });
+          const facts = outcome.fragments?.[i];
+          if (version === 2 && facts) {
+            if (typeof facts !== 'object' || Array.isArray(facts) ||
+                !Object.values(facts).every((v) => typeof v === 'string' && /^[a-f0-9]{64}$/.test(v)))
+              throw Error('Invalid verified literal transaction facts');
+            proof.fragments.set(coordinate, facts);
+          }
           if (value === null) return;
           if (typeof value !== 'string' || !/^[a-f0-9]{64}$/.test(value))
             throw Error('Invalid verified transaction identity');
-          const { mode, branch, schedule, table, faultOwner } = tx.observed[position];
-          const coordinate = digest({ mode, branch, schedule, table, faultOwner });
           const identity = { command: id, plan: stablePlan, observation: value };
           proof.verified.set(coordinate, identity);
           tx.observed[position] = identity;
@@ -101,12 +128,17 @@ export function compareTransactionEvidence(
 // positions are diagnosed by replay and cannot establish a changed value.
 export function comparePartialProofs(
   left: ReturnType<typeof compareTransactionEvidence>, right: ReturnType<typeof compareTransactionEvidence>,
-  reviewed: Report, submitted: Report
+  reviewed: Report, submitted: Report, diagnostics: Diagnostics
 ) {
   const captures = [reviewed, submitted].map((r) => r.evidence.transactions as Transactions);
   for (const id of new Set([...left.keys(), ...right.keys()])) {
     const a = left.get(id), b = right.get(id);
     if (a?.complete && b?.complete) continue;
+    for (const [coordinate, facts] of a?.fragments ?? []) {
+      const other = b?.fragments.get(coordinate);
+      if (other && Object.entries(facts).some(([field, value]) => Object.hasOwn(other, field) && value !== other[field]))
+        diagnostics.blockers.push(id + ': Independently verified literal transaction facts differ');
+    }
     const comparable = new Set<Row>();
     for (const [coordinate, row] of a?.verified ?? []) {
       const other = b?.verified.get(coordinate);
@@ -114,6 +146,12 @@ export function comparePartialProofs(
         comparable.add(row);
         comparable.add(other);
       }
+    }
+    if (!a?.parent || !b?.parent) {
+      // Neither side of a missing parent obligation is independently comparable.
+      for (const tx of captures)
+        if (Array.isArray(tx?.parentLocks))
+          tx.parentLocks = tx.parentLocks.filter((row) => row?.command !== id);
     }
     const bothSummaries = captures.every((tx) =>
       Array.isArray(tx?.sharedCommands) && tx.sharedCommands.filter((row) => row?.command === id).length === 1
@@ -134,7 +172,7 @@ export function comparePartialProofs(
       delete reviewed.evidence.transactions;
       delete submitted.evidence.transactions;
     } else {
-      for (const key of ['sharedCommands', 'observed'] as const)
+      for (const key of ['sharedCommands', 'observed', 'parentLocks'] as const)
         if (!captures.every((tx) => Array.isArray(tx[key])))
           for (const tx of captures) Reflect.deleteProperty(tx, key);
     }

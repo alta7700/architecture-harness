@@ -225,6 +225,14 @@ export function commandReferences(
       typeof site === 'string' &&
       site.slice(0, site.lastIndexOf(':')) === source(actor.repository) &&
       /:[1-9][0-9]*$/.test(site);
+    if (Object.hasOwn(recipe, 'parentLock')) {
+      const lock = recipe.parentLock;
+      const writer = actors.find((p) => p.owner === command.owner && p.operation === lock?.operation);
+      if (!writer || !siteIn(lock?.site, writer) || recipe.persistedReceipt ||
+          !(actors.some((p) => p.access === 'read') || recipe.recovery?.claim) ||
+          !equal(owners[lock.table], [writer.owner]) || writer.writes?.includes(lock.table))
+        fail('Unresolved version 2 parent lock or owning writer: ' + key);
+    }
     for (const actor of actors.filter((p) => p.access === 'read')) {
       for (const table of actor.reads) {
         const conflict = recipe.conflicts[table];
@@ -269,6 +277,8 @@ export function commandReferences(
         fail('Unbound shared attempt claim: ' + key);
     }
   } else {
+    if (Object.hasOwn(probes.commands[key].shared ?? {}, 'parentLock'))
+      fail('A parent lock requires a scoped shared command: ' + key);
     source(command.port);
     source(command.unitOfWork);
   }

@@ -1,22 +1,8 @@
 import { isDeepStrictEqual } from 'node:util';
 import { parse } from 'libpg-query';
 import { analyzeSelect, observerScope, readerGrants } from './observer-scope.mjs';
-import { sqlEffects } from './sql-effects.mjs';
+import { sqlEffects, sqlStatements as statements } from './sql-effects.mjs';
 
-function cleanLocations(value) {
-  if (Array.isArray(value)) return value.map(cleanLocations);
-  if (!value || typeof value !== 'object') return value;
-  return Object.fromEntries(
-    Object.entries(value)
-      .filter(([key]) => key !== 'location')
-      .map(([key, item]) => [key, cleanLocations(item)])
-  );
-}
-async function statements(sql) {
-  if (typeof sql !== 'string') throw Error('Missing fixture SQL');
-  if (!sql.trim()) return [];
-  return (await parse(sql)).stmts.map(({ stmt }) => cleanLocations(stmt));
-}
 
 const relationName = (node) => [node?.schemaname, node?.relname].join('.');
 const qualified = /^[a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*$/;
@@ -218,6 +204,7 @@ export async function verifyObservedPrivileges({
   schema,
   observed,
   expectedPrivileges,
+  verifiedParentLocks = [],
   baseCommands = {}
 }) {
   if (!expectedPrivileges.length) return;
@@ -283,6 +270,15 @@ export async function verifyObservedPrivileges({
     const table = kind === 'column' ? name.split('.').slice(0, 2).join('.') : name;
     const column = kind === 'column' ? name.split('.').at(-1) : null;
     const scopes = role === 'probe_reader' ? observers : writes;
+    // These capabilities have separately qualified dispatch, ACL necessity,
+    // command contention and complete independent row observations.
+    if (verifiedParentLocks.some((lock) =>
+      (kind === 'column' && table === lock.table &&
+        ((role === 'probe' && privilege === 'UPDATE' && column === lock.keyColumn) ||
+         (role === 'probe_reader' && privilege === 'SELECT' && lock.columns.some((c) => c.name === column)))) ||
+      (role === 'probe_reader' && kind === 'schema' && privilege === 'USAGE' &&
+        lock.table.split('.')[0] === name)
+    )) return true;
     if (kind === 'schema') {
       const needed = new Set(scopes.flatMap((s) => [...s.tables]));
       return privilege === 'USAGE' && [...needed].some((t) => t.split('.')[0] === name);

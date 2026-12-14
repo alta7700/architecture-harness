@@ -9,7 +9,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import ts from 'typescript';
 import { programFor, virtual } from './typescript-project.mjs';
-import { verifyShared } from './shared-transactions.mjs';
+import { captureParentLock } from './parent-lock-run.mjs';
+import { resolveParentLock, reviewParentLocks } from './parent-lock.mjs';
+import { inspectCommand, verifyShared } from './shared-transactions.mjs';
 import { inspectFixture, verifyObservedPrivileges } from './transaction-fixtures.mjs';
 const postgresImage = 'postgres@sha256:194e55feb2597b1465dbee81cc9fd8d204566cd2eb42c8d22fd6c931a38781b1';
 function docker(args, input, timeout = 90000) {
@@ -127,7 +129,9 @@ export async function checkTransactions({
   const blocking = [],
     gaps = [],
     observed = [],
-    sharedCommands = [];
+    sharedCommands = [],
+    parentLocks = [],
+    verifiedParentLocks = [];
   const commands = inventory.commands ?? [];
   if (!commands.length) gaps.push({ location: 'UOW-01', reason: 'Empty transactional command inventory' });
   const dir = realpathSync(mkdtempSync(join(tmpdir(), 'harness-participation-')));
@@ -266,36 +270,45 @@ export async function checkTransactions({
         gaps.push({ location: id, reason: 'Missing transaction probe' });
         continue;
       }
+      if (!command.participants && Object.hasOwn(recipe.shared ?? {}, 'parentLock')) {
+        gaps.push({ location: id, reason: 'A parent lock requires a scoped shared command' });
+        continue;
+      }
       if (command.participants !== undefined) {
         if (!schemaTransition || !recipe.shared) {
           gaps.push({ location: id, reason: 'Missing adopted schema or shared recipe' });
           continue;
         }
         try {
-          sharedCommands.push(
-            await verifyShared({
-              command,
-              recipe,
-              ownership,
-              publicEntries,
-              catalog: fixtureEvidence.schema.catalog,
-              proofContext: schemaTransition.proofContext,
-              files,
-              run: (request) => runWorker('./shared-transaction-worker.mjs', { command, recipe, ...request }),
-              reset: () => sql(recipe.reset),
-              read: (runId, stage) => stage ? receiptSnapshot(observer, recipe.shared, runId, stage) :
-                Object.fromEntries(
-                  Object.entries(recipe.shared.observations).map(([table, query]) => [
-                    table,
-                    JSON.parse(observer("SELECT coalesce(json_agg(w),'[]') FROM (" + query + ') w'))
-                  ])
-                ),
-              observed,
-              gaps,
-              blocking,
-              coveredSites
-            })
+          const scopedOwnership = Object.hasOwn(recipe.shared, 'parentLock')
+            ? { ...ownership, parentOwners: schemaTransition.owners[recipe.shared.parentLock?.table] ?? [] }
+            : ownership;
+          const proof = {
+            command, recipe, ownership: scopedOwnership, proofContext: schemaTransition.proofContext,
+            inspection: await inspectCommand(command, recipe, scopedOwnership, publicEntries, files)
+          };
+          const catalog = fixtureEvidence.schema.catalog;
+          const read = () => Object.fromEntries(
+            Object.entries(recipe.shared.observations).map(([table, query]) => [
+              table, JSON.parse(observer("SELECT coalesce(json_agg(w),'[]') FROM (" + query + ') w'))
+            ])
           );
+          const reset = () => sql(recipe.reset);
+          const run = (request) => runWorker('./shared-transaction-worker.mjs', { command, recipe, ...request });
+          sharedCommands.push(await verifyShared({
+            ...proof, catalog, reset, run,
+            read: (runId, stage) => stage ? receiptSnapshot(observer, recipe.shared, runId, stage) : read(),
+            observed, gaps, blocking, coveredSites
+          }));
+          if (Object.hasOwn(recipe.shared, 'parentLock')) {
+            const plan = await resolveParentLock({ ...proof, catalog });
+            const evidence = await captureParentLock({ ...proof, catalog, plan, reset, run, read, sql, observer });
+            parentLocks.push(evidence);
+            const checked = await reviewParentLocks(proof, catalog, [evidence]);
+            gaps.push(...checked.gaps);
+            blocking.push(...checked.blocking);
+            if (checked.identity !== null) verifiedParentLocks.push(plan);
+          }
         } catch (error) {
           gaps.push({ location: id, reason: error.message });
         }
@@ -388,6 +401,7 @@ export async function checkTransactions({
           ownership,
           schema: fixtureEvidence.schema,
           observed,
+          verifiedParentLocks,
           baseCommands: schemaTransition.baseCommands,
           expectedPrivileges: schemaTransition.expectedPrivileges
         });
@@ -432,6 +446,7 @@ export async function checkTransactions({
     covered: Object.keys(sources),
     postgresImage,
     ...(fixtureEvidence ? { schemaTransition: fixtureEvidence, sharedCommands } : {}),
+    ...(parentLocks.length ? { parentLocks } : {}),
     observed,
     blocking,
     gaps

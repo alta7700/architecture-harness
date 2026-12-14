@@ -7,8 +7,8 @@
 
 ## 2. PostgreSQL lock qualification
 
-- [ ] 2.1 Resolve the protected lock binding and its source, key, role, owner and live relation. Measure the minimum effective ACL on a disposable fixture and preserve ordinary SQL effects and grants. Reject a lock entry on a version outside the existing version 2 scope.
-- [ ] 2.2 Run each of two distinct command/repository bindings with identical lock SQL and one shared grant in both arrival orders. Use a reader without a claim and no parent DML. Remove the wait only from the second binding. Verify the holder, waiter, matching key, outcomes and independent read-only full-row observations of the parent. Detect a changed non-key field and deletion, and exercise an unavailable observer and missing reader privileges. Qualify wrong SQL, grant, role, row, competing session, missing observation, unrelated lock and distinct-parent controls.
+- [x] 2.1 Resolve the protected lock binding and its source, key, role, owner and live relation. Measure the minimum effective ACL on a disposable fixture and preserve ordinary SQL effects and grants. Reject a lock entry on a version outside the existing version 2 scope.
+- [x] 2.2 Run each of two distinct command/repository bindings with identical lock SQL and one shared grant in both arrival orders. Use a reader without a claim and no parent DML. Remove the wait only from the second binding. Verify the holder, waiter, matching key, outcomes and independent read-only full-row observations of the parent. Detect a changed non-key field and deletion, and exercise an unavailable observer and missing reader privileges. Qualify wrong SQL, grant, role, row, competing session, missing observation, unrelated lock and distinct-parent controls.
 - [ ] 2.3 Carry the new evidence through the installed driver and independent join. Check that swapped, stale or incomplete proofs cannot qualify and that an independent violation remains visible alongside a gap.
 
 ## 3. Shared proof comparison
