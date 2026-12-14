@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "checker": "0.4.1",
+  "producer": "46c8d4c5b84fcb36f5f8fd1711251dc34bc74ebc",
+  "postgresImage": "postgres@sha256:194e55feb2597b1465dbee81cc9fd8d204566cd2eb42c8d22fd6c931a38781b1",
+  "command": "Orders.place",
+  "capture": {
+    "source": "Public Harness order fixture, actual installed checks on two separate Git heads with identical trees",
+    "persistedReceipt": false,
+    "proofVersion": 2,
+    "claim": true,
+    "readParticipant": true
+  },
+  "individualReplay": {
+    "implementation": {
+      "exit": 0,
+      "observations": 31
+    },
+    "checkpoint": {
+      "exit": 0,
+      "observations": 31
+    }
+  },
+  "comparison": {
+    "sameReport": {
+      "exit": 0,
+      "blockers": [],
+      "gaps": [],
+      "persistedReceipts": false
+    },
+    "independentHeads": {
+      "exit": 1,
+      "blockers": [
+        "Reviewed mechanical evidence differs from the submitted inputs or result"
+      ],
+      "gaps": [],
+      "persistedReceipts": false
+    }
+  },
+  "independentlyMeasured": {
+    "changedCommandRows": 31,
+    "unchangedOtherRows": 6,
+    "gitPlanRoleLocations": [
+      "expiry-after",
+      "expiry-during",
+      "paired-first",
+      "paired-second",
+      "solo"
+    ],
+    "allOtherCommandRowFactsEqual": true,
+    "summariesEqual": true
+  },
+  "controls": {
+    "wrongPublicResult": {
+      "exit": 2,
+      "confirmed": true,
+      "incomplete": false
+    },
+    "missingStatementAttribution": {
+      "exit": 2,
+      "confirmed": false,
+      "incomplete": true
+    },
+    "otherHeadStatement": {
+      "exit": 2,
+      "confirmed": false,
+      "incomplete": true
+    }
+  },
+  "scope": "Controls edit copies of the neutral capture. The comparison calls the installed lifecycle function; a full acceptance/archival ceremony is not part of this fixture."
+}

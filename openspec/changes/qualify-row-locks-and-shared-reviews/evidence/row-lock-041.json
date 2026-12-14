@@ -1,0 +1,61 @@
+{
+  "harness": "0.4.1",
+  "producer": "46c8d4c5b84fcb36f5f8fd1711251dc34bc74ebc",
+  "kit": "6886218ff9b5ea18548f14c6c2cd6aba2aeb678e",
+  "postgresVersionNumber": "180007",
+  "isolation": "READ COMMITTED",
+  "ordinarySelectWithSelectOnly": true,
+  "lockWithSelectOnlySqlstate": "42501",
+  "effectiveUpdateAfterNarrowGrant": [
+    {
+      "role": "probe",
+      "object": "column:public.desks.id",
+      "privilege": "UPDATE"
+    }
+  ],
+  "readerLockSqlstate": "42501",
+  "readOnlyTransactionLockSqlstate": "25006",
+  "lockingRead": {
+    "effects": [],
+    "reads": [
+      "public.desks"
+    ],
+    "gaps": []
+  },
+  "races": [
+    {
+      "holder": "Desks.inspect",
+      "waiter": "Desks.review",
+      "blockingPidMatched": true,
+      "returnedRowCounts": [
+        1,
+        1
+      ],
+      "ordinarySelectDuringLock": 1
+    },
+    {
+      "holder": "Desks.review",
+      "waiter": "Desks.inspect",
+      "blockingPidMatched": true,
+      "returnedRowCounts": [
+        1,
+        1
+      ],
+      "ordinarySelectDuringLock": 1
+    }
+  ],
+  "deskAfterBothRaces": [
+    {
+      "id": 1,
+      "caption": "west"
+    }
+  ],
+  "publishedVerifier": {
+    "narrowLock": "New probe privilege lacks an observed command, conflict or observer: probe|column:public.desks.id|UPDATE",
+    "ordinarySelect": "New probe privilege lacks an observed command, conflict or observer: probe|column:public.desks.id|UPDATE",
+    "additionalColumn": "New probe privilege lacks an observed command, conflict or observer: probe|column:public.desks.caption|UPDATE, probe|column:public.desks.id|UPDATE",
+    "tableGrant": "New probe privilege lacks an observed command, conflict or observer: probe|column:public.desks.caption|UPDATE, probe|column:public.desks.id|UPDATE, probe|table:public.desks|UPDATE",
+    "unrelatedColumnWithoutItsWrite": "New probe privilege lacks an observed command, conflict or observer: probe|column:public.flags.active|UPDATE",
+    "actualDml": "accepted"
+  }
+}
