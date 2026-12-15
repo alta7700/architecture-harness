@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { closeSync, mkdtempSync, openSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { isDeepStrictEqual as same } from 'node:util';
@@ -267,32 +268,58 @@ export function verifySchemaPair(expected, application, harness, upgradeBaseline
       'Missing complete uncached application tasks',
     );
   }
-  requireEvidence(
-    same((tx.sharedCommands ?? []).map((c) => c.command).sort(), shared.map((c) => c.command).sort()),
-    'Shared transaction inventory differs from the accepted command bindings',
-  );
-  for (const command of shared) {
-    if (!command.participants.some((p) => p.access === 'read') && !command.recovery?.claim) {
-      sharedOutcome(command, tx);
-      continue;
-    }
-    requireEvidence(
-      command.proof?.version === (command.persistedReceipt ? 3 : 2),
-      'Missing Git-derived transaction proof plan',
+  const failures = [];
+  // The current installed plan enumerates all protected operations. Earlier
+  // pinned releases retain their original comparison and inventory formats.
+  if (Object.hasOwn(expected, 'transactionCommands')) {
+    const registered = new Set(expected.transactionCommands);
+    const scoped = new Set(shared.filter((c) => c.proof).map((c) => c.command));
+    const { hasTransactionRunReference } = createRequire(import.meta.url)(
+      join(process.env.HARNESS_CHECKER, 'node_modules/architecture-harness/dist/driver/reviewed-transactions.js')
     );
-    const child = runSharedReplay(process.env.HARNESS_CHECKER, {
-      plan: command.proof,
-      catalog: fixture.schema.catalog,
-      rows: tx.observed.filter((row) => row.command === command.command),
-      summary: tx.sharedCommands.find((c) => c.command === command.command),
-    });
-    if (child.status !== 0)
-      throw Object.assign(Error(child.stderr.trim() || 'Missing replay verdict'), {
-        exitCode: child.status === 1 ? 1 : 2,
-      });
-    requireEvidence(
-      JSON.parse(child.stdout).verified === true,
-      'Missing replay of scoped transaction proof',
-    );
+    if (!Array.isArray(tx.observed) || tx.observed.some((row) => !registered.has(row?.command) ||
+        (!scoped.has(row.command) && hasTransactionRunReference(row))))
+      failures.push({ code: 2, message: 'Unknown or misattributed transaction observation' });
   }
+  const summaries = tx.sharedCommands ?? [];
+  if (!Array.isArray(summaries) ||
+      !same(summaries.map((c) => c?.command).sort(), shared.map((c) => c.command).sort()))
+    failures.push({ code: 2, message: 'Shared transaction inventory differs from the accepted command bindings' });
+  const parentLocks = tx.parentLocks === undefined ? [] : tx.parentLocks;
+  const lockCommands = shared.filter((c) => Object.hasOwn(c, 'parentLock')).map((c) => c.command);
+  if (!Array.isArray(parentLocks) || !same(parentLocks.map((p) => p?.command).sort(), lockCommands.sort()))
+    failures.push({ code: 2, message: 'Parent lock evidence inventory differs from the accepted command bindings' });
+  for (const command of shared) {
+    try {
+      if (Object.hasOwn(command, 'parentLock') && command.proof?.version !== 2)
+        throw Error('Unsupported or missing proof for parent lock: ' + command.command);
+      if (!command.participants.some((p) => p.access === 'read') && !command.recovery?.claim) {
+        sharedOutcome(command, tx);
+        continue;
+      }
+      requireEvidence(
+        command.proof?.version === (command.persistedReceipt ? 3 : 2),
+        'Missing Git-derived transaction proof plan',
+      );
+      const matches = Array.isArray(summaries) ? summaries.filter((c) => c?.command === command.command) : [];
+      const child = runSharedReplay(process.env.HARNESS_CHECKER, {
+        plan: command.proof,
+        catalog: fixture.schema.catalog,
+        rows: Array.isArray(tx.observed) ? tx.observed.filter((row) => row?.command === command.command) : [],
+        summary: matches.length === 1 ? matches[0] : undefined,
+        parentLocks: Array.isArray(parentLocks) ? parentLocks.filter((p) => p?.command === command.command) : [],
+      });
+      if (child.status !== 0) {
+        failures.push({ code: child.status === 1 ? 1 : 2, message: child.stderr.trim() || 'Missing replay verdict' });
+        continue;
+      }
+      requireEvidence(JSON.parse(child.stdout).verified === true, 'Missing replay of scoped transaction proof');
+    } catch (error) {
+      failures.push({ code: 2, message: command.command + ': ' + error.message });
+    }
+  }
+  if (failures.length)
+    throw Object.assign(Error(failures.map((f) => f.message).join('\n')), {
+      exitCode: Math.max(...failures.map((f) => f.code)),
+    });
 }

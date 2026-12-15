@@ -6,8 +6,11 @@ import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { orderTrial } from './fixture/order/trial.mjs';
 import { qualifyOrder } from './fixture/order/qualify.mjs';
+import { parentLockTrial } from './fixture/parent-lock/trial.mjs';
+import { qualifyParentLocks } from './fixture/parent-lock/qualify.mjs';
 import { compositeReceiptTrial, receiptTrial } from './fixture/receipt/trial.mjs';
 import { qualifyReceipt } from './fixture/receipt/qualify.mjs';
+import { literalTrial, mixedTrial } from './literal-review-trials.mjs';
 import { makeProject } from './project.mjs';
 import { closeTransition } from './history.mjs';
 import { verifyPair } from '../astro/join.mjs';
@@ -24,9 +27,12 @@ const { values } = parseArgs({
 });
 const trials = {
   order: orderTrial,
+  'parent-lock': parentLockTrial,
   receipt: receiptTrial,
   'composite-receipt': compositeReceiptTrial,
   'reviewed-receipt': compositeReceiptTrial,
+  'reviewed-literal': literalTrial,
+  'mixed-review': mixedTrial,
   enrollment: undefined
 };
 assert.ok(Object.hasOwn(trials, values.scenario), 'Unknown trial scenario');
@@ -175,12 +181,20 @@ async function rehearse() {
     const app = application(base, implementation, project);
     const joined = verifyPair(project, base, implementation, app, report);
     json(receipts, 'candidate-join.json', joined);
-    if (trial && values.scenario !== 'reviewed-receipt') {
+    const literalReview = ['reviewed-literal', 'mixed-review'].includes(values.scenario);
+    if (trial && values.scenario !== 'reviewed-receipt' && !literalReview) {
       process.env.HARNESS_POSTGRES_URL = migrated;
-      const qualify = trial === orderTrial ? qualifyOrder : qualifyReceipt;
-      qualify({ project, checker, base, implementation, change, report, app, run, receipts });
-      console.log(JSON.stringify({ base, implementation, receipts }));
-      return;
+      const qualify = {
+        order: qualifyOrder,
+        'parent-lock': qualifyParentLocks,
+        receipt: qualifyReceipt,
+        'composite-receipt': qualifyReceipt
+      };
+      await qualify[values.scenario]({ project, checker, base, implementation, change, report, app, run, receipts });
+      if (values.scenario !== 'parent-lock') {
+        console.log(JSON.stringify({ base, implementation, receipts }));
+        return;
+      }
     }
     if (!trial) enrollmentControls(app, report, base, implementation);
     process.env.HARNESS_POSTGRES_URL = migrated;
@@ -205,6 +219,12 @@ async function rehearse() {
       execFileSync(process.execPath, [
         join(root, 'profiles/greenfield/transitions/fixture/receipt/readiness.mjs'),
         checker, receipts, base, implementation, change
+      ], { cwd: project, stdio: 'inherit' });
+    }
+    if (literalReview) {
+      execFileSync(process.execPath, [
+        join(root, 'profiles/greenfield/transitions/literal-review-controls.mjs'),
+        checker, receipts, base, implementation, change, values.scenario
       ], { cwd: project, stdio: 'inherit' });
     }
     // Exercise target-side admission in a clean, independent bare checkout.
@@ -239,6 +259,11 @@ async function rehearse() {
     if (values.scenario === 'reviewed-receipt') {
       const { checkAdoptionControls } = await import('./fixture/receipt/adoption-controls.mjs');
       checkAdoptionControls(receipts, adoptArgs, adoptOptions);
+      assert.equal(git(control, 'rev-parse', ref), base);
+    }
+    if (values.scenario === 'reviewed-literal') {
+      const { checkLiteralAdoption } = await import('./literal-review-adoption.mjs');
+      checkLiteralAdoption(receipts, adoptArgs, adoptOptions);
       assert.equal(git(control, 'rev-parse', ref), base);
     }
     const proof = execFileSync(process.execPath, [...adoptArgs, '--receipts', receipts], adoptOptions);

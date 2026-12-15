@@ -200,11 +200,15 @@ type SharedCommand = {
   isolation: string;
 };
 
+export function transactionCommands(effective: Effective): SharedCommand[] {
+  const path = effective.policy.greenfield!.transactions;
+  return JSON.parse(effective.overrides.get(path)!.toString()).commands;
+}
+
 export function sharedBindings(effective: Effective) {
   const config = effective.policy.greenfield!;
-  const transactions = JSON.parse(effective.overrides.get(config.transactions)!.toString());
   const probes = JSON.parse(effective.overrides.get(config.transactionProbes)!.toString());
-  return (transactions.commands as SharedCommand[])
+  return transactionCommands(effective)
     .filter((command) => command.participants)
     .map((command) => {
       const id = command.owner + '.' + command.operation;
@@ -214,11 +218,21 @@ export function sharedBindings(effective: Effective) {
     });
 }
 
+type SharedRecipe = { shared: { recovery?: { claim?: unknown }; parentLock?: unknown; persistedReceipt?: unknown } };
+
+export function scopedProofVersion(command: SharedCommand, recipe: SharedRecipe) {
+  const selected = command.participants.some((p) => p.access === 'read') || Boolean(recipe.shared.recovery?.claim);
+  const version = selected ? (recipe.shared.persistedReceipt ? 3 : 2) : undefined;
+  if (Object.hasOwn(recipe.shared, 'parentLock') && version !== 2)
+    throw Error('Parent lock requires a revision-bound version 2 transaction');
+  return version;
+}
+
 export function sharedProof(
   base: Snapshot, head: Snapshot, effective: Effective, context: PostgresPlan, command: SharedCommand,
-  recipe: { shared: { recovery?: { claim?: unknown } } }
+  recipe: SharedRecipe
 ) {
-  if (!command.participants.some((p) => p.access === 'read') && !recipe.shared.recovery?.claim) return;
+  if (!scopedProofVersion(command, recipe)) return;
   const row = requirements(effective.policy, [...head.entries.keys()]).find(
     (r) => r.check === 'postgres-write-ownership'
   );
@@ -304,6 +318,7 @@ export async function postgresCommand(args: string[]) {
       seeds: candidate?.qualification ?? null
     };
     const result = {
+      transactionCommands: transactionCommands(effective).map((command) => command.owner + '.' + command.operation),
       shared,
       qualificationInputs,
       base: base.commit,

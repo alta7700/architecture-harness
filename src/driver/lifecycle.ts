@@ -117,11 +117,12 @@ export function compareReports(
   const reviewed = portableReport(left), submitted = portableReport(right);
   const a = compareTransactionEvidence(base, leftHead, change, reviewed, diagnostics);
   const b = compareTransactionEvidence(base, rightHead, change, submitted, diagnostics);
-  comparePartialProofs(a, b, reviewed, submitted);
+  comparePartialProofs(a, b, reviewed, submitted, diagnostics);
   if (digest(baseline ? reviewed : reportIdentity(reviewed)) !== digest(baseline ? submitted : reportIdentity(submitted)))
     diagnostics.blockers.push(baseline ? 'Independent next-baseline replay differs' :
       'Reviewed mechanical evidence differs from the submitted inputs or result');
-  return { ...diagnostics, persistedReceipts: a.size > 0 || b.size > 0 };
+  return { ...diagnostics, scopedTransactions: a.size > 0 || b.size > 0,
+    persistedReceipts: [...a.values(), ...b.values()].some((p) => p.version === 3) };
 }
 
 function earlier(before: Snapshot, after: Snapshot) {

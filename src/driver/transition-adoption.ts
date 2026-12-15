@@ -252,7 +252,7 @@ export async function adoptTransition(
     await requirePass(report, proposed, proposed, 'baseline', null, runner, resolveSchema);
   const compared = compareReports(proposed, proposed, proposed, null, receipts.baseline, receipts.replay, true);
   if (compared.blockers.length || compared.gaps.length) {
-    if (compared.persistedReceipts) throw new AdoptionComparisonError(compared.blockers, compared.gaps);
+    if (compared.scopedTransactions) throw new AdoptionComparisonError(compared.blockers, compared.gaps);
     throw Error([...compared.blockers, ...compared.gaps].join(', '));
   }
   const application = receipts.application,

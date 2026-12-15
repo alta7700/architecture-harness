@@ -253,3 +253,99 @@ jobs:
             ${{ runner.temp }}/trial/sdk-stale.json
             ${{ runner.temp }}/application/application.json
             ${{ runner.temp }}/joined.json
+  shared-review:
+    name: Qualify shared review (${{ matrix.scenario }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    services: *postgres
+    env: *database
+    strategy:
+      fail-fast: false
+      matrix: { scenario: [parent-lock, reviewed-literal, mixed-review] }
+    steps:
+      - *checkout
+      - *node
+      - name: Install OpenSpec
+        run: *install-openspec
+      - name: Install the package pair and public application dependencies
+        run: |
+          npm ci --prefix examples/library --ignore-scripts --no-audit --no-fund
+          examples/library/node_modules/.bin/playwright install --with-deps chromium
+          node profiles/greenfield/start/setup.mjs install-shared-review "$RUNNER_TEMP/checker"
+      - name: Check static binding and compatibility with the historical distribution
+        if: matrix.scenario == 'parent-lock'
+        run: |
+          npm ci --prefix profiles/greenfield/toolchain --ignore-scripts --no-audit --no-fund
+          node --test profiles/greenfield/test/transactions-review/parent-lock.test.mjs
+          setup=profiles/greenfield/start/setup.mjs
+          prior=6886218ff9b5ea18548f14c6c2cd6aba2aeb678e
+          git worktree add --quiet --detach "$RUNNER_TEMP/kit-041" "$prior"
+          node "$RUNNER_TEMP/kit-041/$setup" install-navigation "$RUNNER_TEMP/checker-041"
+          project="$RUNNER_TEMP/pinned-project"
+          mkdir -p "$project/.architecture"
+          cp "$RUNNER_TEMP/checker-041/runner.json" "$project/.architecture/"
+          git -C "$project" init -q
+          git -C "$project" add .architecture
+          git -C "$project" -c user.name=Fixture -c user.email=fixture@example.test commit -qm "Adopt the historical fixture distribution"
+          node "$setup" install-project "$RUNNER_TEMP/replay-041" "$project" "$(git -C "$project" rev-parse HEAD)"
+          for file in runner.json toolchain.json node_modules/architecture-harness/npm-shrinkwrap.json; do
+            cmp "$RUNNER_TEMP/checker-041/$file" "$RUNNER_TEMP/replay-041/$file"
+          done
+          node "$setup" workflow-postgres > "$RUNNER_TEMP/workflow.yml"
+          grep -Fq "ref: $(git rev-parse HEAD)" "$RUNNER_TEMP/workflow.yml"
+      - name: Exercise the installed verifier on PostgreSQL
+        env: { SCENARIO: '${{ matrix.scenario }}' }
+        run: |
+          node profiles/greenfield/transitions/rehearse.mjs --scenario "$SCENARIO" --checker "$RUNNER_TEMP/checker" --out "$RUNNER_TEMP/trial"
+      - name: Export the Git inputs and two independent job reports
+        run: |
+          trial="$RUNNER_TEMP/trial"
+          transfer="$RUNNER_TEMP/transfer"
+          mkdir "$transfer"
+          head=$(jq -er .implementation "$trial/history.json")
+          git -C "$trial/consumer" bundle create "$transfer/project.bundle" --all
+          cp "$trial/history.json" "$transfer/"
+          cp "$trial/receipts/check-$head.json" "$transfer/architecture.json"
+          cp "$trial/receipts/application-$head.json" "$transfer/application.json"
+      - name: Save lifecycle and negative control results
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: qualification-${{ matrix.scenario }}
+          path: |
+            ${{ runner.temp }}/trial/receipts/*-controls.json
+            ${{ runner.temp }}/trial/receipts/accept-readiness-*.json
+            ${{ runner.temp }}/trial/receipts/before-archive.json
+            ${{ runner.temp }}/trial/receipts/after-archive.json
+            ${{ runner.temp }}/trial/receipts/joined.json
+            ${{ runner.temp }}/trial/receipts/promoted.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: shared-${{ matrix.scenario }}
+          path: ${{ runner.temp }}/transfer
+          if-no-files-found: error
+  join-shared-review:
+    name: Join downloaded shared proof (${{ matrix.scenario }})
+    needs: shared-review
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix: { scenario: [parent-lock, reviewed-literal, mixed-review] }
+    steps:
+      - *checkout
+      - *node
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with: {name: 'shared-${{ matrix.scenario }}', path: '${{ runner.temp }}/transfer'}
+      - name: Reconstruct the project pin and join downloaded evidence
+        run: |
+          transfer="$RUNNER_TEMP/transfer"
+          git clone --quiet "$transfer/project.bundle" "$RUNNER_TEMP/project"
+          base=$(jq -er .authorization.base "$transfer/history.json")
+          head=$(jq -er .implementation "$transfer/history.json")
+          export HARNESS_CHECKER="$RUNNER_TEMP/checker"
+          node profiles/greenfield/start/setup.mjs install-project "$HARNESS_CHECKER" "$RUNNER_TEMP/project" "$base"
+          node profiles/greenfield/astro/join.mjs "$RUNNER_TEMP/project" "$base" "$head" "$transfer/application.json" "$transfer/architecture.json" > "$RUNNER_TEMP/join.json"
+          jq -e '.exit == 0' "$RUNNER_TEMP/join.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with: {name: 'joined-shared-${{ matrix.scenario }}', path: '${{ runner.temp }}/join.json'}

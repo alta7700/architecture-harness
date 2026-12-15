@@ -137,10 +137,13 @@ export async function makeProject({ project, checker, designDatabase, trial = en
   });
   const uow = readJson(project, tx),
     probes = readJson(project, probe);
-  uow.commands.push({ ...command, store: 'library' });
+  for (const binding of [trial, ...(trial.additionalCommands ?? [])]) {
+    const { command, recipe } = binding;
+    uow.commands.push({ ...command, store: 'library' });
+    probes.commands[command.owner + '.' + command.operation] = recipe;
+  }
   probes.schemaFiles.push(...Object.keys(migrations));
   probes.grants += ' ' + trial.grants;
-  probes.commands[command.owner + '.' + command.operation] = trial.recipe;
   const nxFile = '.architecture/nx-tasks.json',
     nx = readJson(project, nxFile);
   nx.affectedPaths.push('db/migrations/*.sql');

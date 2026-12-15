@@ -1,5 +1,21 @@
 import { parse } from 'libpg-query';
 
+function cleanLocations(value) {
+  if (Array.isArray(value)) return value.map(cleanLocations);
+  if (!value || typeof value !== 'object') return value;
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter(([key]) => key !== 'location')
+      .map(([key, item]) => [key, cleanLocations(item)])
+  );
+}
+export async function sqlStatements(sql) {
+  if (typeof sql !== 'string') throw Error('Missing PostgreSQL statement');
+  if (!sql.trim()) return [];
+  return (await parse(sql)).stmts.map(({ stmt }) => cleanLocations(stmt));
+}
+
+
 const writes = new Map([
   ['InsertStmt', 'insert'],
   ['UpdateStmt', 'update'],

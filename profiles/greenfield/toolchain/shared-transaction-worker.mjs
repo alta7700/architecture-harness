@@ -99,7 +99,7 @@ async function barrier(stage, sql, locations, pid, dispatch) {
   if (!pairClient.targets.every((t) => reachedBarriers.has(t.site))) return;
   barrierEntered = true;
   const response = once(process, 'message');
-  process.send({ pid, stage, site: target.site, dispatch });
+  process.send({ pid, stage, site: target.site, dispatch, ...(request.parentTrial ? { runId } : {}) });
   const [action] = await response;
   if (action === 'rollback') {
     injected = true;
@@ -202,7 +202,9 @@ const poolAdapter = {
           inCallback &&
           locations.includes(persisted.allocation.site) &&
           sql === persisted.allocation.sql;
-        const captured = (isLookup && request.terminal) || allocating ? captureLookup(client, args) : null;
+        const parent = request.parentTrial;
+        const locking = parent && inCallback && sql === parent.sql && locations.includes(parent.site);
+        const captured = (isLookup && request.terminal) || allocating || locking ? captureLookup(client, args) : null;
         let work = client.query(...(captured?.args ?? args));
         if (mode === 'conflict-contenderFirst' && inCallback && sql === conflict.at && !attempt) {
           attempt = true;
@@ -265,7 +267,16 @@ const poolAdapter = {
         if (inCallback || result.command === 'BEGIN') {
           const {
             rows: [row]
-          } = await client.query(observe);
+          } = await client.query(locking ? observe + ', current_user AS role' : observe);
+          if (locking) {
+            const field = result.fields.findIndex((f) => f.name === parent.keyColumn);
+            const returned = captured.wire[field];
+            event.parentLock = {
+              role: row.role,
+              parameterMatches: params[parent.parameterIndex] === parent.value,
+              rowMatches: result.rowCount === 1 && returned?.format === 'text' && returned.value === String(parent.value)
+            };
+          }
           event.transaction = pairClient ? row.xid : label(ids, row.xid);
           event.session = pairClient ? client.processID : label(sessions, client.processID);
           event.isolation = row.isolation;
@@ -308,8 +319,9 @@ const poolAdapter = {
 async function concurrentCommands() {
   const claimant = recipe.shared.recovery.claim;
   const readers = mode === 'compatible-readers';
-  const targets = readers
-    ? Object.values(recipe.shared.conflicts)
+  const targets = request.parentTrial
+    ? [{ site: request.parentTrial.site, sql: request.parentTrial.sql }]
+    : readers ? Object.values(recipe.shared.conflicts)
         .filter((c) => c.owner && c.site)
         .map((c) => ({ site: c.site, sql: c.at }))
     : [{ site: claimant.site, sql: claimant.sql }];
@@ -353,13 +365,16 @@ async function concurrentCommands() {
       const second = launch(request.secondBranch ?? branch, 'second', readers ? 'after' : 'before'),
         b = await second.ready;
       if (a.pid === b.pid) throw Error('Concurrent commands share a backend');
+      if (request.parentTrial && (a.runId !== runId + '/first' || b.runId !== runId + '/second'))
+        throw Error('Mismatched parent lock barrier identity');
       const pair = {
         site: a.site,
+        ...(request.parentTrial ? { runId } : {}),
         separateBackends: true,
         firstStage: a.stage,
         secondStage: b.stage,
-        firstBarrier: { site: a.site, dispatch: a.dispatch },
-        secondBarrier: { site: b.site, dispatch: b.dispatch }
+        firstBarrier: { site: a.site, dispatch: a.dispatch, ...(request.parentTrial ? { runId: a.runId } : {}) },
+        secondBarrier: { site: b.site, dispatch: b.dispatch, ...(request.parentTrial ? { runId: b.runId } : {}) }
       };
       const backends = new Map(),
         transactions = new Map();
@@ -409,10 +424,12 @@ async function concurrentCommands() {
             'SELECT $1::integer AS blocked, unnest(pg_blocking_pids($1)) AS holder',
             [b.pid]
           );
-          pair.blockers = rows.map((r) => ({
+          const witnessed = request.parentTrial ? rows.filter((r) => r.holder === a.pid) : rows;
+          pair.blockers = witnessed.map((r) => ({
             blocked: label(backends, r.blocked),
             holder: label(backends, r.holder),
-            dispatch: b.dispatch
+            dispatch: b.dispatch,
+            ...(request.parentTrial ? { runId, holderRunId: a.runId, blockedRunId: b.runId } : {})
           }));
         }
       }
@@ -442,7 +459,7 @@ async function concurrentCommands() {
 }
 let completion;
 try {
-  if (['race-commit', 'race-rollback', 'compatible-readers'].includes(mode)) {
+  if (['race-commit', 'race-rollback', 'compatible-readers', 'parent-lock'].includes(mode)) {
     process.stdout.write(JSON.stringify(await concurrentCommands()));
   } else {
     const real = (await bound(command.transactions))(poolAdapter);

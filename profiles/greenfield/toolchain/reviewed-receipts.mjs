@@ -1,5 +1,6 @@
 import { canonicalDigest } from './postgres-schema.mjs';
 import { decimalInt8, receiptInstant } from './persisted-receipt.mjs';
+import { orderedEvents } from './shared-proof.mjs';
 import { attemptKey } from './terminal-evidence.mjs';
 
 // Called only after successful replay of the entire command. Project the two
@@ -16,6 +17,57 @@ function resultIdentity(value, template) {
 function relativeRun(fact, expected, role) {
   if (fact.runId !== expected) throw Error('Mismatched run attribution in reviewed receipt');
   fact.runId = role;
+}
+
+// A version 2 result and its state are entirely literal. Only references at
+// protocol-defined positions may vary across two independently replayed heads.
+export function reviewedLiteralRow(original, { runId }, shared) {
+  const row = structuredClone(original);
+  if (['race-commit', 'race-rollback', 'compatible-readers'].includes(row.mode)) {
+    for (const side of ['first', 'second'])
+      for (const event of row.trace[side].events) relativeRun(event, runId + '/' + side, side);
+  } else {
+    for (const event of row.trace.events) relativeRun(event, runId, 'run');
+    if (row.mode === 'late')
+      for (const stage of ['during', 'after'])
+        for (const op of Object.keys(shared.late)) relativeRun(row.trace.expiry[stage][op], runId, 'run');
+  }
+  return canonicalDigest(row);
+}
+
+// These are fields emitted at dispatch and completion by the V2 worker.
+export function literalStatement(event) {
+  return typeof event?.sql === 'string' && event.sql.trim().length > 0 &&
+    typeof event.command === 'string' && event.command.length > 0 &&
+    typeof event.inCallback === 'boolean' &&
+    Array.isArray(event.locations) && event.locations.every((site) => typeof site === 'string') &&
+    (Number.isSafeInteger(event.rowCount) && event.rowCount >= 0 ||
+      event.rowCount === null && !['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'MERGE'].includes(event.command));
+}
+
+// These independently attributable fragments can prove a difference even
+// when a missing observation prevents construction of the complete row.
+export function literalFragments(row, { runId }) {
+  const fragments = {};
+  const pair = ['race-commit', 'race-rollback', 'compatible-readers'].includes(row.mode);
+  for (const role of pair ? ['first', 'second'] : ['run']) {
+    const trace = pair ? row.trace?.[role] : row.trace;
+    const expected = pair ? runId + '/' + role : runId;
+    if (!Array.isArray(trace?.events)) continue;
+    const dispatches = new Map();
+    for (const event of trace.events)
+      dispatches.set(event?.dispatch, (dispatches.get(event?.dispatch) ?? 0) + 1);
+    for (const [i, event] of trace.events.entries()) {
+      if (!literalStatement(event) || event.runId !== expected || event.dispatch !== i + 1 ||
+          event.completed !== event.dispatch || dispatches.get(event.dispatch) !== 1) continue;
+      fragments[role + '.event.' + event.dispatch] = canonicalDigest({ ...event, runId: role });
+    }
+    if (!trace.events.every(literalStatement) || !orderedEvents(trace, expected, () => {})) continue;
+    for (const field of ['value', 'committed', 'injected']) {
+      if (Object.hasOwn(trace, field)) fragments[role + '.' + field] = canonicalDigest(trace[field]);
+    }
+  }
+  return fragments;
 }
 
 function snapshotIdentity(fact, runId, state, binding) {
