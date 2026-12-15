@@ -53,7 +53,8 @@ function wrongResult(r) { placed(r).trace.value.status = 'NOT_RECORDED'; }
 check('both independently replayed reports', () => {}, false, false);
 const application = read('application-' + implementationId + '.json');
 for (const name of ['Unknown.command', 'Storage.acceptCopy']) {
-  const extra = (r) => { rows(r).push({ ...structuredClone(placed(r)), command: name }); };
+  const extraRow = { ...structuredClone(placed(left)), command: name };
+  const extra = (r) => { rows(r).push(structuredClone(extraRow)); };
   check('unclaimed scoped row on both heads as ' + name, extra, false, true, true);
   const unclaimed = structuredClone(read('check-' + implementationId + '.json'));
   extra(unclaimed);

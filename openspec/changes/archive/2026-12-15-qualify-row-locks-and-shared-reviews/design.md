@@ -2,7 +2,7 @@
 
 ## Context
 
-The public example is a registry with an immutable parent and append-only revisions. A protected command checks an operator through a read-only port, locks the parent and appends the next revision if the caller's expected version is still current. The operator needs the decision immediately. A shared PostgreSQL transaction allows the access check and the revision decision to use the agreed locks. An uncommitted attempt leaves no new revision. After a lost commit reply the project recovers by its existing durable request key. Business states, conflict results and recovery of specific revisions belong to project design. [Interaction guidance](../../../docs/architecture/module-interactions.md)
+The public example is a registry with an immutable parent and append-only revisions. A protected command checks an operator through a read-only port, locks the parent and appends the next revision if the caller's expected version is still current. The operator needs the decision immediately. A shared PostgreSQL transaction allows the access check and the revision decision to use the agreed locks. An uncommitted attempt leaves no new revision. After a lost commit reply the project recovers by its existing durable request key. Business states, conflict results and recovery of specific revisions belong to project design. [Interaction guidance](../../../../docs/architecture/module-interactions.md)
 
 The change extends the installed PostgreSQL verifier and its replay. The 0.4.1 release, an existing clean database and a neutral Git history provide the comparison points. [Reproduction](evidence/README.md)
 

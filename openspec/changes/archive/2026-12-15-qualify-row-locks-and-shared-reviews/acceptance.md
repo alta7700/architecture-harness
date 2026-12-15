@@ -1,0 +1,5 @@
+# Scoped release decision
+
+The maintainer authorized completion and delivery after approving the [design revision](approval.md). Under that delegation Harness 0.4.2 is qualified for project adoption at kit `9bb0ac35b50c1d6792b3b64b05e4d79e3b39f2a4`. Its [independent review and qualification](implementation-review.md) cover the package producer, a clean installation, PostgreSQL, separate Git revisions through adoption and the downloaded reports from three CI projects. The receiving project was sent the exact kit, both archive hashes and the procedure for preparing its own candidate.
+
+The [Harness model](../../../../docs/architecture/README.md) records the cases in which a locking read can justify a column grant and independently replayed literal results can satisfy a review across revisions. The project maintainer decides which commands, schema, rights and recovery contracts to adopt, and when its own feature may enter Apply. [Project instructions](https://github.com/alta7700/architecture-harness/blob/9bb0ac35b50c1d6792b3b64b05e4d79e3b39f2a4/profiles/greenfield/transitions/shared-review.md)
