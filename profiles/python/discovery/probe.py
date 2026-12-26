@@ -107,11 +107,12 @@ def probe(db, dsn):
                 "-IB",
                 HERE / "server.py",
                 str(sock.fileno()),
+                "library",
             ],
             cwd="src",
             pass_fds=(sock.fileno(),),
             stdout=subprocess.PIPE,
-            env={"DATABASE_URL": dsn},
+            env={"DATABASE_URL": dsn, "LIBRARY_PREVIEW": os.environ["LIBRARY_PREVIEW"]},
         ) as child:
             try:
                 for _ in range(200):
@@ -125,6 +126,20 @@ def probe(db, dsn):
                 else:
                     raise ValueError("server startup timeout")
                 result = request(port, "POST", "/loans")
+                try:
+                    caller = json.loads(
+                        command(
+                            "sandbox-exec",
+                            "-p",
+                            f'(version 1)(allow default)(deny file-write*)(deny network*)(allow network-outbound (remote ip "localhost:{port}"))',
+                            os.environ["NODE_BINARY"],
+                            HERE / "invoke.cjs",
+                            str(port),
+                            env={"PATH": os.environ["PATH"]},
+                        )
+                    )
+                except (subprocess.SubprocessError, ValueError):
+                    caller = None
             finally:
                 child.terminate()
                 try:
@@ -134,9 +149,12 @@ def probe(db, dsn):
                     child.wait()
                     raise
     traces = list(map(json.loads, stdout.splitlines()))
-    if [r["operation"] for r in traces] != [export["operation"], result["operation"]]:
+    if [r["operation"] for r in traces[:2]] != [
+        export["operation"],
+        result["operation"],
+    ]:
         raise ValueError("missing or ambiguous server trace")
-    return {"export": export, "response": result, "traces": traces}
+    return {"export": export, "response": result, "traces": traces, "caller": caller}
 
 
 if __name__ == "__main__":

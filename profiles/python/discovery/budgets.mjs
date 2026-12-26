@@ -12,7 +12,7 @@ export function measure(dir, graph) {
     { cwd: dir, encoding: 'utf8', env: { PATH: process.env.PATH } });
   const contexts = {};
   for (const file of graph.files) {
-    const scope = file.match(/^src\/library\/modules\/\w+(?=\/)/)?.[0];
+    const scope = file.match(/^src\/\w+\/modules\/\w+(?=\/)/)?.[0];
     if (!scope) continue;
     const owner = scope.split('/').at(-1);
     contexts[scope] ??= [...new Set(graph.edges.filter(e =>

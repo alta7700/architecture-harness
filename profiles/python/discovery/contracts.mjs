@@ -1,0 +1,127 @@
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { digest } from '../node_modules/architecture-harness/dist/core/public.js';
+
+const root = import.meta.dirname;
+const pin = JSON.parse(readFileSync(join(root,'consumer.json'))).schema;
+const operation = 'POST /loans';
+const receipt = doc => doc?.components?.schemas?.Receipt;
+const published = doc => Object.entries(doc?.paths ?? {}).flatMap(([path, methods]) =>
+  Object.keys(methods).map(m => m.toUpperCase() + ' ' + path));
+
+// Deliberately small compatibility domain. Only the flat receipt may evolve.
+// Do not send arbitrary OpenAPI, remote references or plugins to the generator.
+function supported(doc) {
+  const shape = structuredClone(doc);
+  const model = receipt(shape);
+  if (model?.type !== 'object' || !Array.isArray(model.required) || !model.properties ||
+      !model.required.every(k => Object.hasOwn(model.properties,k))) return false;
+  for (const [name,field] of Object.entries(model.properties)) {
+    if (!/^[a-z][a-z_0-9]*$/.test(name) || !['integer','string','boolean'].includes(field.type)
+        || Object.keys(field).some(k => !['type','title','format','default'].includes(k))
+        || (Object.hasOwn(field,'default') && (typeof field.default !== 'string' || !/^[a-z]+$/.test(field.default)))
+        || (field.format && field.format !== 'date-time')
+        || !/^[A-Za-z0-9 ]+$/.test(field.title)) return false;
+  }
+  shape.components.schemas.Receipt = receipt(pin);
+  return digest(shape) === digest(pin);
+}
+
+function compare(previous, doc, fail) {
+  for (const key of receipt(previous)?.required ?? []) {
+    const model = receipt(doc);
+    const before = receipt(previous).properties[key], now = model?.properties?.[key];
+    if (!model?.required?.includes(key) || !now || before.type !== now.type || before.format !== now.format)
+      fail('Lost response guarantee ' + key);
+  }
+  const old = previous.paths?.['/loans']?.post;
+  const next = doc?.paths?.['/loans']?.post;
+  if (old && !next) fail('Missing published ' + operation);
+  if (old && next) {
+    for (const key of ['operationId','parameters','requestBody','responses'])
+      if (digest([old[key]]) !== digest([next[key]])) fail('Changed operation contract ' + key);
+    for (const key of ['Body','HTTPValidationError','ValidationError'])
+      if (digest([previous.components?.schemas?.[key]]) !== digest([doc.components?.schemas?.[key]]))
+        fail('Changed schema ' + key);
+  }
+}
+
+export function contracts(plan, before, after) {
+  const gaps = [], findings = [], variants = {}, covered = [];
+  const generated = new Map();
+  for (const name of plan.variants) {
+    const gap = reason => gaps.push(name + ': ' + reason);
+    const fail = reason => findings.push({ rule:'EVD-01', severity:'error', location:name,
+      reason, id:'EVD-01:' + digest([name,reason]) });
+    const live = after.observations[name];
+    const composed = after.inventory[name];
+    const routes = live?.traces[0]?.registrations ?? composed?.registrations ?? [];
+    const doc = live?.export.body ?? composed?.schema;
+    const previous = before.observations[name]?.export.body;
+    const record = variants[name] = { published: published(doc), routes: [], schemaSha256:digest(doc ?? null) };
+    if (!composed || !live || !previous) gap('missing composition, live response or base');
+    if (live && composed && (digest(composed.schema) !== digest(doc) ||
+        digest(composed.registrations) !== digest(routes))) fail('Composition and HTTP export disagree');
+    if (live && live.traces.some(t => digest(t.registrations) !== digest(routes)))
+      fail('Registration changed across requests');
+    const seen = new Set();
+    for (const route of routes) {
+      const op = route.operation;
+      if (!op || seen.has(op)) {
+        gap('unsupported or ambiguous registration ' + (op ?? route.unsupported));
+        continue;
+      }
+      seen.add(op);
+      const owner = route.endpoint.path.match(/^[\w]+\/modules\/(\w+)\//)?.[1] ?? null;
+      const exercised = live?.traces.slice(1).filter(t => t.operation === op &&
+        t.calls.some(c => digest(c) === digest(route.endpoint))).length ?? 0;
+      const exposure = route.published ? 'published' : 'hidden';
+      record.routes.push({ operation:op, owner, exposure, exercised, required:true });
+      if (!owner) gap('unresolved owner ' + op);
+      if (!exercised) gap('missing invocation ' + op);
+      if (after.fixture && (op !== operation || !route.published || owner !== 'lending'))
+        fail('Outside first-loan exposure: ' + exposure + ' ' + op);
+      if (route.published !== record.published.includes(op)) fail('Registration and export differ for ' + op);
+    }
+    for (const op of record.published)
+      if (!seen.has(op)) fail('Published without registration ' + op);
+    if (after.fixture && !seen.has(operation)) gap('missing mandatory registration ' + operation);
+    if (!live) continue;
+    if (live.export.status !== 200 || live.response.status !== 201) fail('Unexpected HTTP result');
+    if (!live.caller || live.traces.length !== 3 || live.traces[2].operation !== operation ||
+        !live.traces[2].calls.some(c => c.name === 'issue_handler.<locals>.handle'))
+      gap('missing real consumer execution');
+    else if (live.caller.status !== 201 || live.caller.id !== live.response.body.loan_id ||
+        live.caller.reader !== 'ada') fail('Consumer received a different receipt');
+    if (live.response.status === 201) {
+      for (const key of receipt(pin).required)
+        if (!Object.hasOwn(live.response.body,key)) fail('Missing HTTP response field ' + key);
+    }
+    compare(pin,doc,fail);
+    if (previous && supported(previous) && digest(previous) !== digest(pin)) compare(previous,doc,fail);
+    if (!supported(previous)) gap('unsupported base OpenAPI shape');
+    if (!supported(doc)) {
+      gap('unsupported OpenAPI shape');
+      continue;
+    }
+    try {
+      if (!generated.has(record.schemaSha256)) {
+        const result = JSON.parse(execFileSync(process.execPath,[join(root,'client.mjs')],{
+          cwd:root, input:JSON.stringify(doc), timeout:45000, stdio:'pipe', env:{PATH:process.env.PATH}
+        }));
+        generated.set(record.schemaSha256,result);
+      }
+      record.client = generated.get(record.schemaSha256);
+      if (record.client.stale.length) fail('Stale generated client: ' + record.client.stale.join(', '));
+      if (record.client.exit !== 0) fail('Consumer typecheck failed');
+      covered.push(name);
+    } catch {
+      gap('missing Hey API generation or TypeScript result');
+    }
+  }
+  for (const item of Object.values(variants))
+    for (const r of item.routes) r.configurationOnly = Object.values(variants)
+      .some(v => !v.routes.some(other => other.operation === r.operation));
+  return { gaps, findings, covered, variants };
+}

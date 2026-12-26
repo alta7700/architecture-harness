@@ -1,0 +1,42 @@
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync, copyFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { createClient } from '@hey-api/openapi-ts';
+import { generateSdk, writeTree, differences } from '../node_modules/architecture-harness-greenfield-tools/storefront-sdk.mjs';
+import { sha } from '../python/integrity.mjs';
+
+const root = import.meta.dirname;
+const pin = JSON.parse(readFileSync(join(root,'consumer.json')));
+const hash = tree => Object.fromEntries(Object.entries(tree).map(([path,body]) => [path,sha(body)]));
+const generate = schema => generateSdk(schema, createClient);
+const compile = dir => {
+  copyFileSync(join(root,'caller.ts'),join(dir,'caller.ts'));
+  writeFileSync(join(dir,'tsconfig.json'), JSON.stringify({ compilerOptions: {
+    target:'ES2022', module:'CommonJS', strict:true, types:[], outDir:'build', noEmitOnError:true
+  }, files:['caller.ts'] }));
+  const child = spawnSync(process.execPath, [join(root,'node_modules/typescript/bin/tsc'), '--pretty','false'],
+    { cwd: dir, timeout:30000, encoding:'utf8' });
+  if (child.status !== 0 && !child.stdout?.includes('error TS')) throw Error('Missing TypeScript result');
+  return { exit:child.status, diagnostics:child.stdout };
+};
+
+if (process.argv[2] === 'install') {
+  const tree = await generate(pin.schema);
+  if (differences(pin.hashes,hash(tree)).length) throw Error('Pinned consumer regeneration mismatch');
+  const dir = join(root,'consumer');
+  writeTree(join(dir,'sdk'), tree);
+  writeFileSync(join(dir,'package.json'),'{"type":"commonjs"}');
+  const built = compile(dir);
+  if (built.exit) throw Error(built.diagnostics);
+} else {
+  // Candidate output is typechecked in isolation. Only the pinned caller runs over HTTP.
+  const dir = mkdtempSync('/private/tmp/ah-sdk-');
+  try {
+    const tree = await generate(JSON.parse(readFileSync(0)));
+    writeTree(join(dir,'sdk'),tree);
+    const hashes = hash(tree);
+    console.log(JSON.stringify({ hashes, stale:differences(pin.hashes,hashes), ...compile(dir) }));
+  } finally {
+    rmSync(dir,{recursive:true,force:true});
+  }
+}

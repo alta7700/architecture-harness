@@ -10,6 +10,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "grimp"))
 import grimp
 
+PACKAGE = sys.argv[1] if len(sys.argv) > 1 else "library"
 PERMITS = {
     "domain": {"domain"},
     "application": {"application", "domain"},
@@ -23,11 +24,11 @@ PERMITS = {
 
 def classify(module):
     parts = module.split(".")
-    if parts[:2] == ["library", "modules"] and len(parts) >= 3:
+    if parts[:2] == [PACKAGE, "modules"] and len(parts) >= 3:
         return parts[2], parts[3] if len(parts) > 3 else "package"
-    if parts[:3] == ["library", "app", "bootstrap"]:
+    if parts[:3] == [PACKAGE, "app", "bootstrap"]:
         return None, "bootstrap"
-    if parts[:2] == ["library", "shared"]:
+    if parts[:2] == [PACKAGE, "shared"]:
         return None, "shared"
     return None, "package"
 
@@ -130,7 +131,7 @@ def analyze():
         if grimp.__version__ != "3.17":
             raise ValueError("Grimp version")
         graph = grimp.build_graph(
-            "library", cache_dir=None, exclude_type_checking_imports=False
+            PACKAGE, cache_dir=None, exclude_type_checking_imports=False
         )
         observed = {
             (src, dst, d["line_number"]): d
@@ -261,7 +262,7 @@ def analyze():
             for dst, symbol, alias in targets:
                 if symbol == "*":
                     gaps.append(location + " wildcard import")
-                if dst.split(".")[0] != "library":
+                if dst.split(".")[0] != PACKAGE:
                     external = dst.split(".")[0]
                     if external not in sys.stdlib_module_names:
                         if external not in {

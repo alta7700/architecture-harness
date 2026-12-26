@@ -4,11 +4,12 @@ import { randomUUID } from 'node:crypto';
 import { lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { digest, finish, safePath } from '../node_modules/architecture-harness/dist/core/public.js';
-import { Snapshot, git } from '../node_modules/architecture-harness/dist/driver/git.js';
+import { Snapshot } from '../node_modules/architecture-harness/dist/driver/git.js';
 import { verifyInstallation } from '../node_modules/architecture-harness/dist/driver/installation.js';
 import { verify, sha } from '../python/integrity.mjs';
 import { profile, reference, resolvePython } from './policy.mjs';
 
+import { contracts } from './contracts.mjs';
 import { measure, assess } from './budgets.mjs';
 import { boundaries } from './boundaries.mjs';
 
@@ -39,21 +40,26 @@ function snapshot(tree, side, scratch, plan, gaps) {
   const dir = join(scratch, side);
   const paths = [...tree.entries.keys()];
   const source = paths.filter(p => p.startsWith('src/'));
-  const modules = source.filter(p => /^src\/library\/modules\/\w+\/public\.py$/.test(p));
-  const facts = { revision: tree.commit, tree: tree.tree, files: {}, modules,
-    profileCandidate: ['uv.lock', 'pyproject.toml', 'src/library/app/bootstrap/server.py']
-      .every(p => paths.includes(p)) ? profile : null, observations: {} };
+  const packages = source.filter(p => /^src\/[A-Za-z_]\w*\/__init__\.py$/.test(p)).map(p => p.split('/')[1]);
+  const pkg = packages[0];
+  const modules = source.filter(p => /^src\/\w+\/modules\/\w+\/public\.py$/.test(p));
+  const facts = { revision: tree.commit, tree: tree.tree, files: {}, modules, packages, inventory: {},
+    profileCandidate: pkg && paths.includes('pyproject.toml') ? profile : null, observations: {} };
   try {
-    const pinned = new Snapshot(reference);
+    if (packages.length !== 1) throw Error('Expected one regular package under src/');
+    if (!facts.profileCandidate || !modules.length) gaps.push(side + ': missing Python bindings');
     const db = paths.filter(p => p.startsWith('db/'));
-    const required = [...pinned.entries.keys()].filter(p => p.startsWith('db/'));
-    if (!facts.profileCandidate || !modules.length) throw Error('Missing Python service layout');
-    if (digest(db) !== digest(required) || [...required, 'pyproject.toml', 'uv.lock']
-      .some(p => tree.entries.get(p)?.oid !== pinned.entries.get(p)?.oid))
-      throw Error('Unsupported database fixture or application lock');
-    for (const path of [...source, ...db]) {
-      if (!safePath(path) || (path.startsWith('src/') && !/^src\/library\/(\w+\/)*\w+\.py$/.test(path)))
-        throw Error('Unsupported snapshot entry ' + path);
+    const fixture = plan.tools.manifest.fixture;
+    const compatible = facts.fixture = pkg === 'library' && db.length === 2 &&
+      Object.entries(fixture).every(([path,hash]) => tree.entries.has(path) &&
+        tree.entries.get(path).mode.startsWith('100') && sha(tree.read(path)) === hash);
+    if (paths.some(p => p.endsWith('/pyproject.toml') || p.endsWith('/uv.lock')))
+      gaps.push(side + ': unsupported nested Python workspace');
+    for (const path of [...source, ...(compatible ? db : [])]) {
+      if (!safePath(path) || (path.startsWith('src/') && !/^src\/\w+\/(\w+\/)*\w+\.py$/.test(path))) {
+        gaps.push(side + ': unsupported snapshot entry ' + path);
+        continue;
+      }
       const bytes = tree.read(path);
       const to = join(dir, path);
       mkdirSync(dirname(to), { recursive: true });
@@ -61,8 +67,8 @@ function snapshot(tree, side, scratch, plan, gaps) {
       facts.files[path] = { blob: tree.entries.get(path).oid, sha256: sha(bytes) };
     }
     function worker(file, env = {}) {
-      const bytes = execFileSync(python, ['-IB', join(root, file)], {
-        cwd: dir, timeout: 60000, maxBuffer: 8 << 20, stdio: ['ignore', 'pipe', 'pipe'],
+      const bytes = execFileSync(python, ['-IB', join(root, file), pkg], {
+        cwd: dir, timeout: 90000, maxBuffer: 8 << 20, stdio: ['ignore', 'pipe', 'pipe'],
         env: { PATH: process.env.PATH, DOCKER_CONTEXT: process.env.DOCKER_CONTEXT, ...env }
       });
       return JSON.parse(bytes);
@@ -71,23 +77,42 @@ function snapshot(tree, side, scratch, plan, gaps) {
     if (side === 'base') gaps.push(...facts.graph.gaps.map(g => 'base: ' + g));
     facts.metrics = measure(dir, facts.graph);
     if (side === 'base') gaps.push(...facts.metrics.gaps.map(g => 'base: ' + g));
-    const raw = worker('probe.py', {
-      AH_DISCOVERY_PORT: process.env.AH_DISCOVERY_PORT,
-      AH_DISCOVERY_PASSWORD: process.env.AH_DISCOVERY_PASSWORD
-    });
-    facts.observations.normal = raw;
-    if (raw.response.status !== 201 || !raw.traces[1].calls.length)
-      gaps.push(side + ': missing successful first-loan invocation');
+    for (const variant of plan.variants) {
+      const settings = { LIBRARY_PREVIEW: variant === 'preview' ? '1' : '0' };
+      const where = side + '/' + variant;
+      try {
+        const policy = '(version 1)(allow default)(deny network*)(deny file-write*)(deny process-fork)(deny signal)' +
+          '(deny file-read* (subpath "/Users"))(allow file-read* (subpath "' + dirname(root) + '"))';
+        facts.inventory[variant] = JSON.parse(execFileSync('sandbox-exec', ['-p',policy,python,'-IB',
+          join(root,'server.py'),'inventory',pkg], { cwd:join(dir,'src'), timeout:15000, stdio:'pipe',
+          env:{ ...settings,DATABASE_URL:'postgresql://127.0.0.1:1/offline' } }));
+      } catch {
+        gaps.push(where + ': unresolved FastAPI composition');
+      }
+      if (!compatible || !process.env.AH_DISCOVERY_PORT || !process.env.AH_DISCOVERY_PASSWORD) {
+        gaps.push(where + ': missing qualified live fixture or isolated database');
+        continue;
+      }
+      try {
+        const raw = worker('probe.py', { ...settings, NODE_BINARY:process.execPath,
+          AH_DISCOVERY_PORT:process.env.AH_DISCOVERY_PORT, AH_DISCOVERY_PASSWORD:process.env.AH_DISCOVERY_PASSWORD });
+        facts.observations[variant] = raw;
+        if (raw.response.status !== 201 || !raw.traces[1].calls.length)
+          gaps.push(where + ': missing successful first-loan invocation');
+      } catch {
+        gaps.push(where + ': missing live HTTP observation');
+      }
+    }
   } catch (error) {
     gaps.push(side + ': ' + (error.status ? 'Missing required runtime observation' : error.message));
   }
-  facts.rawSha256 = digest(facts.observations);
+  facts.rawSha256 = digest([facts.inventory,facts.observations]);
   return facts;
 }
 
 function bindings(facts) {
   return {
-    profile: facts.profileCandidate, imports: facts.graph?.edges, modules: facts.modules, files: facts.files,
+    profile: facts.profileCandidate, packages:facts.packages, composition:facts.inventory, imports: facts.graph?.edges, modules: facts.modules, files: facts.files,
     variants: Object.fromEntries(Object.entries(facts.observations).map(([name, raw]) =>
       [name, { registered: raw.traces[0].registrations, published: raw.export.body.paths,
         executed: raw.traces[1].calls, status: raw.response.status }]))
@@ -114,12 +139,16 @@ function discover() {
     const flags = new Map();
     for (let i = 0; i < pairs.length; i += 2) {
       const name = pairs[i];
-      if (!['--base','--head','--profile','--format','--change'].includes(name) ||
+      if (!['--base','--head','--profile','--format','--change','--revision'].includes(name) ||
           flags.has(name) || !pairs[i+1] || pairs[i+1].startsWith('--')) throw Error('Invalid flag ' + name);
       flags.set(name, pairs[i+1]);
     }
     if (!['onboard','check'].includes(command) || flags.get('--profile') !== profile ||
         flags.get('--format') !== 'json') throw Error('Expected onboard or check with explicit Python profile and JSON');
+    if (flags.has('--revision')) {
+      if (command !== 'onboard' || flags.has('--base') || flags.has('--head')) throw Error('Ambiguous revision');
+      for (const k of ['--base','--head']) flags.set(k,flags.get('--revision'));
+    }
     change = flags.get('--change') ?? null;
     const base = new Snapshot(flags.get('--base')), head = new Snapshot(flags.get('--head'));
     const adopted = resolvePython(base, head, findings, gaps);
@@ -127,7 +156,7 @@ function discover() {
       profile, effectivePolicySha256: digest(adopted), lockBlob: base.entries.get('uv.lock')?.oid ?? null };
     evidence.adoption = adopted;
     const plan = { input, change, command, execution: randomUUID(), tools: installation(),
-      reference, operation: 'POST /loans', variants: ['normal'] };
+      reference, operation: 'POST /loans', variants: ['normal','preview'] };
     const backend = evidence.backend = { version: 1, plan };
     scratch = mkdtempSync('/private/tmp/ah-discovery-');
     const before = backend.base = snapshot(base, 'base', scratch, plan, gaps);
@@ -147,6 +176,11 @@ function discover() {
     required.push({ ...row, rule: 'BUD-01', check: 'module-budgets' });
     results.push({ ...results[0], check: 'module-budgets', tool: 'Ruff 0.17.8 C901 + Grimp 3.17',
       findings: budgets.findings, unresolved: budgets.gaps });
+    const contract = contracts(plan,before,after);
+    backend.contracts = contract.variants;
+    required.push({ rule:'EVD-01', check:'public-contracts', scope:'project', expected:plan.variants });
+    results.push({ ...results[0], check:'public-contracts', tool:'Hey API 0.99.0 + TypeScript 5.9.3',
+      findings:contract.findings, unresolved:contract.gaps, covered:contract.covered });
     gaps.push('Discovery only: full Python readiness is not qualified');
   } catch (error) {
     gaps.push(error.message);

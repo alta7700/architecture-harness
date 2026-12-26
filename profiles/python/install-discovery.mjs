@@ -24,7 +24,12 @@ for (const [name, hash] of Object.entries(tools)) {
   const path = execFileSync('/usr/bin/which', [name], { encoding: 'utf8' }).trim();
   if (sha(readFileSync(path)) !== hash) throw Error('Native pin mismatch for ' + name);
 }
-writeFileSync(join(checker, 'discovery.json'), JSON.stringify({ producer, files }, null, 2));
 execFileSync('uv', ['pip', 'install', '--no-build', '--no-python-downloads', '--require-hashes',
   '--python', join(kit, '.venv/bin/python'), '--target', join(checker, 'grimp'),
   '-r', join(dir, 'analyzers.txt')], { stdio: 'inherit' });
+execFileSync('npm', ['ci','--ignore-scripts','--no-audit','--no-fund'], { cwd:dir, stdio:'inherit' });
+execFileSync(process.execPath, [join(dir,'client.mjs'),'install'], { cwd:dir, stdio:'inherit' });
+// A consumer repository has no dependency on Git objects from the reference.
+const fixture = Object.fromEntries(['db/seed.sql','db/migrations/202612260001_lending.sql','pyproject.toml','uv.lock']
+  .map(name => [name,sha(git('show', 'c4a25cdea574c2d62e6c3edd9bd360f37d90a6bf:examples/python-library/' + name))]));
+writeFileSync(join(checker,'discovery.json'),JSON.stringify({producer,files,fixture},null,2));

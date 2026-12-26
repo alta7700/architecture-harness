@@ -1,6 +1,7 @@
 """Isolated loopback target. Record code objects reached during each HTTP dispatch."""
 
 import asyncio
+import importlib
 import inspect
 import json
 import socket
@@ -57,9 +58,13 @@ def registrations(app):
 
 
 async def serve():
-    from library.app.bootstrap.server import create_app
-
-    app = create_app()
+    factory = importlib.import_module(sys.argv[2] + ".app.bootstrap.server")
+    app = factory.create_app()
+    if sys.argv[1] == "inventory":
+        print(
+            json.dumps({"registrations": registrations(app), "schema": app.openapi()})
+        )
+        return
 
     async def traced(scope, receive, send):
         if scope["type"] != "http":
