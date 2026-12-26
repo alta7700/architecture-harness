@@ -172,6 +172,11 @@ def transaction(item, groups, seen, static, plan, issues):
     require(len(ends) == 1 and ends[0]["txid"] > 0, "unresolved transaction end")
     end = ends[0]
     xid = end["txid"]
+    if mode not in FAULTS or mode == "policy":
+        require(
+            phases["settled"] <= phases["policy"] < phases["released"],
+            "missing policy boundary",
+        )
     tags = stream["tags"]
     result = {
         "pid": pid,
@@ -314,6 +319,7 @@ def transaction(item, groups, seen, static, plan, issues):
     )
     for point in (
         ["released"]
+        + (["policy"] if "policy" in phases else [])
         + (
             ["completion"]
             if "requested" in stream

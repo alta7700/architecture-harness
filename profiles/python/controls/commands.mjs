@@ -9,6 +9,8 @@ const controls={
   early:[original.replace('await transaction.commit()','pass')
     .replace('            accepted = commit(result)','            await transaction.commit()\n            accepted = commit(result)'),'early commit'],
   isolation:[original.replace('read_committed','repeatable_read'),'changed isolation'],
+  expiry:[original.replace('scope.expire()', 'pass')
+    .replace('accepted = commit(result)','accepted = commit(result)\n            scope.expire()'),'scope open at policy'],
   completion:[original.replace('self._owner = None','pass'),'escaped statement during policy'],
   released:[original.replace('self._connection = connection','self._connection = connection\n        self._raw = connection._con')
     .replace('        self._check()\n        return await self._connection.fetchrow',

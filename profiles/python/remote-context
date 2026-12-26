@@ -1,0 +1,13 @@
+# Check the independently supplied SSH endpoint before creating any resources.
+require_remote_context() {
+  local context="${1:-}" endpoint="${2:-}" actual
+  if [[ -z "$context" || ! "$endpoint" =~ ^ssh://[^/[:space:]]+$ ]]; then
+    echo 'Expected a named Docker context and a nonempty SSH endpoint' >&2
+    return 2
+  fi
+  actual=$(docker --context "$context" context inspect "$context" --format '{{.Endpoints.docker.Host}}') || return 2
+  if [[ "$actual" != "$endpoint" ]]; then
+    echo 'Docker context does not match the expected SSH endpoint' >&2
+    return 2
+  fi
+}

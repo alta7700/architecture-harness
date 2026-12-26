@@ -2,9 +2,11 @@
 # Run from a trusted full Harness checkout. Keep the private review directory.
 set -euo pipefail
 export PATH="/opt/homebrew/bin:$PATH"
-export DOCKER_CONTEXT DOCKER_ENDPOINT
-[[ "${DOCKER_CONTEXT:-}" == homelab-docker-host && "${DOCKER_ENDPOINT:-}" == ssh://*@docker-host ]]
 unset DOCKER_HOST BUILDX_BUILDER
+source "$(dirname "$0")/remote-context"
+require_remote_context "${DOCKER_CONTEXT:-}" "${DOCKER_ENDPOINT:-}"
+export DOCKER_CONTEXT DOCKER_ENDPOINT
+"$(dirname "$0")/controls/remote-context"
 work=$(mktemp -d /private/tmp/ah4.XXXXXXXX)
 echo "Review directory $work"
 git clone -q --no-hardlinks . "$work/repo"

@@ -118,6 +118,14 @@ async def observed(pool, bind, work, commit, uncertain):
 
     def policy(result):
         phase("policy")
+        # The completion callback is synchronous. Inspect the same live guard
+        # before any application completion policy can run.
+        try:
+            retained._check()
+        except RuntimeError as err:
+            trace["expiry"]["policy"] = str(err)
+        else:
+            trace["expiry"]["policy"] = "accepted"
         if fault == "policy":
             trace["injected"] = fault
             raise Injected

@@ -1,9 +1,11 @@
 """Only the runner chooses the required trials, independent of application behavior."""
 
+import subprocess
 from copy import deepcopy
 
+import asyncpg
 from races import RACES, race
-from reconcile import require
+from reconcile import Gap, require
 from recovery import RECOVERY, recover
 from scenarios import BASIC, basic, capture
 from verify import judge
@@ -31,7 +33,22 @@ async def suite(db, plan, checks):
         trials = {"single": basic}
     raw = {}
     for name, action in trials.items():
-        raw[name] = await capture(db, checks["migrations"], name, action)
+        try:
+            raw[name] = await capture(db, checks["migrations"], name, action)
+        except (
+            Gap,
+            TimeoutError,
+            ValueError,
+            OSError,
+            EOFError,
+            subprocess.SubprocessError,
+            asyncpg.PostgresError,
+        ) as err:
+            # Do not continue on an uncertain cluster. Keep completed trials and
+            # independently established ownership findings in the same report.
+            result = verdict(plan, checks, trials, raw)
+            result["gaps"].append(f"{name}: capture failed ({type(err).__name__})")
+            return result
     result = verdict(plan, checks, trials, raw)
     controls = result["controls"] = {}
     if not result["exit"]:
