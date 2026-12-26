@@ -17,3 +17,16 @@ scripts/with-db psql -X -Atc 'SHOW server_version'
 ```
 
 Use `ruff format src tests` for formatting and rerun both read-only checks. The database wrapper provisions a new SCRAM-protected cluster on loopback with a random password and port, runs the supplied command with a disposable `library_test` database, then stops the cluster and deletes its own temporary directory. Run as a non-root user. Keep synthetic statement logs local. Never run the fixtures against a shared database.
+
+## Decision without infrastructure
+
+```bash
+PYTHONPATH=src python -S -m unittest tests.test_domain
+pytest -q tests/test_application.py
+```
+
+The first command disables site packages. The second injects fake ports into the production handler and changes only eligibility. The application chooses completion. Only a receipt authorizes commit.
+
+## Real HTTP and PostgreSQL
+
+`scripts/with-db scripts/check tests/integration/test_http.py` runs `dbmate migrate --strict` twice on an empty cluster and starts Uvicorn processes on loopback. A separate connection verifies the committed loan, attempt, outbox event and refused requests. Only use the sample credentials locally.
