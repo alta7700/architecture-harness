@@ -1,0 +1,116 @@
+5450bfd6b49dba173fd9d3c0e1b772c1cd009594
+bash profiles/python/replay-postgres
+SSH context guard: 5 rejected, 1 matched using synthetic metadata
+All checks passed!
+15 files already formatted
+application 2 permitted, 10 rejected before sentinel, discovery stopped before composition
+architecture 2 permitted, 10 rejected before sentinel, discovery stopped before composition
+trigger 2 {'gaps': ['synthetic lending fixture:1 lending.copies -> trigger indirect'], 'violations': []}
+cascade 2 {'gaps': ['synthetic lending fixture:1 lending.copies -> cascade catalog.titles via titles_copy_id_fkey'], 'violations': []}
+function 2 {'gaps': ["synthetic lending fixture:1 function edge [{'String': {'sval': 'lending'}}, {'String': {'sval': 'change'}}]"], 'violations': []}
+unknown owner 2 {'gaps': ['synthetic lending fixture:1 unknown owner public.schema_migrations'], 'violations': []}
+mixed 2 {'gaps': ['synthetic lending fixture:1 lending.copies -> cascade catalog.titles via titles_copy_id_fkey'], 'violations': ['synthetic lending fixture:1 foreign DELETE catalog.titles']}
+direct, trigger, upsert insert and update, CTE and cascade observed
+early 1 [ 'single: early commit' ]
+safe 0 0 0
+application 9da2dff1c98027a60b3a7d9fa25370fbb1d66784 fresh, upgrade, repeat, failed rollback 0, sorted only and stale schema 2
+isolation 1 [ 'single: changed isolation BEGIN ISOLATION LEVEL REPEATABLE READ;' ]
+foreign 1 5 0
+expiry 1 [ 'single: scope open at policy' ]
+interpolation 1 1 0
+completion 1 [
+  'single: escaped statement during policy',
+  'single: scope open at released',
+  'single: scope open at policy',
+  'single: scope open at completion'
+]
+opaque 2 0 2
+released 1 [
+  'single: escaped statement during released',
+  'single: scope open at released'
+]
+mutation 2 0 1
+shadow 2 0 1
+mixed 2 2 1
+tuple 2 0 1
+walrus 2 0 1
+architecture 9da2dff1c98027a60b3a7d9fa25370fbb1d66784 fresh, upgrade, repeat, failed rollback 0, sorted only and stale schema 2
+loop 2 0 1
+linked SQL file 2 before execution
+carry 1 [
+  'UPDATE lending.permissions SET eligible=false WHERE reader=$1',
+  'UPDATE catalog.titles SET title=$1'
+] []
+module 1 [ 'UPDATE catalog.titles SET title=$1' ] []
+closure 2 [
+  'UPDATE lending.permissions SET eligible=false WHERE reader=$1',
+  'UPDATE catalog.titles SET title=$1'
+] [
+  'src/library/modules/lending/infrastructure/postgres.py:61 mutated or shadowed SQL name query'
+]
+global 2 [
+  'UPDATE lending.permissions SET eligible=false WHERE reader=$1',
+  'UPDATE catalog.titles SET title=$1'
+] [
+  'src/library/modules/lending/infrastructure/postgres.py:57 mutated or shadowed SQL name query'
+]
+shadowed 0 [ 'UPDATE lending.permissions SET eligible=false WHERE reader=$1' ] []
+fragment 1 [
+  'UPDATE lending.permissions SET eligible=false WHERE reader=$1',
+  'UPDATE catalog.titles SET title=$1'
+] []
+repeating 1 [
+  'UPDATE lending.permissions SET eligible=false WHERE reader=$1',
+  'UPDATE catalog.titles SET title=$1'
+] []
+conditional 1 [
+  'UPDATE lending.permissions SET eligible=false WHERE reader=$1',
+  'UPDATE catalog.titles SET title=$1'
+] []
+nested 0 [ 'UPDATE lending.permissions SET eligible=false WHERE reader=$1' ] []
+defaultArgument 2 [ 'UPDATE lending.permissions SET eligible=false WHERE reader=$1' ] [
+  'src/library/modules/lending/infrastructure/postgres.py:58 mutated or shadowed SQL name query'
+]
+copied 1 [ 'UPDATE catalog.titles SET title=$1' ] []
+once 0 [ 'UPDATE lending.permissions SET eligible=false WHERE reader=$1' ] []
+unknown 2 [ 'UPDATE lending.permissions SET eligible=false WHERE reader=$1' ] [
+  'src/library/modules/lending/infrastructure/postgres.py:59 opaque SQL expression load()'
+]
+interrupted capture 2, retained [
+  'POST /loans lending src/library/modules/lending/infrastructure/postgres.py:55 foreign UPDATE catalog.titles'
+]
+baseline 22 trials 234 links 17 adverse replays 3cf77e463ec33417171d345d1b972e8006975ac8594fb49fddd528ef9189a98d
+architecture 22 trials 234 links 17 adverse replays 6a92f3e584c6f90c6bf3e79b097b7ebeb04f400de7bcd10c851809556eb95429
+Remote PostgreSQL 18.7 (Debian 18.7-1.pgdg12+5)
+unadopted 2 dce6db45d26f9a5002d1888c6011805fdf2b3a87 03dbec6d50585a8bd01f811608983baa84efd5de
+candidate self-approval 2 with two blockers, symbolic revision 2
+No remaining run containers or volumes
+
+added 135 packages in 635ms
+
+> architecture-harness@0.1.0 build
+> tsc -p tsconfig.json
+
+ℹ tests 33
+ℹ suites 0
+ℹ pass 33
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 151002.189834
+✓ change/add-python-library-profile
+✓ spec/architecture-verification
+✓ spec/astro-storefront
+✓ spec/change-assurance
+✓ spec/greenfield-typescript-profile
+✓ spec/postgres-schema-transitions
+✓ spec/project-constitution
+✓ spec/project-delivery
+✓ spec/project-harness-upgrade
+✓ spec/project-policy-resolution
+✓ change/repair-astro-receipts
+✓ spec/research-evidence
+✓ change/upgrade-harness-from-project
+Totals: 13 passed, 0 failed (13 items)
+Bash exit 0
