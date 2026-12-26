@@ -40,6 +40,24 @@ const cases = {
     body:[`tail = ${safe.replace('UPDATE ','')}`, 'for _ in [1,2]:',
       '    query = "UPDATE " + tail', '    '+call, `    tail = ${foreign.replace('UPDATE ','')}`]
   },
+  repeating: {
+    exit:1, expected:[safe,foreign],
+    body:[`query = ${safe}`, 'for _ in request.reader:', '    '+call, `    query = ${foreign}`]
+  },
+  conditional: {
+    exit:1, expected:[safe,foreign],
+    body:[`query = ${safe}`,`if request.reader: query = ${foreign}`,call]
+  },
+  nested: {
+    exit:0, expected:[safe],
+    body:[`query = ${safe}`, 'def outer():', `    query = ${safe}`,
+      '    def inner():', '        nonlocal query', `        query = ${foreign}`,
+      '    inner()', 'outer()',call]
+  },
+  defaultArgument: {
+    exit:2, expected:[safe],
+    body:[`query = ${safe}`, `def replace(arg=(query := ${foreign})): pass`,call]
+  },
   copied: {
     exit:1, expected:[foreign], before:`source = ${foreign}\nquery = source`,
     after:`source = ${safe}`, body:[call]
@@ -68,7 +86,7 @@ for (const [name,{exit,expected,before='',after='',body,full}] of Object.entries
   assert.equal(run.status,exit,run.stderr+JSON.stringify(report.verdict));
   for (const statement of expected) assert(variants.includes(JSON.parse(statement)));
   if (expected.includes(foreign)) assert(effects.violations.some(v=>v.includes('foreign UPDATE catalog.titles')));
-  if (!exit) assert.deepEqual(variants,[JSON.parse(safe)]);
+  if (exit!==2) assert.deepEqual(variants.sort(),expected.map(value=>JSON.parse(value)).sort());
   if (exit===2) assert(effects.gaps.length);
   if (full) {
     assert.equal(commands.exit,0);

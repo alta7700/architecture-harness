@@ -33,7 +33,10 @@ git clone -q -b dev "$CHECKER/python/first-loan.bundle" "$work/project"
   node "$CHECKER/postgres/job.mjs" architecture "$head" "$head" > "$work/baseline.json"
 ) &
 baseline=$!
-node "$p/controls/transition.mjs" "$CHECKER" "$work" &
+(
+  node "$p/controls/transition.mjs" "$CHECKER" "$work"
+  node "$p/controls/bindings.mjs" "$CHECKER" "$work"
+) &
 transition=$!
 node "$p/controls/effects.mjs" "$CHECKER" "$work" &
 effects=$!
@@ -44,6 +47,7 @@ for child in "$baseline" "$transition" "$effects" "$commands"; do
   wait "$child" || status=1
 done
 test "$status" = 0
+node "$p/controls/interrupted.mjs" "$CHECKER"
 stored=""
 if test -d "$p/evidence/postgres"; then stored="$p/evidence/postgres"; fi
 node "$p/controls/postgres.mjs" "$CHECKER" "$work" "$stored"

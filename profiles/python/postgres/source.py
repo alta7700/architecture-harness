@@ -5,6 +5,7 @@ import itertools
 import re
 from pathlib import Path
 
+from bindings import FILE, PATH, Bindings
 from trial import sha
 
 SINKS = {
@@ -25,26 +26,34 @@ ROOT = Path("src/library/modules")
 
 
 class Templates:
-    def __init__(self, path, plan, issues):
+    def __init__(self, path, plan, issues, bindings):
         self.path = path
         self.sources = plan["sources"]
         self.issues = issues
-        self.names = {}
-        self.uncertain = set()
+        self.reads = bindings.reads
 
     def expand(self, node, seen=()):
         if isinstance(node, ast.Constant) and isinstance(node.value, str):
             return [(node.value, ())]
-        if isinstance(node, ast.Name) and node.id in self.uncertain:
-            self.issues["gaps"].append(
-                f"{self.path}:{node.lineno} mutated or shadowed SQL name {node.id}"
+        if isinstance(node, ast.Name):
+            values = self.reads[node]
+            if (
+                not values
+                or None in values
+                or node in seen
+                or PATH in values
+                or FILE in values
+            ):
+                self.issues["gaps"].append(
+                    f"{self.path}:{node.lineno} mutated or shadowed SQL name {node.id}"
+                )
+            if node in seen:
+                return []
+            definitions = sorted(
+                (v for v in values if isinstance(v, ast.expr)),
+                key=lambda v: (v.lineno, v.col_offset),
             )
-        if isinstance(node, ast.Name) and node.id in self.names and node.id not in seen:
-            return [
-                item
-                for value in self.names[node.id]
-                for item in self.expand(value, (*seen, node.id))
-            ]
+            return [item for v in definitions for item in self.expand(v, (*seen, node))]
         if isinstance(node, ast.IfExp):
             return self.expand(node.body, seen) + self.expand(node.orelse, seen)
         if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
@@ -57,7 +66,11 @@ class Templates:
                 r"Path\(__file__\)\.with_name\('(\w+\.sql)'\)\.read_text\((?:encoding='utf-8')?\)",
                 expr,
             )
-            if match and not self.uncertain.intersection(("Path", "__file__")):
+            if match and all(
+                self.reads[ref] == {PATH if ref.id == "Path" else FILE}
+                for ref in ast.walk(node)
+                if isinstance(ref, ast.Name)
+            ):
                 file = self.path.with_name(match[1])
                 if (
                     file.is_file()
@@ -74,7 +87,7 @@ class Templates:
                 if (
                     isinstance(node.value, ast.IfExp)
                     or isinstance(node.value, ast.Name)
-                    and node.value.id in self.names
+                    and any(isinstance(v, ast.expr) for v in self.reads[node.value])
                 ):
                     return self.expand(node.value, seen)
                 return [("\x00", ())]
@@ -118,6 +131,7 @@ def extract(plan):
     }
     for path in sorted(Path("src").rglob("*.py")):
         source = ast.parse(path.read_text())
+        bindings = Bindings(source)
         shared = path == Path("src/library/shared/postgres.py")
         parent = {c: n for n in ast.walk(source) for c in ast.iter_child_nodes(n)}
 
@@ -129,6 +143,10 @@ def extract(plan):
             return None
 
         for call in ast.walk(source):
+            if isinstance(call, ast.alias) and call.name == "*":
+                result["gaps"].append(f"{path}:{call.lineno} wildcard bindings")
+            if isinstance(call, ast.NamedExpr) and enclosing(call, ast.GeneratorExp):
+                result["gaps"].append(f"{path}:{call.lineno} deferred assignment")
             if (
                 isinstance(call, ast.Attribute)
                 and call.attr in SINKS
@@ -140,7 +158,7 @@ def extract(plan):
             name = ast.unparse(call.func)
             location = f"{path}:{call.lineno}"
             if (
-                name in ("getattr", "eval", "exec")
+                name in ("getattr", "eval", "exec", "globals", "locals", "vars")
                 or name.startswith("self.sql.")
                 and name.split(".")[-1] not in SINKS
             ):
@@ -182,75 +200,7 @@ def extract(plan):
             ):
                 result["gaps"].append(location + " unsupported bind list")
                 continue
-            templates = Templates(path, plan, result)
-            # Accept a closed definition in the block containing the call.
-            cursor = call
-            blocks = []
-            while cursor in parent:
-                container = parent[cursor]
-                blocks.extend(
-                    seq
-                    for _, seq in ast.iter_fields(container)
-                    if isinstance(seq, list) and cursor in seq
-                )
-                cursor = container
-            for ref in ast.walk(source):
-                if enclosing(ref, (ast.FunctionDef, ast.AsyncFunctionDef)) not in (
-                    None,
-                    fn,
-                ):
-                    continue
-                if isinstance(ref, ast.arg):
-                    templates.uncertain.add(ref.arg)
-                elif isinstance(ref, ast.Name) and isinstance(
-                    ref.ctx, (ast.Store, ast.Del)
-                ):
-                    assignment = parent[ref]
-                    if not isinstance(
-                        assignment, (ast.Assign, ast.AnnAssign)
-                    ) or not any(assignment in block for block in blocks):
-                        templates.uncertain.add(ref.id)
-                elif isinstance(ref, ast.alias):
-                    alias = ref.asname or ref.name.split(".")[0]
-                    if (
-                        alias != "Path"
-                        or not isinstance(parent[ref], ast.ImportFrom)
-                        or parent[ref].module != "pathlib"
-                        or ref.name != "Path"
-                    ):
-                        templates.uncertain.add(alias)
-                elif isinstance(
-                    ref,
-                    (
-                        ast.ExceptHandler,
-                        ast.MatchAs,
-                        ast.MatchStar,
-                        ast.ClassDef,
-                        ast.FunctionDef,
-                        ast.AsyncFunctionDef,
-                    ),
-                ):
-                    templates.uncertain.add(ref.name)
-            for assign in ast.walk(source):
-                if (
-                    not isinstance(assign, (ast.Assign, ast.AnnAssign))
-                    or assign.lineno >= call.lineno
-                    or enclosing(assign, (ast.FunctionDef, ast.AsyncFunctionDef))
-                    not in (None, fn)
-                ):
-                    continue
-                for target in (
-                    assign.targets
-                    if isinstance(assign, ast.Assign)
-                    else [assign.target]
-                ):
-                    if isinstance(target, ast.Name) and assign.value:
-                        if target.id in templates.names or target.id in (
-                            "Path",
-                            "__file__",
-                        ):
-                            templates.uncertain.add(target.id)
-                        templates.names.setdefault(target.id, []).append(assign.value)
+            templates = Templates(path, plan, result, bindings)
             for sql, files in templates.expand(call.args[0]):
                 args = [ast.unparse(a) for a in call.args[1:]]
                 if "\x00" in sql:
