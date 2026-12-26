@@ -29,7 +29,7 @@ This proposal awaits independent design review and explicit maintainer approval 
 
 ## 4. Qualify PostgreSQL ownership and command guarantees
 
-- [ ] 4.1 Verify the manifest before both jobs. Reject changed historical bytes, links, duplicate versions, reordered or missing files and unlisted additions before any sentinel task runs. Document the verified Dbmate command for first install and update.
+- [x] 4.1 Verify the manifest before both jobs. Reject changed historical bytes, links, duplicate versions, reordered or missing files and unlisted additions before any sentinel task runs. Document the verified Dbmate command for first install and update.
 - [ ] 4.2 In disposable copies exercise a reviewed second migration on clean and populated databases. Compare actual order, digests, catalog, seeds and repeats. Inject a failing migration and reject a sorted-only journal and a probe against the old schema.
 - [ ] 4.3 Extract parameterized inline and module-owned file SQL with operation and source witnesses. Test finite choices including an unexecuted foreign branch, interpolation, unresolved identifiers and an unknown owner. Document the supported subset.
 - [ ] 4.4 Resolve effective targets against the migrated schema. Exercise direct writes, a writing CTE and both upsert paths. For trigger, cascade and function fixtures require an explained effect chain or an explicit blocking gap.
