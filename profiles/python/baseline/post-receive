@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# One ephemeral bare repository per event. Supply all variables from the controller.
+set -euo pipefail
+: "${HARNESS:?trusted checkout}" "${BASE:?trusted base}" "${REPORTS:?private empty directory}"
+read -r old head ref
+[[ "$ref" = refs/ci/candidate && "$old" = 0000000000000000000000000000000000000000 ]]
+if read -r extra; then exit 2; fi
+project=$(git rev-parse --absolute-git-dir)
+unset $(git rev-parse --local-env-vars)
+"$HARNESS/profiles/python/baseline/run" "$project" "$BASE" "$head" "$REPORTS/$head"

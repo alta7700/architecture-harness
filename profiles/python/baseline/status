@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Receive completion cannot determine admission. Reverify the exact two artifacts.
+set -euo pipefail
+export PATH="/opt/homebrew/bin:$PATH"
+base=${1:?trusted base}
+head=${2:?candidate}
+out=${3:?private reports}/$head
+: "${PRODUCER:?trusted producer}"
+for job in architecture application join; do
+  test -s "$out/$job.json" && test -s "$out/$job.exit" || exit 2
+done
+test "$(node -p 'require(process.argv[1]).producer' "$out/pin.json")" = "$PRODUCER" || exit 2
+tmp=$(mktemp)
+trap 'rm -f "$tmp"' EXIT
+code=0
+node "$out/checker/postgres/ci.mjs" join "$base" "$head" "$out/architecture.json" "$out/application.json" > "$tmp" || code=$?
+cmp "$tmp" "$out/join.json" || exit 2
+test "$code" = "$(cat "$out/join.exit")" || exit 2
+node -e 'const fs=require("fs"),out=process.argv[1],r=require(out+"/join.json");
+for (const p of r.parts ?? []) if (+fs.readFileSync(out+"/"+p.job+".exit")!==p.verdict.exit) process.exit(2);
+console.log(r.verdict);' "$out"
+exit "$code"

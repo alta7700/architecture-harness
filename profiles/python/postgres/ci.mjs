@@ -1,5 +1,6 @@
 // Run from the independent project. The trusted scheduler supplies both revisions.
 import { spawnSync } from 'node:child_process';
+import { resolvePython } from '../discovery/policy.mjs';
 import { bindings } from './proposal.mjs';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -52,6 +53,8 @@ function inspect(body,base,head) {
   };
   consume(postgres,architecture?['migrations','effects','commands','reads']:['migrations','effects']);
   const pg=postgres.evidence.backend;
+  need(postgres.input.effectivePolicySha256===digest({history:context.migrations.history,additions:[],
+    scope:'service',probe:'full',producer:binding.runner.producer,authority:context.authority}), 'Wrong PostgreSQL policy');
   need(pg.version===1 && pg.payload.version===1 && equal(pg.plan,pg.payload.binding) &&
     equal(pg.plan.input,postgres.input) && equal(pg.plan.manifest,context.migrations) &&
     equal(pg.plan.authority,context.authority) && pg.plan.tools.producer===binding.runner.producer &&
@@ -66,6 +69,9 @@ function inspect(body,base,head) {
   if(architecture) {
     consume(discovery,['python-discovery','module-budgets','public-contracts']);
     const d=discovery.evidence.backend;
+    const adopted=resolvePython(base,head,[],[],false);
+    need(discovery.input.effectivePolicySha256===digest(adopted) && equal(discovery.evidence.adoption,adopted),
+      'Wrong discovery policy');
     need(equal(d.plan.input,discovery.input) && equal(d.plan.intent,context.authority) &&
       d.plan.tools.manifest.producer===binding.runner.producer && equal(d.migrations,context.migrations),
       'Wrong discovery inputs');
@@ -80,7 +86,12 @@ function inspect(body,base,head) {
       if(digest(baseline)!==base.json('.architecture/project.json').bindingsSha256 ||
         !equal(bindings(pg,d),baseline)) incomplete.push('Unreviewed project binding change');
     }
+    need(d.head.rawSha256===digest([d.head.inventory,d.head.observations]),'Changed discovery observation');
     for(const variant of ['normal','preview']) {
+      const observed=d.head.observations[variant];
+      const contract=d.contracts[variant];
+      need(observed?.caller && observed.list?.caller && observed.wire && observed.list?.wire &&
+        contract.client?.exit===0 && !contract.client.stale.length, 'Missing wire or consumer coverage '+variant);
       const routes=d.contracts[variant].routes;
       for(const {operation,owner} of Object.values(context.authority.inputs)) {
         if(!routes.some(r=>r.operation===operation && r.owner===owner && r.exercised===2) ||
@@ -108,14 +119,19 @@ function main(){
   const base=new Snapshot(origin),head=new Snapshot(revision);
   if(job==='join'){
     need(files.length===2,'Expected both job reports');
+    const issues=[];
     const parts=files.map((file,index)=>{
       const {sha256,verdict,...body}=JSON.parse(readFileSync(file));
       need(body.job===['architecture','application'][index] && digest({...body,verdict})===sha256,'Invalid job or digest');
-      need(equal(verdict,inspect(body,base,head)),'Wrong job verdict');
+      let checked;
+      try { checked=inspect(body,base,head); }
+      catch (error) { checked=decision(verdict.blocking,[error.message]); }
+      if(!equal(verdict,checked)) issues.push(...checked.incomplete,'Wrong job verdict');
+      if(!equal(verdict,checked)) verdict.blocking.push(...checked.blocking);
       return {job:body.job,execution:body.execution,sha256,binding:body.context.binding,verdict};
     });
-    need(equal(parts[0].binding,parts[1].binding) && parts[0].execution!==parts[1].execution,'Different job inputs or shared execution');
-    return envelope({job,parts,verdict:decision(parts.flatMap(p=>p.verdict.blocking),parts.flatMap(p=>p.verdict.incomplete))});
+    need(equal(parts[0].binding,parts[1].binding) && parts[0].execution!==parts[1].execution,'Conflicting revision, policy or shared execution');
+    return envelope({job,parts,verdict:decision(parts.flatMap(p=>p.verdict.blocking),[...parts.flatMap(p=>p.verdict.incomplete),...issues])});
   }
   const context=basis(job,base,head);
   const body={version:1,job,execution:randomUUID(),context};
