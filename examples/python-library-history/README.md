@@ -1,5 +1,7 @@
 # Review the first loan · stage 1, task 1.1
 
+The [stage 1 implementation and independent review probe](first-loan.md) continue this history in a separate full bundle. The commands below still reproduce the four pre-code commits.
+
 **The owner's delegated representative approved the brief after independent review.** See the [decision and its scope](architecture/decisions/first-loan.md). Read the [one-page brief](architecture/brief.md), [agent entry](agent-entry.md) and [independent verdict](architecture/reviews/first-loan.md). These files mirror the [project history](library.bundle). The second file is named `AGENTS.md` inside the project. The verdict covers the proposed brief at `6744c7a`, packaged in Harness commit `8d346959f07897d5934c59abc9036bce55378261`.
 
 | Project commit on `dev` | Contents |

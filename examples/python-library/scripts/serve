@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -euo pipefail
+: "${LIBRARY_LOG:?run via scripts/with-db}"
+dbmate migrate --strict
+psql -X -v ON_ERROR_STOP=1 -f db/seed.sql
+exec python -m uvicorn library.app.bootstrap.server:create_app --factory --app-dir src \
+  --host 127.0.0.1 --port "${PORT:-8080}"

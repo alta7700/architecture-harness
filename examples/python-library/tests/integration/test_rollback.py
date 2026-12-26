@@ -99,3 +99,25 @@ async def test_cancel_and_expiry(db: asyncpg.Connection) -> None:
         assert pool.get_idle_size() == pool.get_size()
         with pytest.raises(RuntimeError, match="outside transaction scope"):
             await retained[0].claim(request)
+
+
+async def test_scope_closed_before_completion(db: asyncpg.Connection) -> None:
+    from library.shared.postgres import transact
+
+    retained: list[Statements] = []
+
+    async def work(sql: Statements) -> bool:
+        retained.append(sql)
+        row = await sql.row("SHOW transaction_isolation")
+        assert row and row[0] == "read committed"
+        return True
+
+    def complete(result: bool) -> bool:
+        with pytest.raises(RuntimeError, match="outside transaction scope"):
+            retained[0]._check()
+        return result
+
+    async with database(os.environ["DATABASE_URL"]) as pool:
+        assert await transact(pool, lambda sql: sql, work, complete, Fault)
+        with pytest.raises(RuntimeError, match="outside transaction scope"):
+            await retained[0].row("SELECT 1")

@@ -1,0 +1,99 @@
+diff --git a/src/library/modules/lending/application/issue.py b/src/library/modules/lending/application/issue.py
+index a434511c23816795267ebd4691af52f97ced0324..4f2d71674fefb6b265d74e28aa583bc1d22ea8e2 100644
+--- a/src/library/modules/lending/application/issue.py
++++ b/src/library/modules/lending/application/issue.py
+@@ -3,7 +3,7 @@ from dataclasses import dataclass
+ from datetime import datetime
+ from typing import Protocol
+
+-from ..domain.issuance import Facts, Refusal, decide
++from ..domain.issuance import Refusal
+
+
+ @dataclass(frozen=True)
+@@ -37,7 +37,7 @@ class Unconfirmed(Exception):
+ class Loans(Protocol):
+     async def claim(self, request: Request) -> bool: ...
+     async def previous(self, request: Request) -> Attempt | None: ...
+-    async def protect(self, request: Request) -> Facts: ...
++    async def protect(self, request: Request) -> Refusal | None: ...
+     async def issue(self, request: Request) -> Receipt: ...
+     async def complete(self, request: Request, receipt: Receipt) -> None: ...
+     async def record_event(self, request: Request, receipt: Receipt) -> None: ...
+@@ -68,7 +68,7 @@ def issue_handler(run: UnitOfWork) -> Handler:
+         async def issue(loans: Loans) -> Outcome:
+             if not await loans.claim(request):
+                 return recover(request, await loans.previous(request))
+-            refusal = decide(await loans.protect(request))
++            refusal = await loans.protect(request)
+             if refusal is not None:
+                 return refusal
+             receipt = await loans.issue(request)
+diff --git a/src/library/modules/lending/infrastructure/postgres.py b/src/library/modules/lending/infrastructure/postgres.py
+index 13b4a418da1645cfa68e6b727c1cc8cd3510ef40..d6b0e3d2e4f1caad838a1a07c6e06a54f47d24f2 100644
+--- a/src/library/modules/lending/infrastructure/postgres.py
++++ b/src/library/modules/lending/infrastructure/postgres.py
+@@ -14,7 +14,7 @@ from ..application.issue import (
+     UnitOfWork,
+     Work,
+ )
+-from ..domain.issuance import Facts
++from ..domain.issuance import Refusal
+
+
+ class Repository:
+@@ -50,7 +50,7 @@ class Repository:
+             Receipt(row["loan_id"], row["reader"], row["copy_id"], row["issued_at"]),
+         )
+
+-    async def protect(self, request: Request) -> Facts:
++    async def protect(self, request: Request) -> Refusal | None:
+         permission = await self.sql.row(
+             "SELECT eligible FROM lending.permissions WHERE reader=$1 FOR SHARE", request.reader
+         )
+@@ -62,9 +62,18 @@ class Repository:
+             "SELECT loan_id FROM lending.loans WHERE copy_id=$1 AND returned_at IS NULL",
+             request.copy_id,
+         )
+-        return Facts(
+-            permission is not None and permission["eligible"], copy is not None, active is not None
++        row = await self.sql.row(
++            """SELECT CASE WHEN NOT $1::boolean THEN 'ineligible'
++                           WHEN NOT $2::boolean THEN 'missing'
++                           WHEN $3::boolean THEN 'unavailable'
++                           ELSE NULL END AS refusal""",
++            permission is not None and permission["eligible"],
++            copy is not None,
++            active is not None,
+         )
++        if row is None:
++            raise RuntimeError("decision unavailable")
++        return Refusal(row["refusal"]) if row["refusal"] else None
+
+     async def issue(self, request: Request) -> Receipt:
+         row = await self.sql.row(
+diff --git a/tests/test_application.py b/tests/test_application.py
+index 429d17fd1d81cb3d12c719b30698cc17e7636f0d..3fe729c245e9190db19a00c68efb03b5ea5da67a 100644
+--- a/tests/test_application.py
++++ b/tests/test_application.py
+@@ -11,7 +11,7 @@ from library.modules.lending.application.issue import (
+     Unconfirmed,
+     Work,
+ )
+-from library.modules.lending.domain.issuance import Facts, Refusal
++from library.modules.lending.domain.issuance import Facts, Refusal, decide
+ from library.modules.lending.public import lending
+
+ request = Request("ada", "first", "book")
+@@ -39,9 +39,9 @@ class Fake:
+         self.calls.append("previous")
+         return self.saved
+
+-    async def protect(self, request: Request) -> Facts:
++    async def protect(self, request: Request) -> Refusal | None:
+         self.calls.append("protect")
+-        return Facts(self.eligible, True, False)
++        return decide(Facts(self.eligible, True, False))
+
+     async def issue(self, request: Request) -> Receipt:
+         self.calls.append("issue")

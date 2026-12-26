@@ -7,6 +7,7 @@ A synthetic service under the [first loan decision](architecture/decisions/first
 Use a fresh checkout. PyPI sources, versions and hashes are in `uv.lock`. The interpreter can be selected explicitly with `UV_PYTHON`.
 
 ```bash
+export UV_PYTHON="$(command -v python3.14)"
 uv sync --locked
 source .venv/bin/activate
 mypy --strict src tests
@@ -17,6 +18,19 @@ scripts/with-db psql -X -Atc 'SHOW server_version'
 ```
 
 Use `ruff format src tests` for formatting and rerun both read-only checks. The database wrapper provisions a new SCRAM-protected cluster on loopback with a random password and port, runs the supplied command with a disposable `library_test` database, then stops the cluster and deletes its own temporary directory. Run as a non-root user. Keep synthetic statement logs local. Never run the fixtures against a shared database.
+
+## Run the service
+
+Start with `scripts/with-db scripts/serve`. This migrates the fresh database with `dbmate migrate --strict`, loads [synthetic data](db/seed.sql) once with `psql -X -v ON_ERROR_STOP=1 -f db/seed.sql` and starts Uvicorn on loopback. Use `PORT=8081 scripts/with-db scripts/serve` if needed and adjust the URL. The migration command is the same before starting updated code on a provisioned database. Never reseed an existing store. The down migration explicitly refuses data destruction.
+
+In a second terminal run the following command twice. Expect the same 201 receipt for Ada both times. Changing only the token to `sample-b` yields 409 for Ben. Changing it to `sample-c` yields 403 for Cy. An absent token yields 401. For an eligible reader with an unused key a missing copy yields 404. Treat 503 `unconfirmed` or transport loss as unresolved and retry with the same identity, key and body.
+
+```bash
+curl -i http://127.0.0.1:8080/loans -H 'Authorization: Bearer sample-a' \
+  -H 'Idempotency-Key: demo' -H 'Content-Type: application/json' -d '{"copy_id":"book"}'
+```
+
+Stop the server with Ctrl-C to release the port and let the wrapper remove its private cluster. The HTTP test client is the only consumer. There is no production authentication or event delivery. Each command and its recovery use the same local transaction policy. The complete independent suite runs with `scripts/with-db scripts/check -s`. Run serially. Each integration test resets only this wrapper's database and loads the same seed. No Harness installation or settings are required. Listing, adoption and return remain outside this slice.
 
 ## Decision without infrastructure
 
