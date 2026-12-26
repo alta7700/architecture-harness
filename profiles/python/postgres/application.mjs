@@ -22,7 +22,7 @@ export function tasks(plan) {
     types:['mypy','--strict','src','tests'],
     domain:['python','-S','-m','unittest','tests.test_domain'],
     runtime:['pytest','-q','tests/test_runtime.py'],
-    tests:['scripts/with-db','scripts/check',...plan.tests]
+    tests:['scripts/check',...plan.tests]
   };
 }
 
@@ -45,11 +45,12 @@ export function application(base,head,plan) {
       '(deny file-read* (subpath "/Users"))';
     for (const [name,command] of Object.entries(tasks(plan))) {
       const install=name==='locked-install';
-      const env={PATH:install?process.env.PATH:join(cwd,'.venv/bin')+':/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin',
+      const env={LC_ALL:'C',PATH:install?process.env.PATH:join(cwd,'.venv/bin')+':/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin',
         DOCKER_CONTEXT:process.env.DOCKER_CONTEXT,DOCKER_ENDPOINT:process.env.DOCKER_ENDPOINT,
         HOME:install?process.env.HOME:cwd,TMPDIR:cwd,UV_OFFLINE:process.env.UV_OFFLINE,
         PYTHONPATH:name==='domain'?'src':undefined};
-      const [tool,...args]=install?command:['sandbox-exec','-p',policy,...command];
+      const guarded=['sandbox-exec','-p',policy,...command];
+      const [tool,...args]=install?command:name==='tests'?['scripts/with-db',...guarded]:guarded;
       const run=spawnSync(tool,args,{cwd,env,encoding:'utf8',timeout:180000,maxBuffer:4<<20});
       const clean=text=>text?.replaceAll(cwd,'<project>').replaceAll(process.env.HOME,'<home>') ?? '';
       results.push({name,command,exit:run.status,signal:run.signal,stdout:clean(run.stdout),stderr:clean(run.stderr)});

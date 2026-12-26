@@ -33,10 +33,10 @@ export function basis(job,base,head) {
   const runner=pin();
   const adopted=resolvePython(base,head,findings,gaps,false);
   const authority=intent(base,head,adopted,true,findings,gaps);
-  const {fixture,titles:hash}=manifest('discovery.json');
+  const {fixture,setup,titles:hash}=manifest('discovery.json');
   const history=[entry(initial,fixture[initial]),entry('db/migrations/'+titles,hash)];
   const migrations=guard(job,base,head,history,[],value=>value);
-  for(const [path,expected] of Object.entries(fixture))
+  for(const [path,expected] of Object.entries({...fixture,...setup}))
     for(const tree of [base,head]) if(sha(tree.read(path))!==expected) throw Error('Changed locked fixture '+path);
   for(const file of ['scripts/check','scripts/with-db','.python-version']) {
     if(!base.entries.has(file) || head.entries.get(file)?.oid!==base.entries.get(file).oid)

@@ -1,5 +1,6 @@
 // Run from the independent project. The trusted scheduler supplies both revisions.
 import { spawnSync } from 'node:child_process';
+import { bindings } from './proposal.mjs';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -24,6 +25,7 @@ function decision(blocking,incomplete) {
 
 function inspect(body,base,head) {
   const {job,context,postgres,discovery,results,plan}=body;
+  need(body.version===1 && body.execution,'Missing job identity');
   const architecture=job==='architecture';
   need(architecture || job==='application','Unknown job');
   need(equal(context,basis(job,base,head)),'Conflicting revision, policy, producer or plan');
@@ -34,6 +36,17 @@ function inspect(body,base,head) {
       need(input?.[key]===binding[key],'Wrong '+key);
     need(equal(report.required.map(r=>r.check),expected) &&
       equal(report.adapterResults.map(r=>r.check),expected),'Missing required check');
+    for(const [index,name] of expected.entries()) {
+      const want=(name==='public-contracts'?['normal','preview']:
+        ['python-discovery','module-budgets'].includes(name)?
+        [...head.entries.keys()].filter(p=>p.startsWith('src/')):[name]).sort();
+      const row=report.adapterResults[index];
+      need(equal([...report.required[index].expected].sort(),want) &&
+        equal([...row.covered].sort(),want) && row.observedInputSha256===digest(input),
+        'Missing required coverage '+name);
+      blocking.push(...row.findings.filter(f=>f.severity==='error').map(f=>f.reason));
+      incomplete.push(...row.unresolved);
+    }
     blocking.push(...verdict.blocking);
     incomplete.push(...verdict.incomplete.filter(x=>x!=='Discovery only: full Python readiness is not qualified'));
   };
@@ -43,6 +56,7 @@ function inspect(body,base,head) {
     equal(pg.plan.input,postgres.input) && equal(pg.plan.manifest,context.migrations) &&
     equal(pg.plan.authority,context.authority) && pg.plan.tools.producer===binding.runner.producer &&
     pg.plan.probe==='full' && pg.plan.scope==='service' && digest(pg.payload)===pg.rawSha256,'Invalid PostgreSQL proof');
+  need(equal(pg.plan.mandatory,postgres.required.map(r=>r.check)), 'Missing mandatory PostgreSQL scope');
   for(const check of pg.plan.mandatory) {
     const proof=pg.payload.checks[check];
     need(proof?.links.length,'Missing PostgreSQL evidence '+check);
@@ -55,6 +69,17 @@ function inspect(body,base,head) {
     need(equal(d.plan.input,discovery.input) && equal(d.plan.intent,context.authority) &&
       d.plan.tools.manifest.producer===binding.runner.producer && equal(d.migrations,context.migrations),
       'Wrong discovery inputs');
+    const verify=spawnSync(python,['-IB',join(root,'postgres/recheck.py')],{
+      input:JSON.stringify(postgres),encoding:'utf8',maxBuffer:8<<20});
+    need(verify.status===0,'Unavailable command replay');
+    const replay=JSON.parse(verify.stdout);
+    blocking.push(...replay.blocking);
+    incomplete.push(...replay.incomplete);
+    if(binding.adopted) {
+      const baseline=base.json('.architecture/bindings.json');
+      if(digest(baseline)!==base.json('.architecture/project.json').bindingsSha256 ||
+        !equal(bindings(pg,d),baseline)) incomplete.push('Unreviewed project binding change');
+    }
     for(const variant of ['normal','preview']) {
       const routes=d.contracts[variant].routes;
       for(const {operation,owner} of Object.values(context.authority.inputs)) {

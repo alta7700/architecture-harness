@@ -32,6 +32,8 @@ for (const mode of ['consumer','service']) execFileSync(process.execPath, [join(
 // A consumer repository has no dependency on Git objects from the reference.
 const fixture = Object.fromEntries(['db/seed.sql','db/migrations/202612260001_lending.sql','pyproject.toml','uv.lock']
   .map(name => [name,sha(git('show', 'c4a25cdea574c2d62e6c3edd9bd360f37d90a6bf:examples/python-library/' + name))]));
+const setup = Object.fromEntries(['scripts/with-db','scripts/check','.python-version'].map(
+  file=>[file,sha(git('show','e15b3fae34c208777a8df99fca30b81b8feb1038:examples/python-library/'+file))]));
 const runtime = {};
 for (const folder of ['grimp','discovery/consumer/build','discovery/service/build']) {
   const base = join(checker,folder);
@@ -41,4 +43,4 @@ for (const folder of ['grimp','discovery/consumer/build','discovery/service/buil
     runtime[path.slice(checker.length + 1)] = sha(readFileSync(path));
   }
 }
-writeFileSync(join(checker,'discovery.json'),JSON.stringify({producer,files,fixture,runtime,titles:sha(git('show', producer+':profiles/python/postgres/202612260002_titles.sql'))},null,2));
+writeFileSync(join(checker,'discovery.json'),JSON.stringify({producer,files,fixture,setup,runtime,titles:sha(git('show', producer+':profiles/python/postgres/202612260002_titles.sql'))},null,2));
