@@ -6,14 +6,16 @@ import { generateSdk, writeTree, differences, outputTree } from '../node_modules
 import { sha } from '../python/integrity.mjs';
 
 const root = import.meta.dirname;
-const pin = JSON.parse(readFileSync(join(root,'consumer.json')));
+const profile = process.argv[3] === 'service' ? 'service' : 'consumer';
+const pin = JSON.parse(readFileSync(join(root,profile+'.json')));
 const hash = tree => Object.fromEntries(Object.entries(tree).map(([path,body]) => [path,sha(body)]));
 const generate = schema => generateSdk(schema, createClient);
 const compile = dir => {
-  copyFileSync(join(root,'caller.ts'),join(dir,'caller.ts'));
+  const files = profile === 'service' ? ['caller.ts','list.ts'] : ['caller.ts'];
+  for(const name of files) copyFileSync(join(root,name),join(dir,name));
   writeFileSync(join(dir,'tsconfig.json'), JSON.stringify({ compilerOptions: {
     target:'ES2022', module:'CommonJS', strict:true, types:[], outDir:'build', noEmitOnError:true
-  }, files:['caller.ts'] }));
+  }, files }));
   const child = spawnSync(process.execPath, [join(root,'node_modules/typescript/bin/tsc'), '--pretty','false'],
     { cwd: dir, timeout:30000, encoding:'utf8' });
   if (child.status !== 0 && !child.stdout?.includes('error TS')) throw Error('Missing TypeScript result');
@@ -23,7 +25,7 @@ const compile = dir => {
 if (process.argv[2] === 'install') {
   const tree = await generate(pin.schema);
   if (differences(pin.hashes,hash(tree)).length) throw Error('Pinned consumer regeneration mismatch');
-  const dir = join(root,'consumer');
+  const dir = join(root,profile);
   writeTree(join(dir,'sdk'), tree);
   writeFileSync(join(dir,'package.json'),'{"type":"commonjs"}');
   const built = compile(dir);
@@ -35,7 +37,7 @@ if (process.argv[2] === 'install') {
     const tree = await generate(JSON.parse(readFileSync(0)));
     writeTree(join(dir,'sdk'),tree);
     const hashes = hash(tree);
-    const installed = hash(outputTree(join(root,'consumer/sdk')));
+    const installed = hash(outputTree(join(root,profile,'sdk')));
     const stale = [...new Set([...differences(installed,hashes), ...differences(pin.hashes,installed)])].sort();
     console.log(JSON.stringify({ hashes, installed, stale, ...compile(dir) }));
   } finally {

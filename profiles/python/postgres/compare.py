@@ -23,7 +23,18 @@ def fingerprint(data):
     )
 
 
-def validate(report):
+ERRORS = (Gap, ValueError, KeyError, IndexError, TypeError, OSError, AttributeError)
+
+
+def outcome(findings, gaps):
+    return {
+        "exit": 2 if gaps else 1 if findings else 0,
+        "blocking": findings,
+        "incomplete": gaps,
+    }
+
+
+def validate(report, findings, gaps):
     backend = report["evidence"]["backend"]
     payload = backend["payload"]
     plan = backend["plan"]
@@ -42,11 +53,11 @@ def validate(report):
         and set(checks) == set(plan["mandatory"]),
         "mandatory coverage",
     )
-    require(
-        report["verdict"]["exit"] == 0
-        and all(not p["gaps"] and not p["violations"] for p in checks.values()),
-        "unqualified capture",
-    )
+    for key, check in checks.items():
+        findings.extend(key + ": " + v for v in check["violations"])
+        gaps.extend(key + ": " + v for v in check["gaps"])
+    if report["verdict"]["exit"] and not (findings or gaps):
+        gaps.append("unqualified capture")
     for side in ("base", "head"):
         rev = report["input"][side + "Commit"]
         require(
@@ -65,13 +76,24 @@ def validate(report):
             "source mismatch",
         )
     raw = checks["commands"]["raw"]
-    require(set(raw) == set(TRIALS), "missing or extra command trial")
+    if set(raw) != set(TRIALS):
+        gaps.append("missing or extra command trial")
     checked = verdict(plan, checks, TRIALS, raw)
-    require(
-        not checked["gaps"] and not checked["violations"],
-        str(checked["gaps"] + checked["violations"]),
-    )
-    require(checked["links"] == checks["commands"]["links"], "substituted participant")
+    findings.extend(checked["violations"])
+    for message in checked["gaps"]:
+        # Dispatch and observer checks explicitly compare two present records.
+        # If these disagree attribution is incomplete and the contradiction survives.
+        if message.endswith(
+            (
+                ": dispatch, SQL or binds",
+                ": process or operation",
+                ": stale step snapshot",
+            )
+        ):
+            findings.append(message)
+        gaps.append(message)
+    if not checked["gaps"] and checked["links"] != checks["commands"]["links"]:
+        findings.append("substituted participant")
     read = checks["reads"]
     cases = {
         "one": ("ada", 0, 20),
@@ -87,16 +109,21 @@ def validate(report):
             for offset in (0, 3, 6, 9)
         }
     )
-    require(set(read["raw"]) == set(cases), "missing read trial")
+    if set(read["raw"]) != set(cases):
+        gaps.append("missing read trial")
     proof = {"diagnostics": {}, "links": [], "violations": []}
     for name, item in read["raw"].items():
-        verify(name, item, cases[name], checks, proof)
-    require(not proof["violations"], str(proof["violations"]))
-    require(
-        proof["links"] == read["links"] and proof["diagnostics"] == read["diagnostics"],
-        "substituted read observations",
-    )
-    require(fingerprint(payload) == backend["rawSha256"], "raw digest mismatch")
+        try:
+            verify(name, item, cases[name], checks, proof)
+        except ERRORS as err:
+            gaps.append(name + ": " + str(err))
+    findings.extend(proof["violations"])
+    if not gaps and (
+        proof["links"] != read["links"] or proof["diagnostics"] != read["diagnostics"]
+    ):
+        findings.append("substituted read observations")
+    if fingerprint(payload) != backend["rawSha256"]:
+        gaps.append("raw digest mismatch")
     return raw, read["raw"]
 
 
@@ -187,26 +214,59 @@ def controls(report):
         ),
         ("wrong actors", lambda raw, c: totals(c["reads"]["raw"])),
         ("missing observation", lambda raw, c: raw["abort"].pop("pending")),
+        ("combined", lambda raw, c: (swap(raw), raw["abort"].pop("pending"))),
     ]:
         copy = deepcopy(report)
         checks = copy["evidence"]["backend"]["payload"]["checks"]
         edit(checks["commands"]["raw"], checks)
-        try:
-            validate(copy)
-        except Gap as e:
-            require(
-                str(e) != "raw digest mismatch", "semantic control reached digest check"
-            )
-            rejected[name] = str(e)
-        else:
-            raise ValueError("accepted " + name)
+        backend = copy["evidence"]["backend"]
+        backend["rawSha256"] = fingerprint(backend["payload"])
+        findings, gaps = [], []
+        validate(copy, findings, gaps)
+        result = outcome(findings, gaps)
+        require(result["exit"] != 0, "accepted " + name)
+        if name in (
+            "exchanged receipts",
+            "generated time",
+            "business clock",
+            "wrong actors",
+            "participant",
+        ):
+            require(result["exit"] == 1, "expected violation: " + name)
+        if name in ("missing observation", "combined"):
+            require(result["exit"] == 2, "expected gap: " + name)
+        if name == "combined":
+            require(bool(findings), "lost violation")
+        rejected[name] = result
+    rejected["stable difference"] = differences({"one": 1}, {"one": 2})
+    require(rejected["stable difference"]["exit"] == 1, "unexplained stable difference")
     return rejected
+
+
+def differences(a, b):
+    return outcome(
+        [
+            "Different verified outcome for " + k
+            for k in sorted(set(a) | set(b))
+            if a.get(k) != b.get(k)
+        ],
+        [],
+    )
 
 
 def compare(paths):
     files = [Path(p).read_bytes() for p in paths]
-    left, right = map(json.loads, files)
-    verified = [validate(x) for x in (left, right)]
+    verified, reports, findings, gaps = [], [], [], []
+    for data in files:
+        try:
+            report = json.loads(data)
+            reports.append(report)
+            verified.append(validate(report, findings, gaps))
+        except ERRORS as err:
+            gaps.append(str(err))
+    if findings or gaps:
+        return {"verdict": outcome(findings, gaps), "files": list(map(sha, files))}
+    left, right = reports
     plans = [r["evidence"]["backend"]["plan"] for r in (left, right)]
     require(
         plans[0]["execution"] != plans[1]["execution"]
@@ -223,8 +283,8 @@ def compare(paths):
         "reused cluster",
     )
     a, b = [stable(*pair) for pair in verified]
-    require(a == b, "different stable attempts")
     return {
+        "verdict": differences(a, b),
         "runs": [
             {
                 "file": sha(blob),
@@ -241,7 +301,9 @@ def compare(paths):
 
 if __name__ == "__main__":
     try:
-        print(json.dumps(compare(sys.argv[1:])))
-    except (Gap, ValueError, KeyError, IndexError, TypeError, OSError) as err:
+        result = compare(sys.argv[1:])
+        print(json.dumps(result))
+        sys.exit(result["verdict"]["exit"])
+    except ERRORS as err:
         print(json.dumps({"incomplete": str(err)}))
         sys.exit(2)

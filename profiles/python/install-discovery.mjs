@@ -28,12 +28,12 @@ execFileSync('uv', ['pip', 'install', '--no-build', '--no-python-downloads', '--
   '--python', join(kit, '.venv/bin/python'), '--target', join(checker, 'grimp'),
   '-r', join(dir, 'analyzers.txt')], { stdio: 'inherit' });
 execFileSync('npm', ['ci','--ignore-scripts','--no-audit','--no-fund'], { cwd:dir, stdio:'inherit' });
-execFileSync(process.execPath, [join(dir,'client.mjs'),'install'], { cwd:dir, stdio:'inherit' });
+for (const mode of ['consumer','service']) execFileSync(process.execPath, [join(dir,'client.mjs'),'install',mode], { cwd:dir, stdio:'inherit' });
 // A consumer repository has no dependency on Git objects from the reference.
 const fixture = Object.fromEntries(['db/seed.sql','db/migrations/202612260001_lending.sql','pyproject.toml','uv.lock']
   .map(name => [name,sha(git('show', 'c4a25cdea574c2d62e6c3edd9bd360f37d90a6bf:examples/python-library/' + name))]));
 const runtime = {};
-for (const folder of ['grimp','discovery/consumer/build']) {
+for (const folder of ['grimp','discovery/consumer/build','discovery/service/build']) {
   const base = join(checker,folder);
   for (const file of readdirSync(base,{recursive:true,withFileTypes:true})) {
     if (!file.isFile() || file.name === '.lock') continue;
@@ -41,4 +41,4 @@ for (const folder of ['grimp','discovery/consumer/build']) {
     runtime[path.slice(checker.length + 1)] = sha(readFileSync(path));
   }
 }
-writeFileSync(join(checker,'discovery.json'),JSON.stringify({producer,files,fixture,runtime},null,2));
+writeFileSync(join(checker,'discovery.json'),JSON.stringify({producer,files,fixture,runtime,titles:sha(git('show', producer+':profiles/python/postgres/202612260002_titles.sql'))},null,2));

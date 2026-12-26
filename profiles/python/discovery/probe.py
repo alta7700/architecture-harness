@@ -15,6 +15,9 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "python/worker"))
 from trial import command
 
+INTENT = json.loads((HERE / "intent.json").read_text())
+SERVICE = os.environ.get("SERVICE") == "1"
+
 
 @contextmanager
 def database():
@@ -55,6 +58,7 @@ def database():
 CREATE ROLE {name} LOGIN PASSWORD '{secret}';
 GRANT USAGE ON SCHEMA lending TO {name};
 GRANT SELECT, INSERT, UPDATE ON ALL TABLES IN SCHEMA lending TO {name};
+{f"GRANT USAGE ON SCHEMA catalog TO {name}; GRANT SELECT ON ALL TABLES IN SCHEMA catalog TO {name};" if SERVICE else ""}
 """,
         )
         yield port, f"postgresql://{name}:{secret}@{address}"
@@ -125,7 +129,12 @@ def probe(db, dsn):
                         time.sleep(0.05)
                 else:
                     raise ValueError("server startup timeout")
-                result = request(port, "POST", "/loans")
+                result = request(port, *INTENT["issue"]["operation"].split())
+                listing = (
+                    request(port, *INTENT["list"]["operation"].split())
+                    if SERVICE
+                    else None
+                )
                 try:
                     capture = json.loads(
                         command(
@@ -135,6 +144,7 @@ def probe(db, dsn):
                             os.environ["NODE_BINARY"],
                             HERE / "invoke.cjs",
                             str(port),
+                            "service" if SERVICE else "consumer",
                             env={"PATH": os.environ["PATH"]},
                         )
                     )
@@ -157,6 +167,7 @@ def probe(db, dsn):
     return {
         "export": export,
         "response": result,
+        **({"listing": listing, "list": capture.get("list")} if SERVICE else {}),
         "traces": traces,
         "caller": capture.get("caller"),
         "wire": capture.get("wire"),

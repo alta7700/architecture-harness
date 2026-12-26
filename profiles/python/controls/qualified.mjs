@@ -26,7 +26,7 @@ write(presentation,read(presentation).replace('        return result',
   "\ndef view(order): return order['state']\n");
 const valid = observe();
 assert.deepEqual(valid.verdict.blocking,[]);
-assert(valid.evidence.backend.dispatch.normal.calls.some(c => c.name === 'view'));
+assert(valid.evidence.backend.dispatch.normal[0].calls.some(c => c.name === 'view'));
 console.log('qualified factory and dictionary view 201, no findings or new gaps');
 
 write(facade,read(facade)+'\nfrom .infrastructure import postgres as pg\nprovide = pg.unit_of_work\n');

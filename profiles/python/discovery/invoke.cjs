@@ -6,6 +6,16 @@ globalThis.fetch = async (...args) => {
   wire = { status: response.status, body:await response.clone().json() };
   return response;
 };
-const { borrow } = require('./consumer/build/caller.js');
-const port = Number(process.argv[2]);
-borrow('http://127.0.0.1:' + port).then(caller => console.log(JSON.stringify({caller,wire})));
+async function invoke() {
+  const service = process.argv[3] === 'service';
+  const root = service ? './service/build/' : './consumer/build/';
+  const url = 'http://127.0.0.1:' + Number(process.argv[2]);
+  const caller = await require(root+'caller.js').borrow(url);
+  const result = { caller, wire };
+  if (service) {
+    const listing = await require(root+'list.js').list(url);
+    result.list = { caller:listing, wire };
+  }
+  console.log(JSON.stringify(result));
+}
+invoke();

@@ -264,7 +264,14 @@ def analyze():
                 and not (
                     isinstance(node.value, ast.Call)
                     and isinstance(node.value.func, ast.Name)
-                    and node.value.func.id == "handle"
+                    and any(
+                        isinstance(factory, ast.FunctionDef)
+                        and any(
+                            arg.arg == node.value.func.id for arg in factory.args.args
+                        )
+                        and node in ast.walk(factory)
+                        for factory in tree.body
+                    )
                 )
             ):
                 gaps.append(location + " unresolved presentation dispatch")

@@ -10,6 +10,7 @@ import { verify, sha } from '../python/integrity.mjs';
 import { profile, reference, resolvePython } from './policy.mjs';
 
 import { guard, entry, initial } from './migrations.mjs';
+import { intent } from './intent.mjs';
 import { contracts } from './contracts.mjs';
 import { measure, assess } from './budgets.mjs';
 import { boundaries } from './boundaries.mjs';
@@ -58,7 +59,7 @@ function snapshot(tree, side, scratch, plan, gaps) {
     if (!facts.profileCandidate || !modules.length) gaps.push(side + ': missing Python bindings');
     const db = paths.filter(p => p.startsWith('db/'));
     const fixture = plan.tools.manifest.fixture;
-    const compatible = facts.fixture = pkg === 'library' && db.length === 2 &&
+    const compatible = facts.fixture = pkg === 'library' && db.length === (plan.service ? 3 : 2) &&
       Object.entries(fixture).every(([path,hash]) => tree.entries.has(path) &&
         tree.entries.get(path).mode.startsWith('100') && sha(tree.read(path)) === hash);
     if (!paths.includes('uv.lock')) gaps.push(side + ': missing uv.lock');
@@ -82,7 +83,7 @@ function snapshot(tree, side, scratch, plan, gaps) {
     function worker(file, env = {}) {
       const bytes = execFileSync(python, ['-IB', join(root, file), pkg], {
         cwd: dir, timeout: 90000, maxBuffer: 8 << 20, stdio: ['ignore', 'pipe', 'pipe'],
-        env: { PATH: process.env.PATH, DOCKER_CONTEXT: process.env.DOCKER_CONTEXT, ...env }
+        env: { PATH: process.env.PATH, DOCKER_CONTEXT: process.env.DOCKER_CONTEXT, DOCKER_ENDPOINT:process.env.DOCKER_ENDPOINT, ...env }
       });
       return JSON.parse(bytes);
     }
@@ -107,7 +108,7 @@ function snapshot(tree, side, scratch, plan, gaps) {
         continue;
       }
       try {
-        const raw = worker('probe.py', { ...settings, NODE_BINARY:process.execPath,
+        const raw = worker('probe.py', { ...settings, SERVICE:plan.service?'1':'0', NODE_BINARY:process.execPath,
           AH_DISCOVERY_PORT:process.env.AH_DISCOVERY_PORT, AH_DISCOVERY_PASSWORD:process.env.AH_DISCOVERY_PASSWORD });
         facts.observations[variant] = raw;
         if (raw.response.status !== 201 || !raw.traces[1].calls.length)
@@ -128,7 +129,7 @@ function bindings(facts) {
     profile: facts.profileCandidate, packages:facts.packages, composition:facts.inventory, imports: facts.graph?.edges, modules: facts.modules, files: facts.files,
     variants: Object.fromEntries(Object.entries(facts.observations).map(([name, raw]) =>
       [name, { registered: raw.traces[0].registrations, published: raw.export.body.paths,
-        executed: raw.traces[1].calls, status: raw.response.status }]))
+        executed: raw.traces.slice(1).flatMap(t=>t.calls), status: raw.response.status }]))
   };
 }
 
@@ -169,13 +170,17 @@ function discover() {
       profile, effectivePolicySha256: digest(adopted), lockBlob: base.entries.get('uv.lock')?.oid ?? null };
     evidence.adoption = adopted;
     const plan = { input, change, command, execution: randomUUID(), tools: installation(),
-      reference, operation: 'POST /loans', variants: ['normal','preview'] };
+      reference, variants: ['normal','preview'] };
+    const titles = 'db/migrations/202612260002_titles.sql';
+    plan.service = base.entries.has(titles);
+    plan.intent = intent(base,head,adopted,plan.service,findings,gaps);
     const backend = evidence.backend = { version: 1, plan };
     if ([base, head].some(tree => [...tree.entries.keys()].some(p =>
       p.startsWith('src/library/') || p.startsWith('db/')))) {
       try {
         backend.migrations = guard('architecture', base, head,
-          [entry(initial, plan.tools.manifest.fixture[initial])], [], proof => proof);
+          [entry(initial, plan.tools.manifest.fixture[initial]),
+            ...(plan.service ? [entry(titles,plan.tools.manifest.titles)] : [])], [], proof => proof);
       } catch (error) {
         findings.push({ rule:'GOV-01', severity:'error', id:'GOV-01:migrations',
           location:'db/migrations', reason:error.message });
@@ -204,20 +209,23 @@ function discover() {
     backend.contracts = contract.variants;
     backend.links = plan.variants.flatMap(name => {
       const raw = after.observations[name];
-      const make = (kind, origin, witness) => ({ operation:plan.operation,
-        obligation:name + '/' + plan.operation, run:plan.execution, kind, origin, witness });
-      const links = [];
-      const trace = checked.dispatch[name];
-      if (trace?.declaration.length === 1)
-        links.push(make('source','python-ast','dispatch/' + name + '/declaration/0'));
-      if (trace?.registered.length === 1)
-        links.push(make('registration','fastapi-router','dispatch/' + name + '/registered/0'));
-      if (raw?.traces[1].calls.length)
-        links.push(make('execution','http-profile','head/observations/' + name + '/traces/1'));
-      if (raw?.caller)
-        links.push(make('outcome','hey-api-http','head/observations/' + name + '/caller'));
-      if (links.length !== 4) gaps.push(name + ': incomplete first-loan evidence links');
-      return links;
+      return Object.entries(plan.intent.inputs).flatMap(([id,{operation}])=>{
+        const make = (kind,origin,witness) => ({ operation,obligation:name+'/'+operation,
+          run:plan.execution,kind,origin,witness });
+        const links = [];
+        const index = checked.dispatch[name]?.findIndex(d=>d.operation===operation);
+        const trace = checked.dispatch[name]?.[index];
+        const path = 'dispatch/'+name+'/'+index;
+        if (trace?.declaration.length===1) links.push(make('source','python-ast',path+'/declaration/0'));
+        if (trace?.registered.length===1) links.push(make('registration','fastapi-router',path+'/registered/0'));
+        const invoked = raw?.traces.findIndex(t=>t.operation===operation && t.calls.length);
+        const live = 'head/observations/'+name+'/';
+        if (invoked>0) links.push(make('execution','http-profile',live+'traces/'+invoked));
+        const outcome = id==='issue' ? raw : raw?.[id];
+        if (outcome?.caller) links.push(make('outcome','hey-api-http',live+(id==='issue'?'':id+'/')+'caller'));
+        if (links.length!==4) gaps.push(name+': incomplete evidence links for '+operation);
+        return links;
+      });
     });
     required.push({ rule:'EVD-01', check:'public-contracts', scope:'project', expected:plan.variants });
     results.push({ ...results[0], check:'public-contracts', tool:'Hey API 0.99.0 + TypeScript 5.9.3',
