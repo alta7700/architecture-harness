@@ -12,7 +12,7 @@ const controls={
   completion:[original.replace('self._owner = None','pass'),'escaped statement during policy'],
   released:[original.replace('self._connection = connection','self._connection = connection\n        self._raw = connection._con')
     .replace('        self._check()\n        return await self._connection.fetchrow',
-      '        if self._connection._con is None:\n            return await self._raw.fetchrow(sql, *args)\n        self._check()\n        return await self._connection.fetchrow'),'escaped statement during released']
+      '        if self._connection._con is None:\n            self._connection = self._raw\n        else:\n            self._check()\n        return await self._connection.fetchrow'),'escaped statement during released']
 };
 for (const [name,[text,reason]] of Object.entries(controls)) {
   write(path,text);

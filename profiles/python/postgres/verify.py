@@ -224,7 +224,12 @@ def transaction(item, groups, seen, static, plan, issues):
                 assigned = done["txid"] == xid
         else:
             require(
-                r["vxid"] != end["vxid"] and done["vxid"].endswith("/0"), "outside UoW"
+                r["vxid"] != end["vxid"]
+                and done["vxid"] == r["vxid"]
+                and done["txid"] == 0
+                and event["result"] == {"escaped": 1}
+                and records[i - 1][0] == RESET,
+                "outside UoW",
             )
         issues["links"].append(
             {
@@ -238,7 +243,9 @@ def transaction(item, groups, seen, static, plan, issues):
                 "vxid": r["vxid"],
                 "line": r["line_num"],
                 "task": task,
-                "site": event["site"],
+                "site": event["site"]
+                if action != "retained"
+                else {"path": "service.py", "function": "challenge"},
                 "dispatch": i,
                 "action": action,
             }
