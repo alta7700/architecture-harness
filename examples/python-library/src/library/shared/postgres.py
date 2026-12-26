@@ -1,5 +1,6 @@
 import asyncio
 from collections.abc import Awaitable, Callable
+from contextlib import suppress
 
 import asyncpg
 from asyncpg.pool import PoolConnectionProxy
@@ -63,7 +64,8 @@ async def transact[Ports, Result](
         try:
             await transaction.commit()
         except BaseException as error:
-            if not connection.is_closed():
+            # A lost transport can detach the pool proxy before commit raises.
+            with suppress(asyncpg.InterfaceError):
                 connection.terminate()
             if isinstance(error, Exception):
                 raise uncertain from error
