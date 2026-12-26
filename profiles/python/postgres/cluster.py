@@ -82,7 +82,10 @@ log_disconnections = on
             config.write(text)
 
     def start(self):
-        command("pg_ctl", "-D", self.data, "-l", self.work / "boot", "-w", "start")
+        try:
+            command("pg_ctl", "-D", self.data, "-l", self.work / "boot", "-w", "start")
+        except subprocess.CalledProcessError as err:
+            raise ValueError((self.work / "boot").read_text() + err.stderr) from err
 
     def stop(self):
         command("pg_ctl", "-D", self.data, "-m", "fast", "-w", "stop")

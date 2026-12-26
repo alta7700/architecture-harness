@@ -59,7 +59,9 @@ def state(db):
         "database": identity(db),
         "rows": {
             name: json.loads(
-                db.query(f"SELECT json_agg(r ORDER BY r::text) FROM lending.{name} r;")
+                db.query(
+                    f"SELECT coalesce(json_agg(r ORDER BY r::text),'[]') FROM lending.{name} r;"
+                )
             )
             for name in TABLES
         },
@@ -101,7 +103,10 @@ def order(run, expected, root, failure=False):
             start[0] == "BEGIN READ WRITE"
             and all(
                 r["session_id"] == start[1]["session_id"]
-                and r["vxid"] == start[1]["vxid"]
+                and (
+                    r["vxid"] == start[1]["vxid"]
+                    or (failure and r is end[1] and r["vxid"].endswith("/0"))
+                )
                 and r["dbname"] == run["database"]["database"]
                 and r["user"] == "runner"
                 for _, r, _ in chunk
@@ -110,7 +115,9 @@ def order(run, expected, root, failure=False):
         )
         if failure:
             require(
-                end[0] == "ROLLBACK" and body[2]["error_severity"] == "ERROR",
+                end[0] == "ROLLBACK"
+                and body[2]["error_severity"] == "ERROR"
+                and body[2]["txid"] == end[1]["txid"] > 0,
                 "unproved failure",
             )
         else:

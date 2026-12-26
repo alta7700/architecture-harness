@@ -61,7 +61,7 @@ try {
       }
       const payload = JSON.parse(execFileSync(join(kit,'.venv/bin/python'), ['-IB',join(here,'run.py')], {
         cwd:scratch, input:JSON.stringify(plan), maxBuffer:128<<20,
-        env:{PATH:process.env.PATH,NODE_BINARY:process.execPath,DOCKER_CONTEXT:process.env.DOCKER_CONTEXT,
+        env:{LC_ALL:"C",PATH:process.env.PATH,NODE_BINARY:process.execPath,DOCKER_CONTEXT:process.env.DOCKER_CONTEXT,
           DOCKER_ENDPOINT:process.env.DOCKER_ENDPOINT}
       }));
       backend.payload = payload;
