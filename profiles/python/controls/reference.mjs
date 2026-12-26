@@ -7,7 +7,7 @@ const checker = resolve(process.argv[2]);
 const { digest, finish } = await import(join(checker,'node_modules/architecture-harness/dist/core/public.js'));
 const bytes = readFileSync(new URL('../evidence/discovery.json',import.meta.url));
 assert.equal(createHash('sha256').update(bytes).digest('hex'),
-  'ab2609af4a1a2d0db6baca4175bd0c9fa7db5223b45752bb5a6794e01a0c47b9');
+  '64358bb45ef9f3de914e872b7d10808131ce1929542bab402b26c85f8402495a');
 const stored = JSON.parse(bytes);
 function inspect(report) {
   const { input, evidence, change, required, adapterResults, policyFindings, verdict } = report;
