@@ -181,6 +181,8 @@ def analyze():
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
         }
         for statement in tree.body:
+            if isinstance(statement, ast.TypeAlias):
+                exports[src][statement.name.id] = statement.lineno
             if isinstance(statement, ast.ImportFrom):
                 for alias in statement.names:
                     exports[src][alias.asname or alias.name] = statement.lineno

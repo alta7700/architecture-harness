@@ -60,24 +60,50 @@ def check_exports(trees, edges, exports, classify, issues, gaps):
         for statement in tree.body:
             if isinstance(statement, (ast.Assign, ast.AnnAssign)) and statement.value:
                 for key, value in assignments(statement):
-                    aliases[module][key] = ast.unparse(value)
+                    aliases[module].setdefault(key, []).append(value)
                     exports[module][key] = statement.lineno
 
-    def origin(module, symbol, seen):
-        if (module, symbol) in seen:
+    def origin(module, symbol, seen, site):
+        # Expand the longest imported prefix and preserve every attribute suffix.
+        # For example provide -> other.run -> pg.run -> infrastructure.postgres.run.
+        first, _, tail = symbol.partition(".")
+        if (module, first) in seen:
+            gaps.append(site + " cyclic public assignment " + symbol)
             return
-        seen.add((module, symbol))
-        if symbol in aliases[module]:
-            yield from origin(module, aliases[module][symbol], seen)
-        for i in by_source[module, symbol]:
-            yield i
-            other = edges[i]
-            if other["symbol"]:
-                yield from origin(other["target"], other["symbol"], seen)
+        seen = seen | {(module, first)}
+        local = aliases[module].get(first, [])
+        if len(local) > 1:
+            gaps.append(site + " ambiguous public assignment " + first)
+        for value in local:
+            target = ast.unparse(value)
+            if isinstance(value, (ast.Name, ast.Attribute)):
+                yield from origin(
+                    module, target + ("." + tail if tail else ""), seen, site
+                )
+            else:
+                gaps.append(site + " unresolved public assignment " + target)
+        parts = symbol.split(".")
+        for length in range(len(parts), 0, -1):
+            indices = by_source.get((module, ".".join(parts[:length])))
+            if not indices:
+                continue
+            if len(indices) > 1 or local:
+                gaps.append(site + " ambiguous public binding " + symbol)
+            for i in indices:
+                yield i
+                other = edges[i]
+                rest = ".".join(
+                    ([other["symbol"]] if other["symbol"] else []) + parts[length:]
+                )
+                if rest:
+                    yield from origin(other["target"], rest, seen, site)
+            return
+        if not local and (tail or first not in exports.get(module, {})):
+            gaps.append(site + " unresolved public origin " + module + "." + symbol)
 
     def check(use):
         module, symbol, site = use["target"], use["symbol"], use["location"]
-        hops = use["reexports"] = list(origin(module, symbol, set()))
+        hops = use["reexports"] = list(origin(module, symbol, set(), site))
         use["exportLine"] = exports.get(module, {}).get(symbol)
         if not use["exportLine"]:
             gaps.append(site + " unresolved public symbol " + symbol)
@@ -142,13 +168,45 @@ def presentation(tree, path, issues, gaps):
         dynamic = dict(inherited)
         bindings = []
         for node in nodes:
+            if isinstance(node, (ast.Assign, ast.NamedExpr, ast.AnnAssign)):
+                bindings.extend(assignments(node))
+        sources = defaultdict(list)
+        for key, expr in bindings:
+            sources[key].append(expr)
+
+        def container_root(expr, visited=frozenset()):
+            if isinstance(expr, ast.Name):
+                if expr.id in visited:
+                    return False
+                if expr.id in sources:
+                    return any(
+                        container_root(v, visited | {expr.id}) for v in sources[expr.id]
+                    )
+                return expr.id in {"request", "scope", "container", "session", "uow"}
+            if isinstance(expr, ast.Attribute):
+                return expr.attr in {
+                    "scope",
+                    "container",
+                    "session",
+                    "uow",
+                } or container_root(expr.value, visited)
+            if isinstance(expr, ast.Subscript):
+                return container_root(expr.value, visited)
+            if isinstance(expr, ast.Call) and isinstance(expr.func, ast.Attribute):
+                return container_root(expr.func.value, visited)
+            return False
+
+        for node in nodes:
             key = None
+            source = None
             if isinstance(node, ast.Attribute):
                 key = node.attr
+                source = node.value
             elif isinstance(node, ast.Subscript) and isinstance(
                 node.slice, ast.Constant
             ):
                 key = node.slice.value
+                source = node.value
             elif isinstance(node, ast.Call):
                 name = ast.unparse(node.func)
                 if name == "getattr" or name.endswith(".get"):
@@ -157,7 +215,17 @@ def presentation(tree, path, issues, gaps):
                         node.args[index], ast.Constant
                     ):
                         key = node.args[index].value
-            if key in RESTRICTED:
+                        source = node.args[0] if index else node.func.value
+            # A business mapping can legitimately contain keys named state or session.
+            # Look for the request/container origin, or explicit transaction capability.
+            if key in RESTRICTED and (
+                container_root(source)
+                or (isinstance(node, ast.Attribute) and key != "state")
+                or (
+                    key in {"commit", "rollback", "container"}
+                    and not isinstance(source, ast.Dict)
+                )
+            ):
                 issues.append(
                     {
                         "location": f"{path}:{node.lineno}",
@@ -168,8 +236,6 @@ def presentation(tree, path, issues, gaps):
                     gaps.append(
                         f"{path}:{node.lineno} unresolved container lookup {key}"
                     )
-            if isinstance(node, (ast.Assign, ast.NamedExpr, ast.AnnAssign)):
-                bindings.extend(assignments(node))
         # Propagate aliases even when their uses appear before a local definition.
         for _ in range(len(bindings) + 1):
             size = len(dynamic)

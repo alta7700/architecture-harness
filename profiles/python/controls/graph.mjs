@@ -132,3 +132,14 @@ assert(container.gaps.some(g => g.includes('unresolved dispatch end')));
 control(presentation,'def dispatch(key):\n    handle = registry[key]\n    return handle()',null,true);
 control(presentation,'def dispatch(key):\n    chosen = registry.get(key)\n    execute = chosen\n    return execute()',null,true);
 control(presentation,'async def direct(handle, request):\n    return await handle(request)',null);
+for (const value of ['pg.unit_of_work','origin.unit_of_work','alias']) {
+  write(lending,saved+'\nfrom .infrastructure import postgres as pg\norigin=pg\nalias=origin.unit_of_work\nprovide='+value+'\n');
+  control(bootstrap+'server.py','from library.modules.lending.public import provide', 'private adapter re-export');
+}
+write(lending,saved+'\nprovide = factories[key]\n');
+control(bootstrap+'server.py','from library.modules.lending.public import provide',null,true);
+write(lending,saved);
+control(presentation,"def view(order): return order['state']",null);
+control(presentation,"def view(): return {'state':'ok'}['state']",null);
+control(presentation,"def view(order): return order.get('state')",null);
+control(presentation,"def view(request): return request.scope['state']",'access to state',true);
