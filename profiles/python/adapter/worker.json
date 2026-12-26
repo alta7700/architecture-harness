@@ -1,5 +1,5 @@
 {
-  "producer": "34bd4233ba32980e0b124ebc8d00e5ccaa32b009",
+  "producer": "337506ade1c6278bf1167a6ae87e350345788e10",
   "files": {
     "first-loan.bundle": {
       "path": "examples/python-library-history/first-loan.bundle",
@@ -27,15 +27,15 @@
     },
     "worker/probe.py": {
       "path": "profiles/python/worker/probe.py",
-      "sha256": "7ab0b7079c04e95f6e8233aba7af90eacccdc16d77593a9ec252c765b2119e36"
+      "sha256": "6c1cb21a84b17ed77b0b213da7552fa3c9496bfa7d49cf56aa467db7e9d8e48e"
     },
     "worker/reconcile.py": {
       "path": "profiles/python/worker/reconcile.py",
-      "sha256": "9c3c95a89b0fd0ba8e9d98e3c30d7cc774bc3bbaf7e4cc82b917292de46b0731"
+      "sha256": "5eb8b240a2a1d2b719f68163e49ffa7ebf12201aaf5cd9b22e213fb8edf8673b"
     },
     "worker/trial.py": {
       "path": "profiles/python/worker/trial.py",
-      "sha256": "91e250996a469edaad625fd9374b187ad4f4f91785ab9c5dbb457bf0df9c0dc7"
+      "sha256": "e767b49038118afee6ae5de3abc3b62e938fbf9b414e8f07dbe88f43a2877b31"
     },
     "observation/baseline.json": {
       "path": "profiles/python/evidence/observation/baseline.json",
@@ -55,7 +55,7 @@
     },
     "observation/results.json": {
       "path": "profiles/python/evidence/observation/results.json",
-      "sha256": "3ad62e7279b7fb0ee5b2eeb24a5e3014ce3983564dcc7698035cb7bffc05f429"
+      "sha256": "d36ff620add1d4bc8e36afc86baa0d64cd2e8716ec5fbbcb5cf7d4e76b9cbbe2"
     }
   }
 }

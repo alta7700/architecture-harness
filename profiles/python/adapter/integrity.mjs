@@ -3,7 +3,7 @@ import { existsSync, lstatSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 export const sha = bytes => createHash('sha256').update(bytes).digest('hex');
-export const pin = '6139f3c9f81581371f271ebc6c14d832b9fcd5eced3f545a7cbdaed2cb3eaf13';
+export const pin = 'ed2487af486621929cf57a9e6e70a6aa582fcae896aec74489166230f45cebed';
 export function manifest(root) {
   const bytes = readFileSync(join(root, 'worker.json'));
   if (sha(bytes) !== pin) throw Error('Python worker manifest digest mismatch');

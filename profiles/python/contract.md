@@ -13,7 +13,7 @@ The v1 report retains the plan and the complete [worker payload](worker/payload.
 | Field | Meaning |
 | --- | --- |
 | binding | Exact copy of the runner's plan. originalSha256 hashes the original file bytes. rawSha256 hashes the actual JSON input using core canonicalization after any deliberate omission. inventorySha256 binds the complete expected witness inventory. |
-| links | Array of obligation ID, stable operation, kind, origin, capture run and zero-based witness index. This trial requires source, execution and outcome per witness. Registration is outside this probe. |
+| links | Array of obligation ID, stable operation, kind, origin, capture run and zero-based witness index. This trial requires source, execution and outcome per witness. Source requires source-frame, execution requires driver-and-server and outcome requires rollback-and-snapshot. Each has exactly one link per witness. Unknown properties, kinds and origins are incomplete. Registration is outside this probe. |
 | adapter | Original submitted raw evidence and reconciled witnesses. Each witness names one obligation. Driver-specific locations, backend records and scoped task IDs stay here. IDs are local to the capture. |
 | gaps, violations | Arrays of nonempty diagnostic strings. Missing coverage remains incomplete regardless of these arrays. |
 
@@ -21,7 +21,7 @@ The v1 report retains the plan and the complete [worker payload](worker/payload.
 
 ## Reproduce
 
-With the adapter installed under CHECKER, run the following from the Harness root on Node 24.18.0. The suite also corrupts links, raw records, protected inputs and the witness inventory and checks two simultaneous findings with a gap.
+With the adapter installed under CHECKER, run the following from the Harness root on Node 24.18.0. The suite substitutes origins and checks link completeness on both positive and violation runs. It also corrupts raw records, protected inputs and the witness inventory and checks two simultaneous findings with a gap.
 
 ```bash
 node profiles/python/fixtures.mjs "$CHECKER" > "$CHECKER/observed.txt"
