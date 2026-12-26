@@ -172,7 +172,9 @@ def verify(name, raw, case, checks, result):
             require(
                 ev["start"] > stream["confirmed"]
                 and row["vxid"] != records[0][1]["vxid"]
-                and done["vxid"].endswith("/0"),
+                and records[i - 1][0] == records[i + 1][0] == RESET
+                and records[i - 1][2]["vxid"].endswith("/0")
+                and row["vxid"] != records[i + 1][1]["vxid"],
                 "Catalog inside snapshot",
             )
             labels.extend(ev["args"][0])
@@ -216,6 +218,8 @@ def verify(name, raw, case, checks, result):
         "read order or isolation",
     )
     prove(labels == [r["copy_id"] for r in items], result, "label request")
+    if len(actions) > 5:
+        prove(False, result, "per-row Catalog lookup")
     result["diagnostics"][name] = {
         "operation": LIST,
         "statements": len(actions) - 2,
