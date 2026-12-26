@@ -1,0 +1,5 @@
+# Stage 4 · accepted PostgreSQL qualification
+
+The owner's delegated representative accepted implementation `390f386d86165c84fa25ff474fa080fb605b9a58` after the [coordinator's review](../reviews/04-postgres.md) recorded at `0733b1746b5c5b3f87a250b40a3f6831ffdbda95`. The coordinator was independent of the stage author. The representative accepted the stated limits of that retest, repeated three binding examples and checked all six [captures](../../../../profiles/python/evidence/postgres.md). They confirmed 234 unique server links per schema and exits 1, 1 and 2 for the loop, module and closure controls.
+
+The decision covers 4.1–4.7 for synthetic issuance and the test schema transition only. Proceed to stage 5 under the existing design. Discover operations and SQL from the project without extending the analyzer with constants for each scenario. Present the service, proposed settings and pin at separate revisions for independent review and explicit adoption before applying them. Starting stage 6 requires a later decision.
