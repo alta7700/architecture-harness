@@ -24,10 +24,11 @@ def database():
     port = int(os.environ["AH_DISCOVERY_PORT"])
     admin = os.environ["AH_DISCOVERY_PASSWORD"]
     secret = secrets.token_hex(24)
+    user = os.environ.get("AH_DISCOVERY_USER", "postgres")
     name = "probe_" + secrets.token_hex(10)
     env = {
         "PATH": os.environ["PATH"],
-        "PGUSER": "postgres",
+        "PGUSER": user,
         "PGPASSWORD": admin,
         "PGPORT": str(port),
         "PGHOST": "127.0.0.1",
@@ -43,7 +44,7 @@ def database():
             cwd=Path.cwd(),
             env=dict(
                 env,
-                DATABASE_URL=f"postgresql://postgres:{admin}@{address}",
+                DATABASE_URL=f"postgresql://{user}:{admin}@{address}",
                 DBMATE_NO_DUMP_SCHEMA="true",
             ),
         )

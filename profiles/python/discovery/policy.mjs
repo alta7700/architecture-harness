@@ -26,6 +26,23 @@ export function resolvePython(base, head, findings, gaps, onboarding) {
     const origin = new Snapshot(decision.origin);
     git('merge-base', '--is-ancestor', origin.commit, base.commit);
     const policy = origin.json(policyFile);
+    const runnerPath = '.architecture/runner.json';
+    const pin = new Snapshot(decision.pin);
+    git('merge-base','--is-ancestor',pin.commit,base.commit);
+    const review = new Snapshot(decision.review);
+    git('merge-base','--is-ancestor',pin.commit,review.commit);
+    git('merge-base','--is-ancestor',review.commit,base.commit);
+    const proof=review.json('architecture/reviews/baseline.json');
+    if (pin.commit===review.commit || review.commit===base.commit ||
+        git('rev-parse',pin.commit+'^').toString().trim()!==origin.commit ||
+        git('rev-parse',origin.commit+'^').toString().trim()!==policy.service ||
+        git('diff','--name-only',origin.commit,pin.commit).toString().trim()!==runnerPath ||
+        git('diff','--name-only',policy.service,origin.commit).toString().trim().split('\n').some(p=>!p.startsWith('.architecture/')) ||
+        proof.service!==policy.service || proof.settings!==origin.commit || proof.pin!==pin.commit ||
+        proof.reviewer!==decision.reviewer || proof.verdict!=='conforms' || !proof.reason?.trim() ||
+        !decision.reason?.trim() || decision.runnerBinding!==digest(pin.json(runnerPath)) ||
+        pin.entries.get(runnerPath).oid!==base.entries.get(runnerPath).oid)
+      throw Error('Invalid service, settings, pin or independent review chain');
     if (![decision.id, decision.reviewer, decision.maintainer].every(x => typeof x === 'string' && x.trim())
         || decision.reviewer.trim() === decision.maintainer.trim() || origin.commit === base.commit
         || policy.schemaVersion !== 1 || policy.profile !== profile
@@ -37,7 +54,7 @@ export function resolvePython(base, head, findings, gaps, onboarding) {
           (b.severity !== 'error' || typeof b.decision === 'string'))
         || !Array.isArray(decision.hard) || decision.hard.some(h => !h?.id || !h.binding)
         || decision.binding !== digest(policy)
-        || [...protectedFiles].some(p => p !== adoptionFile &&
+        || [...protectedFiles].some(p => p !== adoptionFile && p!==runnerPath &&
           base.entries.get(p)?.oid !== origin.entries.get(p)?.oid))
       throw Error('Invalid base review, profile or binding');
     return { policy, decision };

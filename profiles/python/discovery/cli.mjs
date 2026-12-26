@@ -109,7 +109,7 @@ function snapshot(tree, side, scratch, plan, gaps) {
       }
       try {
         const raw = worker('probe.py', { ...settings, SERVICE:plan.service?'1':'0', NODE_BINARY:process.execPath,
-          AH_DISCOVERY_PORT:process.env.AH_DISCOVERY_PORT, AH_DISCOVERY_PASSWORD:process.env.AH_DISCOVERY_PASSWORD });
+          AH_DISCOVERY_USER:process.env.AH_DISCOVERY_USER, AH_DISCOVERY_PORT:process.env.AH_DISCOVERY_PORT, AH_DISCOVERY_PASSWORD:process.env.AH_DISCOVERY_PASSWORD });
         facts.observations[variant] = raw;
         if (raw.response.status !== 201 || !raw.traces[1].calls.length)
           gaps.push(where + ': missing successful first-loan invocation');

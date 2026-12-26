@@ -6,6 +6,8 @@ import { Snapshot } from '../node_modules/architecture-harness/dist/driver/git.j
 import { digest, finish } from '../node_modules/architecture-harness/dist/core/public.js';
 import { verifyInstallation } from '../node_modules/architecture-harness/dist/driver/installation.js';
 import { verify, sha } from '../python/integrity.mjs';
+import { intent } from '../discovery/intent.mjs';
+import { resolvePython } from '../discovery/policy.mjs';
 import { entry, guard, initial } from '../discovery/migrations.mjs';
 
 const here = import.meta.dirname, kit = join(here,'../python');
@@ -47,10 +49,17 @@ try {
   const history = [entry(initial,tools.fixture[initial])];
   const additions = scope === 'transition' ? [entry('db/migrations/'+second,tools.postgres[second])] : [];
   if (scope === 'service') history.push(entry('db/migrations/'+second,tools.postgres[second]));
+  const authorityGaps=[], authorityFindings=[];
+  const accepted=scope==='service' ? resolvePython(base,head,authorityFindings,authorityGaps,false) : null;
+  const authority=intent(base,head,accepted,scope==='service',authorityFindings,authorityGaps);
+  if(scope==='service') {
+    findings.push(...authorityFindings);
+    problems.push(...authorityGaps.filter(g=>!g.startsWith('Missing independent review')));
+  }
   input = {baseCommit:origin,baseTree:base.tree,headCommit:revision,headTree:head.tree,
-    profile:'greenfield-python@1', effectivePolicySha256:digest({history,additions,scope,probe,producer:tools.producer})};
+    profile:'greenfield-python@1', effectivePolicySha256:digest({history,additions,scope,probe,producer:tools.producer,authority})};
   guard(job,base,head,history,additions,manifest => {
-    const plan = backend.plan = {input, change, manifest, tools, execution:randomUUID(), scope, probe, mandatory, sources:{}};
+    const plan = backend.plan = {input, change, manifest, tools, authority, execution:randomUUID(), scope, probe, mandatory, sources:{}};
     const scratch = mkdtempSync('/private/tmp/pg-proof-');
     try {
       for (const [file,hash] of Object.entries(tools.fixture)) {
