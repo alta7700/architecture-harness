@@ -6,6 +6,7 @@ import os
 import socket
 import sys
 import time
+from datetime import datetime
 from pathlib import Path
 
 import asyncpg
@@ -77,7 +78,11 @@ def intercept(method):
             event["error"] = type(error).__name__
             raise
         event.update(
-            result=dict(result) if isinstance(result, asyncpg.Record) else result,
+            result=[dict(r) for r in result]
+            if isinstance(result, list)
+            else dict(result)
+            if isinstance(result, asyncpg.Record)
+            else result,
             done=time.monotonic_ns(),
         )
         if stage == "work":
@@ -142,7 +147,14 @@ async def observed(pool, bind, work, commit, uncertain):
 
 
 async def serve():
-    for name in ("execute", "fetchrow"):
+    if len(sys.argv) > 3:
+        from library.modules.lending.domain.activity import active
+
+        trace["activity"] = [
+            active(datetime.fromisoformat(v) if v else None)
+            for v in json.loads(sys.argv[3])
+        ]
+    for name in ("execute", "fetchrow", "fetch", "fetchval"):
         intercept(name)
     shared.transact = observed
     from library.app.bootstrap.server import create_app

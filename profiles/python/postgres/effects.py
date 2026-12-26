@@ -58,7 +58,11 @@ async def resolve(c, link, trees, schema, result):
                 and tag not in (*WRITES, "SelectStmt")
             ):
                 gap("unsupported " + tag)
-            if tag == "FuncCall":
+            if tag == "FuncCall" and not (
+                body.get("agg_star")
+                and [f.get("String", {}).get("sval") for f in body["funcname"]]
+                == ["pg_catalog", "count"]
+            ):
                 gap("function edge " + str(body["funcname"]))
             if tag in ("intoClause", "tableFunc", "RangeFunction"):
                 gap("unsupported " + tag)
@@ -148,6 +152,7 @@ async def resolve(c, link, trees, schema, result):
     if len(trees) == 1:
         try:
             stmt = await c.prepare(link["sql"])
+            link["columns"] = [[a.name, a.type.name] for a in stmt.get_attributes()]
             link["parameters"] = [t.name for t in stmt.get_parameters()]
             if len(link["parameters"]) != len(link["args"]):
                 gap("parameter count")
@@ -189,7 +194,7 @@ GRANT UPDATE,INSERT ON ALL TABLES IN SCHEMA lending TO borrower;
 """
         + (
             "GRANT USAGE ON SCHEMA catalog TO borrower; GRANT SELECT ON ALL TABLES IN SCHEMA catalog TO borrower;"
-            if plan["scope"] == "transition"
+            if plan["scope"] in ("transition", "service")
             else ""
         )
     )

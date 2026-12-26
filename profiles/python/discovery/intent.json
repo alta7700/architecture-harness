@@ -1,0 +1,20 @@
+{
+  "issue": {
+    "operation": "POST /loans",
+    "owner": "lending",
+    "access": {
+      "lending.permissions": ["READ"],
+      "lending.copies": ["READ"],
+      "lending.loans": ["READ","INSERT"],
+      "lending.attempts": ["READ","INSERT","UPDATE"],
+      "lending.outbox": ["READ","INSERT"]
+    },
+    "obligations": ["L1","L2","L3","L4","L5"]
+  },
+  "list": {
+    "operation": "GET /loans",
+    "owner": "lending",
+    "access": {"lending.loans":["READ"],"catalog.titles":["READ"]},
+    "obligations": ["authenticated active page and total in one snapshot", "optional labels after release", "no effects"]
+  }
+}

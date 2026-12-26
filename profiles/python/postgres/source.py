@@ -6,6 +6,7 @@ import re
 from pathlib import Path
 
 from bindings import FILE, PATH, Bindings
+from inventory import participants
 from trial import sha
 
 SINKS = {
@@ -21,7 +22,7 @@ SINKS = {
     "copy_records_to_table",
     "copy_to_table",
 }
-OPERATION = "POST /loans"
+
 ROOT = Path("src/library/modules")
 
 
@@ -120,15 +121,7 @@ class Templates:
 
 def extract(plan):
     result = {"links": [], "violations": [], "gaps": []}
-    # Infer repository method names from application port calls for this operation.
-    application = ROOT / "lending/application/issue.py"
-    methods = {
-        n.func.attr
-        for n in ast.walk(ast.parse(application.read_text()))
-        if isinstance(n, ast.Call)
-        and isinstance(n.func, ast.Attribute)
-        and ast.unparse(n.func.value) == "loans"
-    }
+    routes = participants(result)
     for path in sorted(Path("src").rglob("*.py")):
         source = ast.parse(path.read_text())
         bindings = Bindings(source)
@@ -182,16 +175,12 @@ def extract(plan):
                 and path.parts[4] == "infrastructure"
                 else None
             )
-            operation = (
-                OPERATION
-                if actor == "lending"
-                and cls
-                and cls.name == "Repository"
-                and fn
-                and fn.name in methods
-                else None
-            )
-            if not operation or not actor:
+            outer = enclosing(fn, (ast.FunctionDef, ast.AsyncFunctionDef))
+            function = (
+                cls.name + "." if cls else (outer.name + ".<locals>." if outer else "")
+            ) + (fn.name if fn else "")
+            operations = sorted(routes[str(path), function, fn.lineno]) if fn else []
+            if not operations or not actor:
                 result["gaps"].append(location + " unresolved operation or actor")
             if (
                 not call.args
@@ -220,24 +209,24 @@ def extract(plan):
                     while "\x00" in sql:
                         args.append("unsafe interpolation")
                         sql = sql.replace("\x00", f"${len(args)}", 1)
-                result["links"].append(
-                    {
-                        "operation": operation,
-                        "actor": actor,
-                        "sql": sql,
-                        "args": args,
-                        "site": {
-                            "path": str(path),
-                            "line": call.lineno,
-                            "end": call.end_lineno,
-                            "column": call.col_offset,
-                            "function": (cls.name + "." if cls else "")
-                            + (fn.name if fn else ""),
-                            "method": name,
-                        },
-                        "files": {f: plan["sources"][f] for f in files},
-                    }
-                )
+                for operation in operations or [None]:
+                    result["links"].append(
+                        {
+                            "operation": operation,
+                            "actor": actor,
+                            "sql": sql,
+                            "args": args,
+                            "site": {
+                                "path": str(path),
+                                "line": call.lineno,
+                                "end": call.end_lineno,
+                                "column": call.col_offset,
+                                "function": function,
+                                "method": name,
+                            },
+                            "files": {f: plan["sources"][f] for f in files},
+                        }
+                    )
     if not result["links"]:
         result["gaps"].append("missing SQL inventory")
     return result

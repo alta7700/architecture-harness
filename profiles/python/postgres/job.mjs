@@ -39,12 +39,14 @@ const change = 'add-python-library-profile';
 let input = null;
 try {
   const tools = pinned(), base = new Snapshot(origin), head = new Snapshot(revision);
-  if (!['baseline','transition'].includes(scope)) throw Error('Unsupported synthetic plan');
-  if (!['full','effects-only','single'].includes(probe)) throw Error('Unsupported probe');
+  if (!['baseline','transition','service'].includes(scope)) throw Error('Unsupported synthetic plan');
+  if (!['full','effects-only','single','reads'].includes(probe)) throw Error('Unsupported probe');
   const mandatory=['migrations','effects'];
-  if(job==='architecture' && probe!=='effects-only') mandatory.push('commands');
+  if(job==='architecture' && ['full','single'].includes(probe)) mandatory.push('commands');
+  if(job==='architecture' && scope==='service' && ['full','reads'].includes(probe)) mandatory.push('reads');
   const history = [entry(initial,tools.fixture[initial])];
   const additions = scope === 'transition' ? [entry('db/migrations/'+second,tools.postgres[second])] : [];
+  if (scope === 'service') history.push(entry('db/migrations/'+second,tools.postgres[second]));
   input = {baseCommit:origin,baseTree:base.tree,headCommit:revision,headTree:head.tree,
     profile:'greenfield-python@1', effectivePolicySha256:digest({history,additions,scope,probe,producer:tools.producer})};
   guard(job,base,head,history,additions,manifest => {

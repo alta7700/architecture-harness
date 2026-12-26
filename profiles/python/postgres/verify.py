@@ -4,11 +4,11 @@ from collections import defaultdict
 from datetime import datetime
 from pathlib import Path
 
+from inventory import INTENT
 from races import RACES, actors, revocation, verify_wait
 from reconcile import RESET, START, Gap, parameters, require, session
 from recovery import RECOVERY
 from scenarios import BASIC, FAULTS, REVOKE, SNAPSHOT
-from source import OPERATION
 from trial import sha
 from wire import request
 
@@ -114,7 +114,7 @@ def site_for(event, static, plan):
         and s["site"]["function"] == site["function"]
         and s["site"]["line"] == site["line"]
         and s["sql"] == event["sql"]
-        and s["operation"] == OPERATION
+        and s["operation"] == INTENT["issue"]["operation"]
         and s["actor"] == "lending"
     ]
     require(len(candidates) == 1, "unattributed or ambiguous SQL source")
@@ -133,7 +133,9 @@ def transaction(item, groups, seen, static, plan, issues):
     task = trace["task"]
     require(
         item["process"] == trace["process"]
-        and trace["operation"] == item["http"]["operation"] == OPERATION,
+        and trace["operation"]
+        == item["http"]["operation"]
+        == INTENT["issue"]["operation"],
         "process or operation",
     )
     streams = item["streams"]
@@ -252,7 +254,7 @@ def transaction(item, groups, seen, static, plan, issues):
             )
         issues["links"].append(
             {
-                "operation": OPERATION,
+                "operation": INTENT["issue"]["operation"],
                 "actor": "lending",
                 "request": item["http"]["request"],
                 "process": item["process"],

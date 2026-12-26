@@ -8,8 +8,8 @@ import time
 from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 
+from inventory import INTENT
 from reconcile import require
-from source import OPERATION
 
 HERE = Path(__file__).resolve().parent
 HOST = "127.0.0.1"
@@ -112,7 +112,11 @@ async def http(port, values, lose=False):
         if values["reader"]
         else ""
     )
-    message = f"POST /loans HTTP/1.1\r\nHost: localhost\r\n{auth}Idempotency-Key: {values['key']}\r\nContent-Type: application/json\r\nContent-Length: {len(body)}\r\nConnection: close\r\n\r\n{body}"
+    operation = values.get("operation", INTENT["issue"]["operation"])
+    if "operation" in values:
+        body = ""
+    target = operation + values.get("query", "")
+    message = f"{target} HTTP/1.1\r\nHost: localhost\r\n{auth}Idempotency-Key: {values['key']}\r\nContent-Type: application/json\r\nContent-Length: {len(body)}\r\nConnection: close\r\n\r\n{body}"
 
     async def exchange(payload):
         writer.write(payload)
@@ -152,7 +156,7 @@ async def http(port, values, lose=False):
     except ValueError:
         reply = body.decode()
     return {
-        "operation": OPERATION,
+        "operation": operation,
         "request": values,
         "status": status,
         "body": reply,
@@ -163,7 +167,7 @@ async def http(port, values, lose=False):
 
 
 @asynccontextmanager
-async def service(db, values, mode="normal", gate=None):
+async def service(db, values, mode="normal", gate=None, activity=None):
     relay = Relay(db, mode)
     async with await asyncio.start_server(relay.connect, HOST, 0) as listener:
         port = listener.sockets[0].getsockname()[1]
@@ -193,6 +197,7 @@ async def service(db, values, mode="normal", gate=None):
                 HERE / "service.py",
                 str(sock.fileno()),
                 mode,
+                *([json.dumps(activity)] if activity is not None else []),
                 cwd=root,
                 pass_fds=(sock.fileno(),),
                 stdout=asyncio.subprocess.PIPE,
@@ -228,6 +233,6 @@ async def service(db, values, mode="normal", gate=None):
                     await asyncio.wait_for(asyncio.gather(*relay.pending), 3)
 
 
-async def call(db, values, mode="normal"):
-    async with service(db, values, mode) as (_, task, _):
+async def call(db, values, mode="normal", activity=None):
+    async with service(db, values, mode, activity=activity) as (_, task, _):
         return await asyncio.wait_for(task, 12)

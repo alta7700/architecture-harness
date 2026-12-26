@@ -23,6 +23,32 @@ def site(code):
     }
 
 
+def participants(endpoint):
+    """Follow actual captured functions and their injected factories without calling them."""
+    seen = set()
+
+    def walk(value, repository=False):
+        if not (inspect.isfunction(value) or inspect.isclass(value)):
+            return
+        if value in seen or not (value.__module__ or "").startswith("library."):
+            return
+        seen.add(value)
+        if inspect.isclass(value):
+            for method in vars(value).values():
+                if inspect.isfunction(method):
+                    yield from walk(method, True)
+            return
+        code = value.__code__
+        if not code.co_filename.startswith(str(ROOT) + "/"):
+            return
+        yield dict(site(code), repository=repository)
+        refs = inspect.getclosurevars(value)
+        for name, target in sorted({**refs.globals, **refs.nonlocals}.items()):
+            yield from walk(target)
+
+    return list(walk(endpoint))
+
+
 def registrations(app):
     routes = []
     for route in iter_route_contexts(app.routes):
@@ -46,6 +72,7 @@ def registrations(app):
                     "operation": method + " " + route.path,
                     "published": route.include_in_schema,
                     "endpoint": site(endpoint.__code__),
+                    "participants": participants(endpoint),
                     "bindings": {
                         k: site(v.__code__)
                         for k, v in captures.items()
