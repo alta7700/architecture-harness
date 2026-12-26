@@ -23,7 +23,7 @@ This proposal awaits independent design review and explicit maintainer approval 
 ## 3. Discover project boundaries and public operations
 
 - [x] 3.1 Connect Python discovery to profile selection, onboarding and policy resolution. Generate a reviewable diff from committed sources, registrations and observations. Show incomplete readiness for the working but unadopted baseline and reject candidate self-approval.
-- [ ] 3.2 Implement Grimp and AST witnesses, including aliases, re-exports, guarded type imports and consumer bootstrap. Exercise direction, type-only cycle, runtime import, private entry, sibling wiring, swapped handler and container-to-commit controls. Report unresolved dispatch.
+- [x] 3.2 Implement Grimp and AST witnesses, including aliases, re-exports, guarded type imports and consumer bootstrap. Exercise direction, type-only cycle, runtime import, private entry, sibling wiring, swapped handler and container-to-commit controls. Report unresolved dispatch.
 - [ ] 3.3 Report Ruff C901 and unique context coupling separately. Verify warning disposition and an approved blocking limit on the same measurement. Document supported layouts, tool selection and unsupported constructs.
 - [ ] 3.4 Compare registrations, exported OpenAPI and actual HTTP by settings variant. Test a configuration-only route, a hidden write and missing invocation. Regenerate and typecheck the pinned consumer, exposing both stale output and a removed unused guarantee.
 
