@@ -113,10 +113,38 @@ async def http(port, values, lose=False):
         else ""
     )
     message = f"POST /loans HTTP/1.1\r\nHost: localhost\r\n{auth}Idempotency-Key: {values['key']}\r\nContent-Type: application/json\r\nContent-Length: {len(body)}\r\nConnection: close\r\n\r\n{body}"
-    writer.write(message.encode())
-    await writer.drain()
-    data = await reader.read()
-    writer.close()
+
+    async def exchange(payload):
+        writer.write(payload)
+        await writer.drain()
+        response = await reader.read()
+        writer.close()
+        return response
+
+    if lose:
+        # Forward the exact request. Close the downstream socket before byte one.
+        captured = asyncio.get_running_loop().create_future()
+
+        async def drop(downstream, client):
+            try:
+                data = await exchange(await downstream.readexactly(len(message)))
+                captured.set_result(data)
+            finally:
+                client.close()
+
+        async with await asyncio.start_server(drop, HOST, 0) as proxy:
+            client, output = await asyncio.open_connection(
+                HOST, proxy.sockets[0].getsockname()[1]
+            )
+            output.write(message.encode())
+            await output.drain()
+            delivered = await client.read()
+            output.close()
+            require(delivered == b"", "response bytes reached HTTP client")
+            data = await captured
+    else:
+        data = await exchange(message.encode())
+        delivered = data
     headers, body = data.split(b"\r\n\r\n", 1)
     status = int(headers.split()[1])
     try:
@@ -129,7 +157,8 @@ async def http(port, values, lose=False):
         "status": status,
         "body": reply,
         "received": time.monotonic_ns(),
-        "client": None if lose else status,
+        "client": None if not delivered else status,
+        "delivered": len(delivered),
     }
 
 

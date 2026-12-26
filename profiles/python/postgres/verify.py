@@ -6,6 +6,7 @@ from pathlib import Path
 
 from races import RACES, actors, revocation, verify_wait
 from reconcile import RESET, START, Gap, parameters, require, session
+from recovery import RECOVERY
 from scenarios import BASIC, FAULTS, REVOKE, SNAPSHOT
 from source import OPERATION
 from trial import sha
@@ -458,6 +459,10 @@ def verify(raw, plan, checks, issues):
     )
     receipt = None
     name = raw["name"]
+    if name in RECOVERY:
+        recovery(raw, groups, seen, transactions, rows, seed, issues)
+        require(set(groups) == seen, "unaccounted session")
+        return
     if name in RACES:
         kind, first = RACES[name]
         require(
@@ -550,3 +555,75 @@ def judge(raw, plan, checks):
         issues["gaps"].append(str(err))
     issues["exit"] = 2 if issues["gaps"] else 1 if issues["violations"] else 0
     return issues
+
+
+def recovery(raw, groups, seen, transactions, rows, seed, issues):
+    name = raw["name"]
+    calls = raw["calls"]
+    first, retry = calls[:2]
+    original, second = transactions[:2]
+    require(
+        first["mode"] == name
+        and retry["mode"] == "normal"
+        and first["process"] != retry["process"]
+        and original["pid"] != second["pid"],
+        "distinct attempts",
+    )
+    http = first["http"]
+    stream = first["streams"][0]
+    require(
+        stream["requested"]
+        < http["received"]
+        < raw["initial"]["observed"]
+        < second["claim"]["start"],
+        "first response or retry sequence",
+    )
+    lost_http = name == "http"
+    prove((http["delivered"] == 0) == lost_http, issues, "wrong transport outcome")
+    receipt = outcome(first, original, request(), 201 if lost_http else 503, issues)
+    initial = snapshot(raw["initial"], groups, seen, raw["database"])
+    pending = name in ("late", "abort")
+    if pending:
+        require(
+            len(calls) == 2
+            and raw["initial"]["snapshot"] == f"{original['xid']}:{original['xid']}:"
+            and initial
+            == snapshot(raw["pending"], groups, seen, raw["database"])
+            == seed,
+            "invisible pending attempt",
+        )
+        verify_wait(raw, groups, seen, original, second, second["claim"], "key")
+        require(
+            second["claim"]["start"]
+            < raw["wait"]["observed"]
+            < stream["released"]
+            < second["claim"]["done"]
+            and stream["released"] < stream["confirmed"],
+            "unserialized retry",
+        )
+        require(original["claim"]["args"] == second["claim"]["args"], "wrong retry key")
+    else:
+        require(
+            len(calls) == 3 and stream["confirmed"] < http["received"],
+            "completion before loss",
+        )
+        check_state(initial, seed, receipt, request(), issues)
+        revocation(raw, groups, seen)
+        restarted = snapshot(raw["restart"], groups, seen, raw["database"])
+        check_state(restarted, seed, receipt, request(), issues, True)
+        require(
+            raw["initial"]["observed"]
+            < raw["revocation"]
+            < raw["restart"]["observed"]
+            < second["claim"]["start"],
+            "eligibility change",
+        )
+        outcome(
+            calls[2], transactions[2], request(copy="other"), 409, issues, receipt, True
+        )
+    final = outcome(retry, second, request(), 201, issues, receipt, name != "abort")
+    if name == "abort":
+        prove(final["loan_id"] != receipt["loan_id"], issues, "aborted loan reused")
+    else:
+        prove(final == receipt, issues, "wrong original receipt")
+    check_state(rows, seed, final, request(), issues, not pending)

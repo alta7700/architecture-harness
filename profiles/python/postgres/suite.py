@@ -4,6 +4,7 @@ from copy import deepcopy
 
 from races import RACES, race
 from reconcile import require
+from recovery import RECOVERY, recover
 from scenarios import BASIC, basic, capture
 from verify import judge
 
@@ -25,6 +26,7 @@ def verdict(plan, checks, required, raw):
 async def suite(db, plan, checks):
     trials = dict.fromkeys(BASIC, basic)
     trials.update(dict.fromkeys(RACES, race))
+    trials.update(dict.fromkeys(RECOVERY, recover))
     if plan["probe"] == "single":
         trials = {"single": basic}
     raw = {}
@@ -63,5 +65,63 @@ async def suite(db, plan, checks):
                 edit(altered)
                 checked = judge(altered, plan, checks)
                 require(checked["exit"] == exit_code, label + " accepted")
+                controls[label] = checked["gaps"] + checked["violations"]
+        if "late" in raw:
+            for trial, label, edit, code in [
+                (
+                    "late",
+                    "empty read implies rollback",
+                    lambda t: t["calls"][0]["http"].update(
+                        body={"detail": "rolled back"}
+                    ),
+                    1,
+                ),
+                (
+                    "abort",
+                    "stranded key",
+                    lambda t: t["calls"][1]["http"].update(
+                        status=409, client=409, body={"detail": "key_conflict"}
+                    ),
+                    1,
+                ),
+                (
+                    "ack",
+                    "duplicate effect",
+                    lambda t: t["after"]["rows"]["outbox"].append(
+                        t["after"]["rows"]["outbox"][0]
+                    ),
+                    1,
+                ),
+                (
+                    "http",
+                    "invented status",
+                    lambda t: t["calls"][0]["http"].update(client=201),
+                    1,
+                ),
+                (
+                    "ack",
+                    "substituted receipt",
+                    lambda t: t["calls"][1]["http"]["body"].update(loan_id=99),
+                    1,
+                ),
+                (
+                    "abort",
+                    "unresolved completion",
+                    lambda t: t["calls"][0]["streams"][0].pop("confirmed"),
+                    2,
+                ),
+                (
+                    "late",
+                    "unattributed retry",
+                    lambda t: t["calls"][1]["trace"]["events"][1].pop("site"),
+                    2,
+                ),
+                ("late", "missing final state", lambda t: t["after"].pop("rows"), 2),
+                ("abort", "no retry contention", lambda t: t.pop("wait"), 2),
+            ]:
+                altered = deepcopy(raw[trial])
+                edit(altered)
+                checked = judge(altered, plan, checks)
+                require(checked["exit"] == code, label + " accepted")
                 controls[label] = checked["gaps"] + checked["violations"]
     return result

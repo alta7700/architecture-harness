@@ -34,7 +34,7 @@ This proposal awaits independent design review and explicit maintainer approval 
 - [x] 4.3 Extract parameterized inline and module-owned file SQL with operation and source witnesses. Test finite choices including an unexecuted foreign branch, interpolation, unresolved identifiers and an unknown owner. Document the supported subset.
 - [x] 4.4 Resolve effective targets against the migrated schema. Exercise direct writes, a writing CTE and both upsert paths. For trigger, cascade and function fixtures require an explained effect chain or an explicit blocking gap.
 - [x] 4.5 Bind the real UoW to the trusted runner. Exercise refusal, cancellation, each injected failure, early commit, isolation drift, escaped ports during completion and after release. Verify fresh rows, connection cleanup and recovery of the original committed attempt.
-- [ ] 4.6 Replay the contention suite through the installed checker. Identify sessions, direction, row, blocker and outcomes. Reject sequential execution, an unrelated wait, a missing order and duplicate winners. Document how to inspect each witness.
+- [x] 4.6 Replay the contention suite through the installed checker. Identify sessions, direction, row, blocker and outcomes. Reject sequential execution, an unrelated wait, a missing order and duplicate winners. Document how to inspect each witness.
 - [ ] 4.7 Reconcile the four recovery trials from 1.6 and 1.7 with the independent database and HTTP records. Reject an empty-read rollback inference, a stranded key and duplicate effects. Verify exit 2 for missing attribution or unresolved final evidence.
 
 ## 5. Verify the read path and adopt the baseline
