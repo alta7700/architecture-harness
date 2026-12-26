@@ -10,6 +10,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "grimp"))
 import grimp
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from access import check_exports, presentation
+
 PACKAGE = sys.argv[1] if len(sys.argv) > 1 else "library"
 PERMITS = {
     "domain": {"domain"},
@@ -80,14 +83,19 @@ def guards(tree):
 def imports(node, package, modules):
     for alias in node.names:
         if isinstance(node, ast.Import):
-            yield alias.name, None, alias.asname
+            yield alias.name, None, alias.asname, alias.asname or alias.name
         else:
             source = "." * node.level + (node.module or "")
             target = importlib.util.resolve_name(source, package)
             if target + "." + alias.name in modules:
-                yield target + "." + alias.name, None, alias.asname
+                yield (
+                    target + "." + alias.name,
+                    None,
+                    alias.asname,
+                    alias.asname or alias.name,
+                )
             else:
-                yield target, alias.name, alias.asname
+                yield target, alias.name, alias.asname, alias.asname or alias.name
 
 
 def cycles(edges):
@@ -152,6 +160,7 @@ def analyze():
         gaps.append("Grimp failed: " + type(exc).__name__)
     seen = set()
     exports = {}
+    trees = {}
     handlers = []
     for src, path in modules.items():
         owner, layer = classify(src)
@@ -161,6 +170,9 @@ def analyze():
         except SyntaxError as exc:
             gaps.append(f"{path}:{exc.lineno} invalid source")
             continue
+        trees[src] = tree
+        if layer == "presentation":
+            presentation(tree, path, issues, gaps)
         if layer not in PERMITS and (tree.body or path.name != "__init__.py"):
             gaps.append(f"{path}: unresolved layer")
         exports[src] = {
@@ -229,23 +241,6 @@ def analyze():
                                 )
                             else:
                                 gaps.append(location + " unresolved route")
-            if (
-                isinstance(node, ast.Attribute)
-                and layer == "presentation"
-                and node.attr
-                in {
-                    "container",
-                    "session",
-                    "transaction",
-                    "commit",
-                    "rollback",
-                    "pool",
-                    "connection",
-                    "uow",
-                    "state",
-                }
-            ):
-                reject("presentation access to " + node.attr)
             if isinstance(node, ast.Call):
                 target = ast.unparse(node.func)
                 if layer in {"bootstrap", "public"}:
@@ -261,14 +256,6 @@ def analyze():
                     "vars",
                 } or isinstance(node.func, (ast.Subscript, ast.Call)):
                     gaps.append(location + " unresolved dispatch " + target)
-                if (
-                    target == "getattr"
-                    and layer == "presentation"
-                    and len(node.args) > 1
-                    and isinstance(node.args[1], ast.Constant)
-                    and node.args[1].value in {"commit", "container", "rollback"}
-                ):
-                    reject("presentation access to " + node.args[1].value)
             if (
                 isinstance(node, ast.Await)
                 and layer == "presentation"
@@ -286,7 +273,7 @@ def analyze():
             except ImportError:
                 gaps.append(location + " invalid relative import")
                 continue
-            for dst, symbol, alias in targets:
+            for dst, symbol, alias, binding in targets:
                 if symbol == "*":
                     gaps.append(location + " wildcard import")
                 if dst.split(".")[0] != PACKAGE:
@@ -317,6 +304,7 @@ def analyze():
                         "context": context,
                         "symbol": symbol,
                         "alias": alias,
+                        "binding": binding,
                         "guard": guarded.get(node),
                         "location": location,
                         "end": node.end_lineno,
@@ -346,35 +334,7 @@ def analyze():
             gaps.append(f"{module}: missing public entry")
     for key in sorted(observed.keys() - seen):
         gaps.append("Unresolved Grimp edge " + str(key))
-    for edge in edges:
-        if edge["target"].endswith(".public") and edge["symbol"]:
-            # Preserve the actual import behind a re-export, including aliases.
-            hops = [
-                i
-                for i, other in enumerate(edges)
-                if other["source"] == edge["target"]
-                and (other["alias"] or other["symbol"]) == edge["symbol"]
-            ]
-            edge["reexports"] = hops
-            if len(hops) > 1:
-                gaps.append(edge["location"] + " ambiguous re-export")
-            for i in hops:
-                if classify(edges[i]["target"])[1] in {
-                    "infrastructure",
-                    "presentation",
-                }:
-                    issues.append(
-                        {
-                            "location": edge["location"],
-                            "reason": "private adapter re-export via "
-                            + edges[i]["location"],
-                        }
-                    )
-            edge["exportLine"] = exports.get(edge["target"], {}).get(edge["symbol"])
-            if not edge["exportLine"]:
-                gaps.append(
-                    edge["location"] + " unresolved public symbol " + edge["symbol"]
-                )
+    uses = check_exports(trees, edges, exports, classify, issues, gaps)
     loops = list(cycles(edges))
     for loop in loops:
         issues.append(
@@ -396,6 +356,7 @@ def analyze():
         "functions": functions,
         "wiring": wiring,
         "handlers": handlers,
+        "qualified": uses,
     }
 
 

@@ -28,7 +28,7 @@ function control(file, code, match, incomplete = false) {
   if (match) assert(reasons.some(r => r.includes(match)), JSON.stringify(result.issues));
   else assert(!reasons.length, JSON.stringify(reasons));
   assert.equal(result.gaps.length > 0, incomplete, JSON.stringify(result.gaps));
-  console.log(match ?? 'unknown dispatch', reasons.length, result.gaps.length);
+  console.log(match ?? (incomplete ? 'unknown dispatch' : 'direct access'), reasons.length, result.gaps.length);
   return result;
 }
 control(domain, 'from ..infrastructure.postgres import Repository as R', 'forbidden direction');
@@ -105,3 +105,30 @@ const allowed = [['lending','catalog'],['catalog','lending']];
 assert.equal(resultFor(one,[]).findings.length,2);
 assert.deepEqual(resultFor(one,allowed).findings,[]);
 assert(resultFor(cycle,allowed).findings.some(f => f.reason.includes('dependency cycle')));
+
+// Regression cases from independent review. All share the same installed worker.
+for (const [statement, member] of [
+  ['import library.modules.lending.public as api', 'api'],
+  ['from library.modules.lending import public as api', 'api'],
+  ['import library.modules.lending.public', 'library.modules.lending.public'],
+  ['from library.modules.lending import public as api\nother=api', 'other']
+]) {
+  const bad = control(bootstrap+'server.py', statement+'\nobtain='+member+'.unit_of_work', 'private adapter re-export');
+  const uses = bad.qualified.filter(u => u.symbol === 'unit_of_work');
+  assert.equal(uses.length,1);
+  assert.equal(bad.edges[uses[0].reexports[0]].target,'library.modules.lending.infrastructure.postgres');
+}
+control(bootstrap+'server.py','from library.modules.lending import public as api\nmake=api.http_api', null);
+const saved = read(lending);
+write(lending,saved+'\nprovide = unit_of_work\n');
+control(bootstrap+'server.py','from library.modules.lending.public import provide', 'private adapter re-export');
+write(lending,saved);
+const container = control(presentation,`def post(request):
+    container = request.scope['container']
+    end = container['commit']
+    end()`, 'presentation access to commit',true);
+assert(container.issues.some(i => i.reason.includes('access to container')));
+assert(container.gaps.some(g => g.includes('unresolved dispatch end')));
+control(presentation,'def dispatch(key):\n    handle = registry[key]\n    return handle()',null,true);
+control(presentation,'def dispatch(key):\n    chosen = registry.get(key)\n    execute = chosen\n    return execute()',null,true);
+control(presentation,'async def direct(handle, request):\n    return await handle(request)',null);
