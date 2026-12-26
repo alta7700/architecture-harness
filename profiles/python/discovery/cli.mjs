@@ -9,6 +9,7 @@ import { verifyInstallation } from '../node_modules/architecture-harness/dist/dr
 import { verify, sha } from '../python/integrity.mjs';
 import { profile, reference, resolvePython } from './policy.mjs';
 
+import { measure, assess } from './budgets.mjs';
 import { boundaries } from './boundaries.mjs';
 
 const root = import.meta.dirname;
@@ -68,6 +69,8 @@ function snapshot(tree, side, scratch, plan, gaps) {
     }
     facts.graph = worker('graph.py');
     if (side === 'base') gaps.push(...facts.graph.gaps.map(g => 'base: ' + g));
+    facts.metrics = measure(dir, facts.graph);
+    if (side === 'base') gaps.push(...facts.metrics.gaps.map(g => 'base: ' + g));
     const raw = worker('probe.py', {
       AH_DISCOVERY_PORT: process.env.AH_DISCOVERY_PORT,
       AH_DISCOVERY_PASSWORD: process.env.AH_DISCOVERY_PASSWORD
@@ -140,6 +143,10 @@ function discover() {
       observedInputSha256: digest(input), adapter: profile, tool: 'Grimp 3.17 + AST 3.14.3 + FastAPI 0.168.5',
       command: args, rawExit: 0, reporter: 'json', evidenceRef: '#/evidence/backend',
       covered: after.graph?.files ?? [], findings: checked.findings, unresolved: checked.gaps });
+    const budgets = assess(after.metrics ?? { gaps: ['Missing measurements'], contexts: {}, functions: [] }, adopted);
+    required.push({ ...row, rule: 'BUD-01', check: 'module-budgets' });
+    results.push({ ...results[0], check: 'module-budgets', tool: 'Ruff 0.17.8 C901 + Grimp 3.17',
+      findings: budgets.findings, unresolved: budgets.gaps });
     gaps.push('Discovery only: full Python readiness is not qualified');
   } catch (error) {
     gaps.push(error.message);

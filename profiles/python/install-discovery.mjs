@@ -27,4 +27,4 @@ for (const [name, hash] of Object.entries(tools)) {
 writeFileSync(join(checker, 'discovery.json'), JSON.stringify({ producer, files }, null, 2));
 execFileSync('uv', ['pip', 'install', '--no-build', '--no-python-downloads', '--require-hashes',
   '--python', join(kit, '.venv/bin/python'), '--target', join(checker, 'grimp'),
-  '-r', join(dir, 'grimp.txt')], { stdio: 'inherit' });
+  '-r', join(dir, 'analyzers.txt')], { stdio: 'inherit' });

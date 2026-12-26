@@ -54,3 +54,40 @@ assert(input.every(e => e.grimp && e.context === 'catalog'));
 const cycle = control(catalog + 'public.py', 'import typing as t\nif t.TYPE_CHECKING:\n    from library.modules.lending.public import Handler', 'dependency cycle');
 assert(cycle.cycles.some(loop => loop.length === 2 && loop.every(i => cycle.edges[i].guard)));
 console.log('type guards and alias re-export', input.length, 'cycle paths', cycle.cycles.length);
+
+// Only synthetic reducer inputs exercise severity. No project adoption is created.
+const { measure, assess, coupling, complexity, pendingDispositions } =
+  await import(join(checker,'discovery/budgets.mjs'));
+const { digest, finish } = await import(join(checker,'node_modules/architecture-harness/dist/core/public.js'));
+const metrics = measure(root,one);
+assert.deepEqual(metrics.gaps,[]);
+const scope = 'src/library/modules/lending';
+assert.deepEqual(metrics.contexts[scope],['catalog']);
+assert.equal(metrics.functions.find(f => f.name === 'decide').value,4);
+const evaluate = (b, hard=[]) => {
+  const { findings, gaps } = assess(metrics,{ policy: { budgets: [b] }, decision: { hard } });
+  const input = { profile: 'control', measurement: digest(metrics) };
+  const row = { rule: 'BUD-01', check: 'module-budgets', scope, expected: one.files };
+  return finish(null,input,[row],[{ schemaVersion: 1, check:row.check, scope, findings, unresolved:gaps,
+    covered:one.files, reporter:'json', adapter:'control',tool:'Ruff + Grimp', command:metrics.args,
+    rawExit:0, evidenceRef:'#/evidence/metrics', observedInputSha256:digest(input) }],{metrics},[],[]);
+};
+const warning = { scope, metric:coupling, threshold:0, severity:'warning' };
+const report = evaluate(warning);
+assert.equal(report.verdict.exit,0);
+assert.equal(report.verdict.warnings.length,1);
+const disposition = { reviewer:'reviewer', reportSha256:digest(report),
+  warnings: { [report.verdict.warnings[0]]:'One approved type edge across two imports' } };
+for (const invalid of [null,{...disposition,warnings:{}},{...disposition,reportSha256:'wrong'}])
+  assert.equal(pendingDispositions(report,'reviewer','author',invalid).length,1);
+assert.equal(pendingDispositions(report,'reviewer','reviewer',disposition).length,1);
+assert.deepEqual(pendingDispositions(report,'reviewer','author',disposition),[]);
+const hard = { ...warning, severity:'error', decision:'synthetic-limit' };
+const binding = [{id:hard.decision,binding:digest(hard)}];
+assert.equal(evaluate(hard).verdict.exit,2);
+assert.equal(evaluate({...hard,threshold:1},binding).verdict.exit,2);
+assert.equal(evaluate(hard,binding).verdict.exit,1);
+assert.equal(evaluate({...warning,threshold:1}).verdict.warnings.length,0);
+assert.equal(evaluate({...warning,metric:complexity,threshold:4}).verdict.warnings.length,1);
+assert.equal(assess(measure(root,{...one,functions:[]}),null).gaps.length,1);
+console.log('C901 functions', metrics.functions.length, 'unique targets 1, warning 0, binding absent/stale 2, hard 1');
