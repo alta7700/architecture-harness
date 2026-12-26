@@ -1,6 +1,6 @@
 # Stage 1 · replay and review the first loan
 
-**Candidate for independent review.** [Readable source](../python-library/README.md) · [Full history](first-loan.bundle) · [Pre-code checkpoint](README.md) · [SQL control](probes/sql-decision.patch)
+**[Independent review](../../openspec/changes/add-python-library-profile/reviews/01-first-loan.md) passed on Harness `e15b3fae34c208777a8df99fca30b81b8feb1038`.** [Readable source](../python-library/README.md) · [Full history](first-loan.bundle) · [Pre-code checkpoint](README.md) · [SQL control](probes/sql-decision.patch)
 
 The original four-commit bundle is unchanged. The new bundle contains those commits and seven more on the example's `dev`. Compare the project from the delegated [decision](architecture/decisions/first-loan.md) at `5186c153806349233f79cbac690c088eea676589` through `03dbec6d50585a8bd01f811608983baa84efd5de` against [L1–L5 v1](architecture/brief.md). The tree is `f2e73585c55a6a5cea3bc763deda25ffcb088b32`. The Harness implementation base is `f9ed34ff26cb3885cae76ba12268f3e550f260e8` and the design is `deba49d439b592a3b0f430fac6e9869105495e49`.
 
@@ -12,7 +12,7 @@ The original four-commit bundle is unchanged. The new bundle contains those comm
 | 1.5 | `325a9f97e5935ef6e5f3aba95965531a8d005423` | Both orders for readers, duplicates and revocation |
 | 1.6 | `42e2c4b039197c5819f84641c2f01e75da23f131` | Rollback and two post-commit transport faults |
 | 1.7 | `673c3f70810837cd8ba5e2b2713db99a50662126` | Invisible pending issuance with two resolutions |
-| 1.8 in progress | `03dbec6d50585a8bd01f811608983baa84efd5de` | Startup, replay and transaction scope test |
+| 1.8 | `03dbec6d50585a8bd01f811608983baa84efd5de` | Startup, replay and transaction scope test |
 
 ## Clean checkout
 
@@ -72,7 +72,7 @@ Trace the registered [server factory](../python-library/src/library/app/bootstra
 
 ## Implementer's local evidence
 
-Git 2.54.0 verified both histories. On the candidate, CPython 3.14.3, uv 0.10.2, Dbmate 2.32.0 and native PostgreSQL 18.3 matched all eight [binary hashes](../python-library/tools.sha256). The Docker daemon was unavailable. No container, CI or installed Python checker ran. The clean locked environment used the local PyPI cache. For both the candidate and the patched tree, strict mypy 2.5.0 and Ruff 0.17.8 lint and format passed across 31 files. Each run passed **24 tests** with pytest 9.2.0 and pytest-asyncio 1.5.0. The independent replay and semantic verdict are pending.
+Git 2.54.0 verified both histories. On the candidate, CPython 3.14.3, uv 0.10.2, Dbmate 2.32.0 and native PostgreSQL 18.3 matched all eight [binary hashes](../python-library/tools.sha256). The Docker daemon was unavailable. No container, CI or installed Python checker ran. The clean locked environment used the local PyPI cache. For both the candidate and the patched tree, strict mypy 2.5.0 and Ruff 0.17.8 lint and format passed across 31 files. Each run passed **24 tests** with pytest 9.2.0 and pytest-asyncio 1.5.0. The reviewer independently repeated the candidate twice and rejected the passing SQL control after tracing the decision and inverting the domain rule in both versions.
 
 - Two domain tests also ran with site packages disabled. The two fake-port tests checked eligibility, completion and recovery. The runtime test checked the interpreter and driver.
 - The HTTP tests exercised 201, 401, 403, 404, 409, spoofing and key reuse after refusal. A separate checkout on CPython 3.14.3 also passed all 24 tests and the `scripts/with-db scripts/serve` smoke run. The same key produced two identical 201 receipts, 409 for Ben and 403 for Cy. SIGINT stopped Uvicorn and the wrapper removed its cluster.

@@ -11,7 +11,7 @@ This proposal awaits independent design review and explicit maintainer approval 
 - [x] 1.5 Exercise two readers, duplicate keys and permission revocation in both orders with controlled waits on the relevant rows. Verify one winner for the last copy, the correct refusal and no partial writes.
 - [x] 1.6 Inject faults after staged writes and verify rollback. Separately drop the database acknowledgement after commit with HTTP live (unconfirmed 503) and the HTTP response after confirmed commit (no client status). Recover the original 201 receipt after restart and loss of eligibility. Check input conflict and reader isolation.
 - [x] 1.7 Hold the first commit behind a test barrier. Observe 503, an empty fresh read and a blocked same-key retry. Run late commit and definitive rollback separately. Verify original receipt recovery or safe key reuse with rechecked eligibility, exactly one loan, one successful attempt and one event.
-- [ ] 1.8 Publish reproducible local startup, migration, seed, cleanup, fault trials and per-layer test instructions in the example. Replay the committed baseline without Harness. Give an independent reviewer a passing HTTP variant with the decision displaced into SQL and verify rejection.
+- [x] 1.8 Publish reproducible local startup, migration, seed, cleanup, fault trials and per-layer test instructions in the example. Replay the committed baseline without Harness. Give an independent reviewer a passing HTTP variant with the decision displaced into SQL and verify rejection.
 
 ## 2. Establish independent observation on the working slice
 
