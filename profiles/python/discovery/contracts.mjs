@@ -18,7 +18,7 @@ function supported(doc) {
   if (model?.type !== 'object' || !Array.isArray(model.required) || !model.properties ||
       !model.required.every(k => Object.hasOwn(model.properties,k))) return false;
   for (const [name,field] of Object.entries(model.properties)) {
-    if (!/^[a-z][a-z_0-9]*$/.test(name) || !['integer','string','boolean'].includes(field.type)
+    if ((field.format && field.type !== 'string') || !/^[a-z][a-z_0-9]*$/.test(name) || !['integer','string','boolean'].includes(field.type)
         || Object.keys(field).some(k => !['type','title','format','default'].includes(k))
         || (Object.hasOwn(field,'default') && (typeof field.default !== 'string' || !/^[a-z]+$/.test(field.default)))
         || (field.format && field.format !== 'date-time')
@@ -26,6 +26,41 @@ function supported(doc) {
   }
   shape.components.schemas.Receipt = receipt(pin);
   return digest(shape) === digest(pin);
+}
+
+// RFC 3339 timestamps in the reference subset require an explicit UTC offset.
+// Date.parse alone normalizes impossible calendar dates.
+function dateTime(value) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})[Tt](\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(?:[Zz]|[+-](\d{2}):(\d{2}))$/.exec(value);
+  if (!match) return false;
+  const [,year,month,day,hour,minute,second,offsetHour,offsetMinute] = match.map(Number);
+  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const days = [0,31,leap ? 29 : 28,31,30,31,30,31,31,30,31,30,31];
+  if (day < 1 || !(day <= days[month]) || hour > 23 || minute > 59 || second > 60 ||
+      offsetHour > 23 || offsetMinute > 59) return false;
+  return second === 60 ? undefined : true;
+}
+
+export function validateReceipt(body, model, fail, gap) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    fail('Expected a JSON receipt object');
+    return;
+  }
+  for (const [key,field] of Object.entries(model.properties)) {
+    if (!Object.hasOwn(body,key)) {
+      if (model.required.includes(key)) fail('Missing HTTP response field ' + key);
+      continue;
+    }
+    const value = body[key];
+    const valid = field.type === 'integer' ? Number.isInteger(value) : typeof value === field.type;
+    if (!valid) fail('Invalid HTTP response type for ' + key + ', expected ' + field.type);
+    else if (field.type === 'integer' && !Number.isSafeInteger(value)) gap('Unresolved HTTP integer ' + key);
+    else if (field.format === 'date-time') {
+      const checked = dateTime(value);
+      if (checked === undefined) gap('Unresolved leap second for ' + key);
+      else if (!checked) fail('Invalid HTTP date-time for ' + key);
+    }
+  }
 }
 
 function compare(previous, doc, fail) {
@@ -92,12 +127,22 @@ export function contracts(plan, before, after) {
     if (!live.caller || live.traces.length !== 3 || live.traces[2].operation !== operation ||
         !live.traces[2].calls.some(c => c.name === 'issue_handler.<locals>.handle'))
       gap('missing real consumer execution');
-    else if (live.caller.status !== 201 || live.caller.id !== live.response.body.loan_id ||
+    else if (live.caller.status !== 201 || live.caller.id !== live.response.body?.loan_id ||
         live.caller.reader !== 'ada') fail('Consumer received a different receipt');
-    if (live.response.status === 201) {
-      for (const key of receipt(pin).required)
-        if (!Object.hasOwn(live.response.body,key)) fail('Missing HTTP response field ' + key);
+    if (!live.wire) gap('Missing consumer wire response');
+    const invalid = new Set();
+    for (const response of [live.response,live.wire]) {
+      if (response?.status !== 201) continue;
+      validateReceipt(response.body,receipt(pin),reason => invalid.add(reason),gap);
+      if (supported(doc)) {
+        // Preserve the independent reference guarantees even on a narrower export.
+        const current = receipt(doc);
+        const extra = Object.fromEntries(Object.entries(current.properties)
+          .filter(([key,spec]) => digest([spec]) !== digest([receipt(pin).properties[key]])));
+        validateReceipt(response.body,{ ...current, properties:extra },reason => invalid.add(reason),gap);
+      }
     }
+    invalid.forEach(fail);
     compare(pin,doc,fail);
     if (previous && supported(previous) && digest(previous) !== digest(pin)) compare(previous,doc,fail);
     if (!supported(previous)) gap('unsupported base OpenAPI shape');

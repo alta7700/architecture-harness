@@ -127,7 +127,7 @@ def probe(db, dsn):
                     raise ValueError("server startup timeout")
                 result = request(port, "POST", "/loans")
                 try:
-                    caller = json.loads(
+                    capture = json.loads(
                         command(
                             "sandbox-exec",
                             "-p",
@@ -139,7 +139,7 @@ def probe(db, dsn):
                         )
                     )
                 except (subprocess.SubprocessError, ValueError):
-                    caller = None
+                    capture = {}
             finally:
                 child.terminate()
                 try:
@@ -154,7 +154,13 @@ def probe(db, dsn):
         result["operation"],
     ]:
         raise ValueError("missing or ambiguous server trace")
-    return {"export": export, "response": result, "traces": traces, "caller": caller}
+    return {
+        "export": export,
+        "response": result,
+        "traces": traces,
+        "caller": capture.get("caller"),
+        "wire": capture.get("wire"),
+    }
 
 
 if __name__ == "__main__":
