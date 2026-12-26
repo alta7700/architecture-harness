@@ -18,4 +18,8 @@ for (const path of git('ls-tree','-r','--name-only',producer,'--',prefix).toStri
   writeFileSync(join(dir,name),bytes);
   files[name] = sha(bytes);
 }
+// Derive exact lock and claim predicates from the trusted synthetic reference.
+const reference = git('show','c4a25cdea574c2d62e6c3edd9bd360f37d90a6bf:examples/python-library/src/library/modules/lending/infrastructure/postgres.py');
+writeFileSync(join(dir,'reference.txt'),reference);
+files['reference.txt']=sha(reference);
 writeFileSync(join(checker,'postgres.json'),JSON.stringify({producer,files},null,2));

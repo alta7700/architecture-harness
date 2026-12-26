@@ -118,7 +118,13 @@ def site_for(event, static, plan):
         and s["actor"] == "lending"
     ]
     require(len(candidates) == 1, "unattributed or ambiguous SQL source")
-    return method(candidates[0])
+    action = method(candidates[0])
+    if action in ("claim", "previous", "permission", "copy", "active"):
+        require(
+            candidates[0]["referencePredicate"],
+            "unresolved protected row predicate " + action,
+        )
+    return action
 
 
 def transaction(item, groups, seen, static, plan, issues):
@@ -205,6 +211,10 @@ def transaction(item, groups, seen, static, plan, issues):
         else:
             action = site_for(event, static, plan)
         require(event["task"] == task, "task attribution")
+        if action in ("permission", "copy", "active", "previous", "loan", "retained"):
+            require(event["method"] == "fetchrow", "row driver method")
+        else:
+            require(event["method"] == "execute", "command driver method")
         if action != "retained" or event["stage"] != "released":
             require(
                 r["vxid"] == end["vxid"]
@@ -266,6 +276,14 @@ def transaction(item, groups, seen, static, plan, issues):
                     and stream["requested"] > phases.get("policy", float("inf")),
                     issues,
                     "early commit",
+                )
+            if item["http"]["status"] == 201:
+                require(
+                    stream["confirmed"]
+                    <= event["done"]
+                    < trace["response"]
+                    <= item["http"]["received"],
+                    "unconfirmed 201",
                 )
             if mode in LOST:
                 require(
@@ -329,7 +347,7 @@ def outcome(item, tx, values, status, issues, receipt=None, replay=False, active
         prove(not tx, issues, "unauthenticated database work")
         return None
     mode = item["mode"]
-    reader, key, copy = values.values()
+    reader, key, copy = values["reader"], values["key"], values["copy"]
     expected = (
         ["claim", "previous"]
         if replay
@@ -549,6 +567,15 @@ def verify(raw, plan, checks, issues):
 
 def judge(raw, plan, checks):
     issues = {"links": [], "gaps": [], "violations": []}
+    # A dropped hook must not erase proof of an extra SQL-producing backend.
+    sessions = {
+        r.get("pid")
+        for r in raw.get("server", [])
+        if r.get("user") == "borrower"
+        and r.get("message", "").startswith(("statement:", "execute "))
+    }
+    if len(sessions) > len(raw.get("calls", [])):
+        issues["violations"].append("extra SQL-producing session")
     try:
         verify(raw, plan, checks, issues)
     except (Gap, KeyError, ValueError, IndexError, TypeError, AttributeError) as err:

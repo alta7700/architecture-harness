@@ -12,7 +12,8 @@ const owned = 'UPDATE lending.permissions SET eligible=false WHERE reader=$1';
 const foreign = 'UPDATE catalog.titles SET title=$1';
 const upsert = 'INSERT INTO catalog.titles VALUES ($1,$1) ON CONFLICT(copy_id) DO UPDATE SET title=$1';
 const cases = {
-  safe:[0,owned,owned,''],
+  safe:[0,owned,owned,`await self.sql.execute("WITH x AS (${owned} RETURNING *) SELECT * FROM x",request.reader)
+            await self.sql.execute("INSERT INTO lending.copies VALUES ($1) ON CONFLICT(copy_id) DO UPDATE SET copy_id=$1",request.copy_id)`],
   foreign:[1,foreign,foreign,`await self.sql.execute("WITH x AS (${foreign} RETURNING *) SELECT 1", request.reader)
             await self.sql.execute("${upsert}", request.reader)`],
   interpolation:[1,owned,owned,`await self.sql.execute(f"UPDATE lending.permissions SET eligible=false WHERE reader='{request.reader}'")`],

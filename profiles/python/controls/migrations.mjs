@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { readFileSync, symlinkSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
@@ -15,8 +16,17 @@ process.chdir(root);
 const before = new Snapshot(base);
 for (const job of ['application','architecture']) {
   let started = 0;
-  const probe = (after, additions = [], old = before) =>
-    guard(job,old,new Snapshot(after),history,additions, () => ++started);
+  const probe = (after, additions = [], old = before) => {
+    if (!additions.length && after!==base) {
+      const child = spawnSync(process.execPath,[join(checker,'postgres/job.mjs'),job,old.commit,after],
+        {cwd:root,encoding:'utf8'});
+      assert.equal(child.status,2,child.stderr);
+      const stopped=JSON.parse(child.stdout);
+      assert(!stopped.evidence.backend.plan && !stopped.evidence.backend.payload);
+      assert(stopped.verdict.blocking.includes('GOV-01:migrations'));
+    }
+    return guard(job,old,new Snapshot(after),history,additions, () => ++started);
+  };
   assert.equal(probe(base),1);
   write(later,'second');
   const two = commit();

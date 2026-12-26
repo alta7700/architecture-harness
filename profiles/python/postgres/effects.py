@@ -1,5 +1,6 @@
 """Resolve parsed alternatives using the migrated database, including unexecuted DML."""
 
+import ast
 import json
 import os
 from pathlib import Path
@@ -41,6 +42,15 @@ async def resolve(c, link, trees, schema, result):
         gap("unsupported statement count or grammar")
     for tree in trees:
         nodes = list(visit(tree))
+        ctes = {
+            body["ctename"]: body["location"]
+            for tag, body in nodes
+            if tag == "CommonTableExpr"
+        }
+        if sum(k == "withClause" for k, v in nodes) > 1 or any(
+            k == "recursive" and v for k, v in nodes
+        ):
+            gap("nested or recursive CTE")
         for tag, body in nodes:
             if (
                 tag[0].isupper()
@@ -57,6 +67,26 @@ async def resolve(c, link, trees, schema, result):
             rel = body if tag == "RangeVar" else body["relation"]
             name = rel["relname"]
             namespace = rel.get("schemaname")
+            if (
+                tag == "RangeVar"
+                and not namespace
+                and name in ctes
+                and rel["location"] > ctes[name]
+            ):
+                # References in the outer SELECT consume the RETURNING projection.
+                if any(
+                    k == "RangeVar" and v is rel
+                    for k, v in visit(
+                        next(
+                            b
+                            for t, b in nodes
+                            if t == "CommonTableExpr" and b["ctename"] == name
+                        )["ctequery"]
+                    )
+                ):
+                    gap("ambiguous same-name relation inside CTE")
+                else:
+                    continue
             if "catalogname" in rel:
                 gap("cross-database target")
                 continue
@@ -125,6 +155,26 @@ async def resolve(c, link, trees, schema, result):
             gap("prepare " + str(err))
 
 
+def shape(node):
+    if isinstance(node, dict):
+        return {k: shape(v) for k, v in node.items() if k != "location"}
+    if isinstance(node, list):
+        return [shape(v) for v in node]
+    return node
+
+
+def reference():
+    source = ast.parse(Path(__file__).with_name("reference.txt").read_text())
+    return [
+        (fn.name, ast.literal_eval(call.args[0]))
+        for fn in ast.walk(source)
+        if isinstance(fn, ast.AsyncFunctionDef)
+        and fn.name in ("claim", "previous", "protect")
+        for call in ast.walk(fn)
+        if isinstance(call, ast.Call) and ast.unparse(call.func).startswith("self.sql.")
+    ]
+
+
 async def inspect(db, plan, migrations):
     fresh = migrations["raw"]["fresh"]
     bind(fresh["database"], identity(db))
@@ -161,14 +211,21 @@ GRANT UPDATE,INSERT ON ALL TABLES IN SCHEMA lending TO borrower;
             role=role, schema=migrations["schema"], database=fresh["database"]
         )
         links = result["links"]
+        protected = reference()
         parsed = json.loads(
             command(
                 os.environ["NODE_BINARY"],
                 Path(__file__).with_name("parse.mjs"),
-                stdin=json.dumps([l["sql"] for l in links]),
+                stdin=json.dumps([l["sql"] for l in links] + [q for _, q in protected]),
             )
         )
-        for link, trees in zip(links, parsed, strict=True):
+        approved = [
+            (name, shape(trees))
+            for (name, _), trees in zip(protected, parsed[len(links) :], strict=True)
+        ]
+        for link, trees in zip(links, parsed[: len(links)], strict=True):
+            method = link["site"]["function"].split(".")[-1]
+            link["referencePredicate"] = (method, shape(trees)) in approved
             await resolve(c, link, trees, schema, result)
         return result
     finally:

@@ -34,7 +34,7 @@ function pinned() {
     discovery:digest(manifests.discovery), fixture:manifests.discovery.fixture };
 }
 
-const problems = [], required = [], results = [], backend = {version:1};
+const findings = [], problems = [], required = [], results = [], backend = {version:1};
 const change = 'add-python-library-profile';
 let input = null;
 try {
@@ -46,7 +46,7 @@ try {
   const history = [entry(initial,tools.fixture[initial])];
   const additions = scope === 'transition' ? [entry('db/migrations/'+second,tools.postgres[second])] : [];
   input = {baseCommit:origin,baseTree:base.tree,headCommit:revision,headTree:head.tree,
-    profile:'greenfield-python@1', effectivePolicySha256:digest({history,additions,scope,job,probe,producer:tools.producer})};
+    profile:'greenfield-python@1', effectivePolicySha256:digest({history,additions,scope,probe,producer:tools.producer})};
   guard(job,base,head,history,additions,manifest => {
     const plan = backend.plan = {input, change, manifest, tools, execution:randomUUID(), scope, probe, mandatory, sources:{}};
     const scratch = mkdtempSync('/private/tmp/pg-proof-');
@@ -82,7 +82,11 @@ try {
       }
     } finally { rmSync(scratch,{recursive:true,force:true}); }
   });
-} catch (error) { problems.push('PostgreSQL job incomplete: '+error.message); }
-const report = finish(change,input,required,results,{backend},[],problems);
+} catch (error) {
+  if (/migration/i.test(error.message) && !backend.plan)
+    findings.push({rule:'GOV-01',id:'GOV-01:migrations',severity:'error',location:'db/migrations',reason:error.message});
+  problems.push('PostgreSQL job incomplete: '+error.message);
+}
+const report = finish(change,input,required,results,{backend},findings,problems);
 console.log(JSON.stringify(report));
 process.exitCode = report.verdict.exit;
