@@ -3,6 +3,8 @@
 import ast
 import itertools
 import re
+import subprocess
+from collections import defaultdict
 from pathlib import Path
 
 from bindings import FILE, PATH, Bindings
@@ -121,7 +123,17 @@ class Templates:
 
 def extract(plan):
     result = {"links": [], "violations": [], "gaps": []}
-    routes = participants(result)
+    try:
+        routes = participants(result)
+    except (
+        subprocess.SubprocessError,
+        OSError,
+        KeyError,
+        TypeError,
+        ValueError,
+    ) as error:
+        result["gaps"].append(f"unavailable registration: {type(error).__name__}")
+        routes = defaultdict(set)
     for path in sorted(Path("src").rglob("*.py")):
         source = ast.parse(path.read_text())
         bindings = Bindings(source)

@@ -20,4 +20,7 @@ assert.equal(report.verdict.blocking.length,1);
 assert(report.verdict.incomplete.some(g=>g.includes('capture failed')));
 const proof = report.evidence.backend.payload.checks.effects;
 assert(proof.violations.some(v=>v.includes('foreign UPDATE catalog.titles')));
+assert(proof.gaps.some(v=>v.includes("unavailable registration")));
+assert(proof.links.some(l=>l.operation===null && l.actor==="lending" &&
+  l.effects.some(e=>e.target==="catalog.titles" && e.action==="UPDATE")));
 console.log('interrupted capture 2, retained',proof.violations);
