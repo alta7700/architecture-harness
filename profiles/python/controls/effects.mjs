@@ -1,0 +1,50 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { base, checker, commit, root, write, read } from './project.mjs';
+
+const dir = 'src/library/modules/lending/infrastructure/';
+const path = dir+'postgres.py', original = read(path);
+const second = '202612260002_titles.sql';
+write('db/migrations/'+second,readFileSync(join(checker,'postgres',second)));
+const owned = 'UPDATE lending.permissions SET eligible=false WHERE reader=$1';
+const foreign = 'UPDATE catalog.titles SET title=$1';
+const upsert = 'INSERT INTO catalog.titles VALUES ($1,$1) ON CONFLICT(copy_id) DO UPDATE SET title=$1';
+const cases = {
+  safe:[0,owned,owned,''],
+  foreign:[1,foreign,foreign,`await self.sql.execute("WITH x AS (${foreign} RETURNING *) SELECT 1", request.reader)
+            await self.sql.execute("${upsert}", request.reader)`],
+  interpolation:[1,owned,owned,`await self.sql.execute(f"UPDATE lending.permissions SET eligible=false WHERE reader='{request.reader}'")`],
+  opaque:[2,owned,owned,`await self.sql.execute(f"DELETE FROM {request.reader}")
+            await self.sql.execute(load())`],
+  mixed:[2,owned,foreign,`await self.sql.execute(load())
+            await self.sql.execute(f"SELECT * FROM lending.permissions WHERE reader='{request.reader}'")`]
+};
+for (const [name,[exit,file,inline,more]] of Object.entries(cases)) {
+  write(dir+'inactive.sql',file);
+  write(path, 'from pathlib import Path\n'+original.replace('        permission =',`
+        if request.key == "never-used":
+            query = Path(__file__).with_name("inactive.sql").read_text() if request.reader else "${inline}"
+            await self.sql.execute(query,request.reader)
+            tail = " FOR SHARE" if request.key else " FOR UPDATE"
+            await self.sql.row("SELECT reader FROM permissions WHERE reader=$1" + tail,request.reader)
+            ${more}
+        permission =`));
+  const run=spawnSync(process.execPath,[join(checker,'postgres/job.mjs'),'architecture',base,commit(),'transition'],
+    {cwd:root,encoding:'utf8',maxBuffer:128<<20});
+  writeFileSync(join(process.argv[3],name+'.json'),run.stdout);
+  const r=JSON.parse(run.stdout), proof=r.evidence.backend.payload?.checks.effects;
+  assert.equal(run.status,exit,run.stderr+JSON.stringify(r.verdict));
+  assert(proof);
+  assert(proof.links.some(l=>l.files[dir+'inactive.sql']));
+  assert.equal(proof.links.filter(l=>l.sql.startsWith('SELECT reader FROM permissions')).length,2);
+  assert(proof.links.every(l=>l.actor==='lending' && l.operation==='POST /loans'));
+  if (name==='foreign') {
+    assert.equal(proof.violations.length,5);
+    assert.deepEqual(proof.links.find(l=>l.sql===upsert).effects.map(e=>e.action),['INSERT','UPDATE']);
+  }
+  if (name==='mixed') assert.equal(r.verdict.blocking.length,2);
+  if (name==='opaque') assert.equal(proof.gaps.length,2);
+  console.log(name,run.status,proof.violations.length,proof.gaps.length);
+}

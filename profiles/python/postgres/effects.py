@@ -1,0 +1,169 @@
+"""Resolve parsed alternatives using the migrated database, including unexecuted DML."""
+
+import json
+import os
+from pathlib import Path
+
+import asyncpg
+from reconcile import require
+from schema import TABLES, bind, catalog, identity
+from source import extract
+from trial import command
+
+OWNERS = {
+    **{"lending." + name: "lending" for name in TABLES},
+    "catalog.titles": "catalog",
+}
+WRITES = {"UpdateStmt": "UPDATE", "DeleteStmt": "DELETE", "InsertStmt": "INSERT"}
+EVENTS = {"INSERT": 4, "DELETE": 8, "UPDATE": 16}
+
+
+def visit(node):
+    if isinstance(node, dict):
+        yield from node.items()
+        for value in node.values():
+            yield from visit(value)
+    elif isinstance(node, list):
+        for value in node:
+            yield from visit(value)
+
+
+async def resolve(c, link, trees, schema, result):
+    loc = f"{link['operation']} {link['actor']} {link['site']['path']}:{link['site']['line']}"
+
+    def gap(message):
+        result["gaps"].append(loc + " " + message)
+
+    effects = link["effects"] = []
+    if len(trees) != 1:
+        gap("unsupported statement count or grammar")
+    for tree in trees:
+        nodes = list(visit(tree))
+        for tag, body in nodes:
+            if tag.endswith("Stmt") and tag not in (*WRITES, "SelectStmt"):
+                gap("unsupported " + tag)
+            if tag == "FuncCall":
+                gap("function edge " + str(body["funcname"]))
+            if tag in ("intoClause", "tableFunc", "RangeFunction"):
+                gap("unsupported " + tag)
+            if tag not in (*WRITES, "RangeVar"):
+                continue
+            rel = body if tag == "RangeVar" else body["relation"]
+            name = rel["relname"]
+            namespace = rel.get("schemaname")
+            if "catalogname" in rel:
+                gap("cross-database target")
+                continue
+            names = [namespace, name] if namespace else [name]
+            quoted = ".".join('"' + n.replace('"', '""') + '"' for n in names)
+            obj = await c.fetchrow(
+                """SELECT n.nspname||'.'||r.relname AS target,r.oid,r.relkind::text AS kind,r.relhassubclass,r.relhasrules,r.relrowsecurity
+                FROM pg_class r JOIN pg_namespace n ON n.oid=r.relnamespace WHERE r.oid=to_regclass($1)""",
+                quoted,
+            )
+            if not obj:
+                gap("unresolved relation " + quoted)
+                continue
+            target = obj["target"]
+            owner = OWNERS.get(target)
+            if not owner:
+                gap("unknown owner " + target)
+            if obj["kind"] != "r" or any(
+                obj[k] for k in ("relhassubclass", "relhasrules", "relrowsecurity")
+            ):
+                gap("opaque relation " + target)
+            actions = [WRITES.get(tag, "READ")]
+            conflict = body.get("onConflictClause", {}).get("action")
+            if conflict == "ONCONFLICT_UPDATE":
+                actions.append("UPDATE")
+            for action in actions:
+                locks = (
+                    [v["strength"] for k, v in nodes if k == "LockingClause"]
+                    if action == "READ"
+                    else []
+                )
+                effects.append(
+                    {
+                        "target": target,
+                        "oid": obj["oid"],
+                        "owner": owner,
+                        "action": action,
+                        "lock": locks,
+                        "offset": rel["location"],
+                    }
+                )
+                if action == "READ":
+                    continue
+                if owner and link["actor"] and owner != link["actor"]:
+                    result["violations"].append(
+                        loc + " foreign " + action + " " + target
+                    )
+                for trigger in schema["triggers"] or []:
+                    if trigger["rel"] == target and trigger["events"] & EVENTS[action]:
+                        gap(f"{target} -> trigger {trigger['name']}")
+                for con in schema["constraints"]:
+                    if (
+                        action in ("UPDATE", "DELETE")
+                        and con["parent"] == target
+                        and con["upd" if action == "UPDATE" else "del"]
+                        in ("c", "n", "d")
+                    ):
+                        gap(f"{target} -> cascade {con['rel']} via {con['name']}")
+    if len(trees) == 1:
+        try:
+            stmt = await c.prepare(link["sql"])
+            link["parameters"] = [t.name for t in stmt.get_parameters()]
+            if len(link["parameters"]) != len(link["args"]):
+                gap("parameter count")
+        except asyncpg.PostgresError as err:
+            gap("prepare " + str(err))
+
+
+async def inspect(db, plan, migrations):
+    fresh = migrations["raw"]["fresh"]
+    bind(fresh["database"], identity(db))
+    schema = catalog(db)
+    bind(fresh["catalog"], schema)
+    db.query(
+        """
+REVOKE TEMP ON DATABASE library_test FROM PUBLIC;
+GRANT USAGE ON SCHEMA lending TO borrower,witness;
+GRANT SELECT ON ALL TABLES IN SCHEMA lending TO borrower,witness;
+GRANT UPDATE,INSERT ON ALL TABLES IN SCHEMA lending TO borrower;
+"""
+        + (
+            "GRANT USAGE ON SCHEMA catalog TO borrower; GRANT SELECT ON ALL TABLES IN SCHEMA catalog TO borrower;"
+            if plan["scope"] == "transition"
+            else ""
+        )
+    )
+    result = extract(plan)
+    c = await asyncpg.connect(db.url("borrower"))
+    try:
+        role = dict(
+            await c.fetchrow(
+                "SELECT current_user AS role,current_schemas(true) AS path,current_database() AS db,pg_backend_pid() AS pid"
+            )
+        )
+        require(
+            role["role"] == "borrower"
+            and role["path"] == ["pg_catalog", "lending", "public"]
+            and role["db"] == db.name,
+            "effective session",
+        )
+        result.update(
+            role=role, schema=migrations["schema"], database=fresh["database"]
+        )
+        links = result["links"]
+        parsed = json.loads(
+            command(
+                os.environ["NODE_BINARY"],
+                Path(__file__).with_name("parse.mjs"),
+                stdin=json.dumps([l["sql"] for l in links]),
+            )
+        )
+        for link, trees in zip(links, parsed, strict=True):
+            await resolve(c, link, trees, schema, result)
+        return result
+    finally:
+        await c.close()

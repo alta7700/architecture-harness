@@ -67,8 +67,8 @@ try {
       backend.payload = payload;
       backend.rawSha256 = digest(payload);
       if (payload.version !== 1 || digest(payload.binding) !== digest(plan)) throw Error('Wrong job binding');
-      for (const check of ['migrations']) {
-        const rule = 'UOW-01';
+      for (const check of ['migrations','effects']) {
+        const rule = check==='effects' ? 'OWN-01' : 'UOW-01';
         required.push({rule,check,scope,expected:[check]});
         const proof = payload.checks[check];
         results.push({ schemaVersion:1, check, scope, observedInputSha256:digest(input),
