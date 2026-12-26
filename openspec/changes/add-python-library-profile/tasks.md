@@ -39,7 +39,7 @@ This proposal awaits independent design review and explicit maintainer approval 
 
 ## 5. Verify the read path and adopt the baseline
 
-- [ ] 5.1 Add the active-loans query, typed projections and injected Catalog lookup. Verify page and count through an intervening committed fixture update, single reads outside write UoW and a missing title with no lending effect. Test 401 without data and 200 for each of two readers. Remove the reader filter independently from page and count, detect both leaks and verify unchanged loans, attempts and events.
+- [x] 5.1 Add the active-loans query, typed projections and injected Catalog lookup. Verify page and count through an intervening committed fixture update, single reads outside write UoW and a missing title with no lending effect. Test 401 without data and 200 for each of two readers. Remove the reader filter independently from page and count, detect both leaks and verify unchanged loans, attempts and events.
 - [ ] 5.2 Check parameter and result metadata plus real decoded values. Catch swapped fields, nullability, cardinality and timestamp errors. Compare domain and projected activity on both sides of return using database fixtures.
 - [ ] 5.3 Record per-operation statements and transactions for one and twenty loans, lock waits and controlled external calls during transactions. Detect a per-row lookup variant and document diagnostic interpretation without a timing gate.
 - [ ] 5.4 Run identical seeded loan, refusal, race and recovery trials twice. Verify per-attempt provenance before comparison. Reject exchanged receipts, altered time, reassigned snapshots, SQL or participant substitution, equal totals with wrong actors and omitted observations.
