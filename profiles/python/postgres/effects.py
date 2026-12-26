@@ -30,6 +30,8 @@ def visit(node):
 
 async def resolve(c, link, trees, schema, result):
     loc = f"{link['operation']} {link['actor']} {link['site']['path']}:{link['site']['line']}"
+    if link.get("files"):
+        loc += " via " + ",".join(link["files"])
 
     def gap(message):
         result["gaps"].append(loc + " " + message)
@@ -40,7 +42,11 @@ async def resolve(c, link, trees, schema, result):
     for tree in trees:
         nodes = list(visit(tree))
         for tag, body in nodes:
-            if tag.endswith("Stmt") and tag not in (*WRITES, "SelectStmt"):
+            if (
+                tag[0].isupper()
+                and tag.endswith("Stmt")
+                and tag not in (*WRITES, "SelectStmt")
+            ):
                 gap("unsupported " + tag)
             if tag == "FuncCall":
                 gap("function edge " + str(body["funcname"]))
