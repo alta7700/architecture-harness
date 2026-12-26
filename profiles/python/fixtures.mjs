@@ -22,6 +22,23 @@ for (const [name, expected] of Object.entries({
   assert.equal(payload.adapter.raw.run, plan.run);
   assert.equal(payload.version, name === 'unsupported' ? 99 : 1);
   console.log(name, exit, blocking.length, plan.originalSha256, plan.rawSha256);
+  if (name === 'positive' || name === 'violation') {
+    for (const change of [
+      p => p.links[1].origin = p.links[0].origin,
+      p => p.links[0].origin = 'fake-source',
+      p => p.links[2].origin = p.links[1].origin,
+      p => p.links[1].kind = 'outcome',
+      p => p.links[2].witness = p.links[3].witness,
+      p => p.links[0].unbound = 'unexpected',
+      p => p.links.splice(1,1)
+    ]) {
+      const altered = structuredClone(payload);
+      change(altered);
+      const verdict = report(plan, altered).verdict;
+      assert.equal(verdict.exit, 2);
+      assert.deepEqual(verdict.blocking, blocking);
+    }
+  }
   if (name === 'violation') {
     for (const change of [
       p => { p.adapter.witnesses.pop(); p.links.splice(-3); },

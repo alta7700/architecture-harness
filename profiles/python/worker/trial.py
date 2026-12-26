@@ -53,16 +53,7 @@ def command(*args, env=None, cwd=None, stdin=None):
     ).stdout
 
 
-def observe(env):
-    return json.loads(
-        command(
-            "psql",
-            "-XAt",
-            "-v",
-            "ON_ERROR_STOP=1",
-            "-q",
-            env=env,
-            stdin="""
+SNAPSHOT = """
 BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
 SELECT json_build_object(
  'pid', pg_backend_pid(), 'role', current_user,
@@ -74,7 +65,19 @@ SELECT json_build_object(
  'loans', (SELECT json_agg(l) FROM lending.loans l),
  'outbox', (SELECT json_agg(o) FROM lending.outbox o));
 COMMIT;
-""",
+"""
+
+
+def observe(env):
+    return json.loads(
+        command(
+            "psql",
+            "-XAt",
+            "-v",
+            "ON_ERROR_STOP=1",
+            "-q",
+            env=env,
+            stdin=SNAPSHOT,
         )
     )
 

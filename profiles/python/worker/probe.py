@@ -47,6 +47,24 @@ def alter(raw, control):
         events[3]["task"] += 1
     elif control == "bind":
         events[1]["args"][1] = "two"
+    elif control == "stale":
+        copy["after"]["snapshot"] = copy["before"]["snapshot"]
+    elif control in ("unfinished", "pending"):
+        xid = max(r["txid"] for r in copy["server"])
+        copy["after"]["snapshot"] = (
+            f"{xid}:{xid}:" if control == "unfinished" else f"{xid}:{xid + 1}:{xid}"
+        )
+    elif control == "role":
+        for row in copy["server"]:
+            if row.get("user") == "borrower":
+                row["user"] = "witness"
+    elif control == "permission":
+        events[2]["result"] = {"eligible": False}
+    elif control in ("copies", "loans"):
+        read = next(
+            e for e in events if e["sql"].startswith("SELECT") and "lending." + control in e["sql"]
+        )
+        read["result"] = None if control == "copies" else {"loan_id": 99}
     elif control == "observer":
         del copy["after"]
     else:
@@ -76,7 +94,21 @@ def qualify(project, folder, replay):
         )
         results[variant] = dict(rawSha256=sha(path.read_bytes()), run=raw["run"], **verdict)
         if variant in ("repeat", "escape"):
-            for name in ("drop", "server", "ambiguous", "task", "bind", "observer"):
+            for name in (
+                "drop",
+                "server",
+                "ambiguous",
+                "task",
+                "bind",
+                "observer",
+                "stale",
+                "unfinished",
+                "pending",
+                "role",
+                "permission",
+                "copies",
+                "loans",
+            ):
                 negative = reconcile(project, alter(raw, name))
                 require(
                     negative["exit"] == 2 and negative["violations"] == verdict["violations"], name

@@ -901,7 +901,63 @@
       "observer: 'after'",
       "session inventory differs from dispatches",
       "unexpected session 6b302580.b39b",
-      "6b302580.b39b: unmatched dispatch count"
+      "6b302580.b39b: missing session boundary"
+    ],
+    "violations": [],
+    "links": []
+  },
+  "repeat-stale": {
+    "exit": 2,
+    "gaps": [
+      "observer: after snapshot XID boundary"
+    ],
+    "violations": [],
+    "links": []
+  },
+  "repeat-unfinished": {
+    "exit": 2,
+    "gaps": [
+      "observer: after snapshot XID boundary"
+    ],
+    "violations": [],
+    "links": []
+  },
+  "repeat-pending": {
+    "exit": 2,
+    "gaps": [
+      "observer: after snapshot XID boundary"
+    ],
+    "violations": [],
+    "links": []
+  },
+  "repeat-role": {
+    "exit": 2,
+    "gaps": [
+      "6b302580.b399: incomplete server stream at line 2"
+    ],
+    "violations": [],
+    "links": []
+  },
+  "repeat-permission": {
+    "exit": 2,
+    "gaps": [
+      "Lending.issue: permission result disagrees with seed"
+    ],
+    "violations": [],
+    "links": []
+  },
+  "repeat-copies": {
+    "exit": 2,
+    "gaps": [
+      "Lending.issue: copy result disagrees with seed"
+    ],
+    "violations": [],
+    "links": []
+  },
+  "repeat-loans": {
+    "exit": 2,
+    "gaps": [
+      "Lending.issue: active loan result disagrees with seed"
     ],
     "violations": [],
     "links": []
@@ -1547,7 +1603,79 @@
       "observer: 'after'",
       "session inventory differs from dispatches",
       "unexpected session 6b302582.b3da",
-      "6b302582.b3da: unmatched dispatch count"
+      "6b302582.b3da: missing session boundary"
+    ],
+    "violations": [
+      "multiple application sessions: 6b302582.b3d6, 6b302582.b3d7, 6b302582.b3d8"
+    ],
+    "links": []
+  },
+  "escape-stale": {
+    "exit": 2,
+    "gaps": [
+      "observer: after snapshot XID boundary"
+    ],
+    "violations": [
+      "multiple application sessions: 6b302582.b3d6, 6b302582.b3d7, 6b302582.b3d8"
+    ],
+    "links": []
+  },
+  "escape-unfinished": {
+    "exit": 2,
+    "gaps": [
+      "observer: after snapshot XID boundary"
+    ],
+    "violations": [
+      "multiple application sessions: 6b302582.b3d6, 6b302582.b3d7, 6b302582.b3d8"
+    ],
+    "links": []
+  },
+  "escape-pending": {
+    "exit": 2,
+    "gaps": [
+      "observer: after snapshot XID boundary"
+    ],
+    "violations": [
+      "multiple application sessions: 6b302582.b3d6, 6b302582.b3d7, 6b302582.b3d8"
+    ],
+    "links": []
+  },
+  "escape-role": {
+    "exit": 2,
+    "gaps": [
+      "6b302582.b3d6: incomplete server stream at line 2",
+      "6b302582.b3d7: incomplete server stream at line 2",
+      "6b302582.b3d8: incomplete server stream at line 2"
+    ],
+    "violations": [
+      "multiple application sessions: 6b302582.b3d6, 6b302582.b3d7, 6b302582.b3d8"
+    ],
+    "links": []
+  },
+  "escape-permission": {
+    "exit": 2,
+    "gaps": [
+      "Lending.issue: permission result disagrees with seed"
+    ],
+    "violations": [
+      "multiple application sessions: 6b302582.b3d6, 6b302582.b3d7, 6b302582.b3d8"
+    ],
+    "links": []
+  },
+  "escape-copies": {
+    "exit": 2,
+    "gaps": [
+      "Lending.issue: copy result disagrees with seed"
+    ],
+    "violations": [
+      "multiple application sessions: 6b302582.b3d6, 6b302582.b3d7, 6b302582.b3d8"
+    ],
+    "links": []
+  },
+  "escape-loans": {
+    "exit": 2,
+    "gaps": [
+      "Lending.issue: active loan result disagrees with seed"
     ],
     "violations": [
       "multiple application sessions: 6b302582.b3d6, 6b302582.b3d7, 6b302582.b3d8"

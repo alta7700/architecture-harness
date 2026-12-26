@@ -8,7 +8,7 @@ from collections import defaultdict
 from datetime import datetime
 from pathlib import Path
 
-from trial import REPO, REQUESTS, source
+from trial import REPO, REQUESTS, SNAPSHOT, source
 
 RESET = "SELECT pg_advisory_unlock_all();\nCLOSE ALL;\nUNLISTEN *;\nRESET ALL;"
 START = "BEGIN ISOLATION LEVEL READ COMMITTED;"
@@ -85,12 +85,17 @@ def sites(project, raw):
         ]
 
 
-def session(rows):
+def session(rows, role):
     first, last = rows[0], rows[-1]
     require(
         first["message"].startswith("connection received:")
         and last["message"].startswith("disconnection:")
-        and any(r["message"].startswith("connection authorized:") for r in rows),
+        and f" user={role} database=library_test " in last["message"]
+        and rows[1]["message"].startswith(
+            f'connection authenticated: identity="{role}" method=scram-sha-256 '
+        )
+        and rows[2]["message"].split()[:4]
+        == ["connection", "authorized:", "user=" + role, "database=library_test"],
         "missing session boundary",
     )
     for n, r in enumerate(rows, 1):
@@ -99,7 +104,8 @@ def session(rows):
             and r["pid"] == first["pid"]
             and r["session_start"] == first["session_start"]
             and r["error_severity"] == "LOG"
-            and (n == 1 or (r["user"] == last["user"] and r["dbname"] == "library_test")),
+            and r.get("user", role) == role
+            and (n == 1 or (r["user"] == role and r["dbname"] == "library_test")),
             f"incomplete server stream at line {n}",
         )
     statements = []
@@ -124,13 +130,17 @@ def witness(raw, sessions):
         )
         groups = [rows for rows in sessions.values() if rows[0]["pid"] == obs["pid"]]
         require(len(groups) == 1 and groups[0][-1]["user"] == "witness", key + " observer session")
-        sql = [s for s, *_ in session(groups[0])]
+        records = session(groups[0], "witness")
+        sql = [s for s, *_ in records]
         require(
-            len(sql) == 3
-            and sql[0] == "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;"
-            and sql[-1] == "COMMIT;"
-            and sql[1].startswith("SELECT json_build_object("),
-            key + " observer statements",
+            "\n".join(sql) == SNAPSHOT.strip() and len(records) == 3, key + " observer statements"
+        )
+        vxid = records[0][1]["vxid"]
+        require(
+            not vxid.endswith("/0")
+            and all(r["vxid"] == vxid and r["txid"] == 0 for _, r, _ in records)
+            and records[-1][2]["vxid"].endswith("/0"),
+            key + " observer transaction",
         )
         for table in ("copies", "permissions", "loans", "attempts", "outbox"):
             require("FROM lending." + table in sql[1] and table in obs, key + " missing " + table)
@@ -141,6 +151,21 @@ def witness(raw, sessions):
         and pids[-1] == raw["after"]["pid"],
         "observer reuse or order",
     )
+    first, last = raw["before"]["pid"], raw["after"]["pid"]
+    require(
+        pids
+        == [first] * pids.count(first)
+        + [pid for pid in pids if pid not in (first, last)]
+        + [last] * pids.count(last),
+        "observer interleaving",
+    )
+    # Exclusive fresh cluster, no writers outside the measured invocations.
+    # Both snapshots must be quiescent. Every allocated XID must have ended
+    # before the final snapshot, including the last direct-connection write.
+    xids = sorted({r["txid"] for r in raw["server"] if r["txid"]})
+    require(xids and xids[0] > 0 and xids[-1] - xids[0] + 1 == len(xids), "incomplete XID interval")
+    for key, boundary in (("before", xids[0]), ("after", xids[-1] + 1)):
+        require(raw[key]["snapshot"] == f"{boundary}:{boundary}:", key + " snapshot XID boundary")
     require(
         raw["before"]["permissions"]
         == [{"reader": k, "eligible": k != "cy"} for k in ("ada", "ben", "cy")]
@@ -151,7 +176,7 @@ def witness(raw, sessions):
 
 
 def executions(rows, events):
-    records = session(rows)
+    records = session(rows, "borrower")
     require(len(records) == len(events) and events, "unmatched dispatch count")
     pairs, active = [], []
     for (sql, r, done), e in zip(records, events, strict=True):
@@ -161,6 +186,12 @@ def executions(rows, events):
             f"SQL or parameters line {line}",
         )
         require(r["vxid"] and not r["vxid"].endswith("/0"), f"missing vxid line {line}")
+        method = (
+            "fetchrow"
+            if sql.startswith(("SELECT ", "INSERT INTO lending.loans")) and sql != RESET
+            else "execute"
+        )
+        require(e["method"] == method, f"driver method line {line}")
         if sql == RESET:
             require(not active and e["result"] == "RESET", "unexpected pool reset")
             continue
@@ -181,14 +212,13 @@ def executions(rows, events):
                 and done["vxid"].endswith("/0"),
                 "unconfirmed rollback",
             )
-            for event, record, finish in active:
+            for index, (event, record, finish) in enumerate(active):
+                # The first DML immediately follows BEGIN and assigns the XID.
                 require(
-                    record["txid"] in (0, xid)
-                    and finish["txid"] in (0, xid)
-                    and (
-                        event["sql"] in (START, "BEGIN;", END)
-                        or (finish["txid"] == xid and finish["vxid"] == record["vxid"])
-                    ),
+                    len(active) >= 3
+                    and record["txid"] == (0 if index < 2 else xid)
+                    and finish["txid"] == (0 if index == 0 or event["sql"] == END else xid)
+                    and (event["sql"] == END or finish["vxid"] == record["vxid"]),
                     "inconsistent transaction",
                 )
                 pairs.append(
@@ -248,6 +278,25 @@ def check_calls(raw, expected):
                 require(
                     e["args"] == [reader if "permissions" in e["sql"] else copy], "read parameters"
                 )
+                if "permissions" in e["sql"]:
+                    permissions = {p["reader"]: p["eligible"] for p in raw["before"]["permissions"]}
+                    require(
+                        e["result"] == {"eligible": True}
+                        and e["result"]["eligible"] is permissions[reader],
+                        "permission result disagrees with seed",
+                    )
+                elif "copies" in e["sql"]:
+                    require(
+                        e["result"] == {"copy_id": copy} and e["result"] in raw["before"]["copies"],
+                        "copy result disagrees with seed",
+                    )
+                else:
+                    require(
+                        "lending.loans" in e["sql"]
+                        and e["result"] is None
+                        and raw["before"]["loans"] is None,
+                        "active loan result disagrees with seed",
+                    )
             elif e["sql"].startswith("UPDATE"):
                 require(e["args"] == ["ben"] and e["result"] == "UPDATE 1", "extra effect")
     require(len({e["pid"] for e in events if e["sql"] == START}) == 1, "pool not reused")
@@ -312,6 +361,10 @@ def reconcile(project, raw):
         ordered = sorted(pairs, key=lambda p: timeline[p["session"], p["line"]])
         if [p["dispatch"] for p in ordered] != sorted(p["dispatch"] for p in pairs):
             gaps.append("interleaved session order")
+        ends = [p for p in pairs if events[p["dispatch"]]["sql"] == END]
+        xids = {r["txid"] for r in raw["server"] if r["txid"]}
+        if len(ends) != len(xids) or {p["xid"] for p in ends} != xids:
+            gaps.append("missing or duplicate transaction completion")
         primary = [p for p in pairs if events[p["dispatch"]]["sql"] == START]
         if len({p["xid"] for p in primary}) != 2 or len({p["vxid"] for p in primary}) != 2:
             gaps.append("distinct primary transactions")

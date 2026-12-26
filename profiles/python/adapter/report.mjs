@@ -2,6 +2,11 @@
 import { digest, finish } from '../node_modules/architecture-harness/dist/core/public.js';
 import { isDeepStrictEqual as same } from 'node:util';
 
+const origins = new Map([
+  ['source', 'source-frame'],
+  ['execution', 'driver-and-server'],
+  ['outcome', 'rollback-and-snapshot']
+]);
 const nonempty = (value) => typeof value === 'string' && value.trim().length > 0;
 export function report(plan, payload, independent = [], failures = []) {
   const { input, change, obligations, operation } = plan;
@@ -27,7 +32,9 @@ export function report(plan, payload, independent = [], failures = []) {
       for (const l of payload.links) {
         const rule = obligations.find(o => o.id === l?.obligation);
         if (!rule || !rule.kinds.includes(l.kind) || l.operation !== operation ||
-            l.run !== plan.run || !nonempty(l.origin) || !Number.isInteger(l.witness) ||
+            l.run !== plan.run || !origins.has(l.kind) || l.origin !== origins.get(l.kind) ||
+            !same(Object.keys(l).sort(), ['kind','obligation','operation','origin','run','witness']) ||
+            !Number.isInteger(l.witness) ||
             !witnesses[l.witness]) {
           gaps.add('Unresolved link for ' + (l?.obligation ?? operation));
           continue;
