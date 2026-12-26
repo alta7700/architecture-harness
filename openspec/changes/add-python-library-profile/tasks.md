@@ -9,8 +9,9 @@ This proposal awaits independent design review and explicit maintainer approval 
 - [ ] 1.3 Implement the lending decision, command ports and explicit composition. Run pure domain tests without framework imports and application tests with fake repositories. Demonstrate that changing eligibility changes the actual decision.
 - [ ] 1.4 Build the first migration, pooled asyncpg UoW, module-owned SQL and FastAPI endpoint. Exercise 201, 401, 403, 404, 409 and actor spoofing over real HTTP. Verify loan, attempt and outbox contents on an independent connection.
 - [ ] 1.5 Exercise two readers, duplicate keys and permission revocation in both orders with controlled waits on the relevant rows. Verify one winner for the last copy, the correct refusal and no partial writes.
-- [ ] 1.6 Inject faults after staged writes and a lost commit reply. Restart against the same database. Verify unchanged state after rollback, unconfirmed 503, original receipt on retry, input conflict and reader isolation.
-- [ ] 1.7 Publish reproducible local startup, migration, seed, cleanup and per-layer test instructions in the example. Replay the committed baseline without Harness. Give an independent reviewer a passing HTTP variant with the decision displaced into SQL and verify rejection.
+- [ ] 1.6 Inject faults after staged writes and verify rollback. Separately drop the database acknowledgement after commit with HTTP live (unconfirmed 503) and the HTTP response after confirmed commit (no client status). Recover the original 201 receipt after restart and loss of eligibility. Check input conflict and reader isolation.
+- [ ] 1.7 Hold the first commit behind a test barrier. Observe 503, an empty fresh read and a blocked same-key retry. Run late commit and definitive rollback separately. Verify original receipt recovery or safe key reuse with rechecked eligibility, exactly one loan, one successful attempt and one event.
+- [ ] 1.8 Publish reproducible local startup, migration, seed, cleanup, fault trials and per-layer test instructions in the example. Replay the committed baseline without Harness. Give an independent reviewer a passing HTTP variant with the decision displaced into SQL and verify rejection.
 
 ## 2. Establish independent observation on the working slice
 
@@ -34,10 +35,11 @@ This proposal awaits independent design review and explicit maintainer approval 
 - [ ] 4.4 Resolve effective targets against the migrated schema. Exercise direct writes, a writing CTE and both upsert paths. For trigger, cascade and function fixtures require an explained effect chain or an explicit blocking gap.
 - [ ] 4.5 Bind the real UoW to the trusted runner. Exercise refusal, cancellation, each injected failure, early commit, isolation drift, escaped ports during completion and after release. Verify fresh rows, connection cleanup and recovery of the original committed attempt.
 - [ ] 4.6 Replay the contention suite through the installed checker. Identify sessions, direction, row, blocker and outcomes. Reject sequential execution, an unrelated wait, a missing order and duplicate winners. Document how to inspect each witness.
+- [ ] 4.7 Reconcile the four recovery trials from 1.6 and 1.7 with the independent database and HTTP records. Reject an empty-read rollback inference, a stranded key and duplicate effects. Verify exit 2 for missing attribution or unresolved final evidence.
 
 ## 5. Verify the read path and adopt the baseline
 
-- [ ] 5.1 Add the active-loans query, typed projections and injected Catalog lookup. Verify page and count through an intervening committed fixture update, single reads outside write UoW and a missing title with no lending effect.
+- [ ] 5.1 Add the active-loans query, typed projections and injected Catalog lookup. Verify page and count through an intervening committed fixture update, single reads outside write UoW and a missing title with no lending effect. Test 401 without data and 200 for each of two readers. Remove the reader filter independently from page and count, detect both leaks and verify unchanged loans, attempts and events.
 - [ ] 5.2 Check parameter and result metadata plus real decoded values. Catch swapped fields, nullability, cardinality and timestamp errors. Compare domain and projected activity on both sides of return using database fixtures.
 - [ ] 5.3 Record per-operation statements and transactions for one and twenty loans, lock waits and controlled external calls during transactions. Detect a per-row lookup variant and document diagnostic interpretation without a timing gate.
 - [ ] 5.4 Run identical seeded loan, refusal, race and recovery trials twice. Verify per-attempt provenance before comparison. Reject exchanged receipts, altered time, reassigned snapshots, SQL or participant substitution, equal totals with wrong actors and omitted observations.
@@ -46,11 +48,12 @@ This proposal awaits independent design review and explicit maintainer approval 
 
 ## 6. Measure a return under existing ownership
 
-- [ ] 6.1 Open a separate example change for return. Generate the proposed operation and probes under existing bindings. Check independent review, versioned approval and any required protected transition before Apply.
-- [ ] 6.2 Implement and document return without a new owner or UoW. Reconcile discovered bindings against the authorized plan. Test authentication, borrower mismatch, closure, another key, concurrent return, rollback, event uniqueness and both receipts after restart. Rerun the paging race through actual HTTP.
-- [ ] 6.3 Repeat the stable return scenario before a changed variant. Compare distinct implementation and verdict revisions, retaining the original evidence. Reject a second event and a receipt assigned to the wrong attempt.
-- [ ] 6.4 Audit the feature diff and authoring steps. Publish counts and locations for new business inputs, fixtures, generated facts, manual duplicates and unresolved items. Eliminate required re-entry of derivable facts and rerun discovery.
-- [ ] 6.5 Obtain the independent example verdict and maintainer acceptance. Verify model synchronization, decision links and archive for the example feature before qualifying the Harness change.
+- [ ] 6.1 Open the return change. Before Apply, verify the APR-01 checkpoint covers the versioned intent, owner, operation, permitted access, public outcomes, verification obligations and any required protected transition. Confirm independent review and maintainer approval without requiring future code or observations.
+- [ ] 6.2 Implement and document return under the existing owner and UoW. Extract paths, SQL and execution facts from the implementation and compare with the authorized plan. Show an extra observed access cannot authorize itself. Verify 401, matching foreign and missing 404s, 200 replay and 409 for changed loan ID or another key after closure. Verify no receipt leakage or refusal effects.
+- [ ] 6.3 Prove overlapping returns in both orders with identical keys (200 twice, same receipt) and different keys (200 and 409). Verify one closure, one successful return attempt and one return event. Exercise rollback, both receipts after restart and the paging race over HTTP.
+- [ ] 6.4 Repeat the stable return scenario before a changed variant. Compare distinct implementation and verdict revisions, retaining the original evidence. Reject a second event and a receipt assigned to the wrong attempt.
+- [ ] 6.5 Audit the feature diff and authoring steps. Publish counts and locations for new business inputs, fixtures, generated facts, manual duplicates and unresolved items. Eliminate required re-entry of derivable facts and rerun discovery.
+- [ ] 6.6 Obtain the independent example verdict and maintainer acceptance. Verify model synchronization, decision links and archive for the example feature before qualifying the Harness change.
 
 ## 7. Qualify the integrated release candidate
 

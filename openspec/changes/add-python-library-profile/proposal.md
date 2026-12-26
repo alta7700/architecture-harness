@@ -6,10 +6,10 @@ Harness 0.4.2 binds discovery, public operations and transaction observation to 
 
 ## What Changes
 
-- Start from an empty Git repository and one user outcome. Deliver a runnable library API early. An eligible reader can borrow the last copy, a competing reader receives a conflict, and a retry after a restart recovers the original loan and its one outbox event.
+- Start from an empty Git repository and one user outcome. An eligible reader can borrow the last copy and a competing reader receives a conflict. Prove safe retries after a late commit, a confirmed rollback and a lost HTTP response. At most one loan and one issuance event may persist for that attempt.
 - Add an opt-in Python 3.14 profile with FastAPI, direct parameterized PostgreSQL through asyncpg, SQL migrations and explicit composition. Test the domain rule in isolation and the real handler through HTTP. Keep the semantic decision in the domain and application layers.
 - Derive a reviewable inventory from source, registrations, the live database and observed executions. Ask the owner about intended boundaries, guarantees and conflicts. Keep unresolved evidence visible and blocking when required.
-- Exercise the installed checker on the working slice, then add a return command through the project change lifecycle. Measure manual duplication and query growth. Compare a bounded set of repeatable scenarios, including deliberately incorrect implementations.
+- Verify that the list and total expose only the authenticated reader's loans. Add return through a separate example change and test access, competing keys and receipt isolation. Measure manual duplication and query growth. Compare a bounded set of repeatable scenarios, including deliberately incorrect implementations.
 - Qualify the shared evidence format against the existing Node line. Preserve adopted projects, historical pin reconstruction and independent CI verification.
 
 ## Capabilities

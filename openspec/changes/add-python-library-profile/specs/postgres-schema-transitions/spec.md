@@ -64,11 +64,28 @@ For each bound command the checker SHALL reconcile attributed statement executio
 - **THEN** the execution record still attributes it to the correct operation, actor, site and transaction while an independent read confirms no committed effect
 - **AND** candidate logs alone cannot establish participation or rollback.
 
-#### Scenario: An acknowledgement is lost
+#### Scenario: A database acknowledgement is lost after commit
 
 - **WHEN** the database commits but the command cannot confirm success
 - **THEN** an independent retry must resolve the durable attempt before another business effect and verify the receipt against that attempt's own stored values
 - **AND** a second effect, an invented rollback or a substituted receipt blocks verification.
+
+#### Scenario: The attempt is invisible while its transaction can still commit
+
+- **WHEN** a reference issuance is unconfirmed, a fresh read sees no attempt and the same-key retry encounters the original transaction
+- **THEN** verification requires evidence that the retry is serialized against that exact attempt before any new business effect
+- **AND** a late commit leads to recovery of the original result, with a single committed outcome and its associated event. Inferring rollback from the empty read fails verification.
+
+#### Scenario: The pending attempt rolls back
+
+- **WHEN** a reference issuance remains invisible on a fresh read and rolls back while the same-key retry waits
+- **THEN** verification proves the original transaction ended without durable effects and the retry can acquire the same key, recheck the prerequisites and commit once when they still hold
+- **AND** a stranded key or duplicate effect fails verification. Missing evidence of contention, final outcome or effect attribution exits 2.
+
+#### Scenario: The application confirmed commit before HTTP transport loss
+
+- **WHEN** only the reference HTTP response is dropped after the application received commit confirmation
+- **THEN** verification records the confirmed transaction and absent client response separately and checks that replay recovers exactly the persisted result with no duplicate effect.
 
 ### Requirement: Establish real contention over each mutable prerequisite
 

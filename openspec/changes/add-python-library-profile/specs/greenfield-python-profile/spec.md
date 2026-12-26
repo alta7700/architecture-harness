@@ -80,13 +80,31 @@ The reference SHALL use the authenticated reader, current borrowing rights and a
 
 ### Requirement: Recover the original result by authenticated attempt
 
-The reference SHALL scope a key by authenticated reader and operation, bind it to the request and prevent duplicate effects. An unresolved commit SHALL yield an unconfirmed outcome until authoritative recovery.
+The reference SHALL scope a key by authenticated reader and operation, bind it to the request and prevent duplicate effects. An unresolved database commit SHALL yield an unconfirmed 503 when HTTP remains available. An empty read alone SHALL NOT establish rollback.
 
-#### Scenario: The reply is lost and the service restarts
+#### Scenario: The database acknowledgement is lost and the service restarts
 
-- **WHEN** the original issuance commits, its acknowledgement is lost and the reader retries after restart and loss of borrowing eligibility
-- **THEN** the initial response is an unconfirmed 503 and the retry returns the original persisted receipt without another event or loan
-- **AND** reuse of that key for a different copy yields 409.
+- **WHEN** issuance commits, its database acknowledgement is lost with HTTP still open and the reader retries after restart and loss of borrowing eligibility
+- **THEN** the initial response is an unconfirmed 503 and the retry returns 201 and the original persisted receipt without another event or loan
+- **AND** reuse of that key for a different copy yields 409 without a receipt.
+
+#### Scenario: The original transaction commits late
+
+- **WHEN** a reader receives an unconfirmed 503, an immediate independent read is empty and a same-key retry overlaps the unresolved original issuance
+- **THEN** the retry cannot claim rollback or perform a second issuance while the first can commit
+- **AND** once the original commits, retrying yields 201 with its receipt and exactly one loan, successful attempt and issuance event.
+
+#### Scenario: The original transaction ultimately rolls back
+
+- **WHEN** a reader receives an unconfirmed 503, a fresh read sees no attempt and the original issuance rolls back while the same-key retry waits
+- **THEN** the key becomes usable again and the retry reevaluates permission and availability
+- **AND** with rights and availability preserved it returns 201, with exactly one loan, successful attempt and issuance event, all from the retry.
+
+#### Scenario: Only the HTTP response is lost
+
+- **WHEN** the service confirms the commit and the response is lost before reaching the client
+- **THEN** the client observes a transport failure without an HTTP status
+- **AND** retrying with the same key returns 201 with the original receipt and no additional loan, successful attempt or event.
 
 #### Scenario: A duplicate is already in flight
 
@@ -96,7 +114,18 @@ The reference SHALL scope a key by authenticated reader and operation, bind it t
 
 ### Requirement: Verify typed query results and their consistency boundary
 
-The profile SHALL support query ports returning typed projections without requiring a write UoW or aggregate hydration. It SHALL check mappings on real data and prove the snapshot guarantee promised to the reader.
+The profile SHALL support query ports returning typed projections without requiring a write UoW or aggregate hydration. It SHALL check mappings on real data and prove that both page and total cover only the authenticated reader's active loans on one snapshot.
+
+#### Scenario: Two readers share the loan table
+
+- **WHEN** two authenticated readers with different active loan counts each list all pages of their interleaved loans
+- **THEN** each receives 200, exactly their own active loans and their own total on every page
+- **AND** separate controls dropping only the page filter or only the count filter each fail verification. Reads leave loans, attempts and events unchanged.
+
+#### Scenario: The caller has no authenticated identity
+
+- **WHEN** an unauthenticated caller requests the loan list
+- **THEN** the response is 401 without a page or total and loans, attempts and events remain unchanged.
 
 #### Scenario: A return occurs during pagination
 
@@ -143,11 +172,23 @@ Qualification SHALL repeat the reference scenarios on identical inputs before te
 
 The reference SHALL complete a separate reviewed return feature under the adopted Lending owner and UoW. Qualification SHALL measure manual duplication and demonstrate independent clean-checkout local and CI verification using the installed tooling.
 
-#### Scenario: The borrower returns a loan
+#### Scenario: A return requires the authenticated borrower
 
-- **WHEN** the borrower returns an active loan and repeats the request
-- **THEN** one closure and one return event persist, replay recovers that receipt, and the original issuance receipt remains recoverable
-- **AND** an unrelated actor cannot close the loan and a different return key after closure receives 409.
+- **WHEN** an unauthenticated caller attempts return, another reader supplies the borrower's loan ID and key for the first time in their own scope, or that reader requests a missing loan with an unused key
+- **THEN** the first request yields 401 and the other two yield indistinguishable 404 responses, including after the borrower has returned the loan
+- **AND** no refusal reveals a receipt or changes a loan, successful attempt or event.
+
+#### Scenario: The borrower returns a loan and reuses a key
+
+- **WHEN** the borrower returns an active loan, repeats that request and then reuses its successful return key for a different loan ID
+- **THEN** the first two responses are 200 with the same return receipt and the changed request yields 409 without a receipt or effect
+- **AND** the other loan stays unchanged, the original issuance receipt remains recoverable and a fresh key for the closed loan yields 409.
+
+#### Scenario: Two returns overlap
+
+- **WHEN** the borrower races two returns for one active loan, once with identical keys and once with distinct keys, in both proven acquisition orders
+- **THEN** identical keys yield two 200 responses with the same receipt, while distinct keys yield one 200 and one 409 without a receipt for the loser
+- **AND** each trial commits exactly one closure, one successful return attempt and one return event.
 
 #### Scenario: Review the actual cost of return
 

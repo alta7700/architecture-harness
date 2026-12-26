@@ -6,11 +6,17 @@
 
 The installed checker SHALL present reproducible backend facts with their source, scope and confidence in resolution. It SHALL distinguish inferred settings, approved intent and actual behavior. A candidate SHALL NOT authorize its own policy or supply the sole evidence of its conformance.
 
-#### Scenario: An operation is added under a known owner
+#### Scenario: A new operation is proposed under a known owner
 
-- **WHEN** a supported project adds a command and the existing owner and transaction bindings still apply
-- **THEN** discovery proposes the new entry, source sites, reached objects and observed participants with origins and a diff against the accepted base
-- **AND** the maintainer can decide the new promises and review generated bindings without retyping the implementation inventory.
+- **WHEN** a project prepares the pre-Apply decision for a command under existing owner and transaction bindings
+- **THEN** the plan identifies the intended operation, owner, required access, public guarantees and verification obligations for independent review and maintainer approval
+- **AND** the checkpoint requires no implementation paths, SQL sites or observations from the future command.
+
+#### Scenario: The implemented operation is checked against the decision
+
+- **WHEN** the authorized command has been implemented
+- **THEN** discovery derives actual entries, source paths, SQL sites, reached objects and observed participants with origins and a diff against the accepted base
+- **AND** verification compares those facts to the approved obligations without manual re-entry. A newly observed access or outcome cannot authorize itself.
 
 #### Scenario: Source, registration and execution disagree
 
