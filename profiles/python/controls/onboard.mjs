@@ -12,6 +12,16 @@ assert.equal(report.verdict.incomplete.length, 2, JSON.stringify(report.verdict)
 assert(report.verdict.incomplete.some(g => g.includes('adoption at base')));
 assert(backend.diff.some(d => d.path.includes('src/library/shared/postgres.py')));
 assert.equal(backend.proposed.variants.normal.status, 201);
+assert.equal(backend.links.length,8);
+for (const l of backend.links) {
+  assert.equal(l.run,backend.plan.execution);
+  assert(l.witness.split('/').reduce((obj,key) => obj[key],backend));
+}
+for (const v of Object.values(backend.contracts)) {
+  assert.equal(v.client.exit,0);
+  assert.deepEqual(v.client.stale,[]);
+  assert.equal(v.routes[0].exercised,2);
+}
 assert(backend.proposed.variants.normal.executed.some(c => c.name === 'decide'));
 assert.equal(backend.proposed.variants.normal.registered[0].operation, 'POST /loans');
 console.log('unadopted 2', report.input.baseCommit, report.input.headCommit);

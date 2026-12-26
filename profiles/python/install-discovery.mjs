@@ -1,6 +1,6 @@
 // Extend an installed stage-2 pair. Only a trusted Harness revision supplies workers.
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { git, sha } from './manifest.mjs';
 import { verify } from './adapter/integrity.mjs';
@@ -32,4 +32,13 @@ execFileSync(process.execPath, [join(dir,'client.mjs'),'install'], { cwd:dir, st
 // A consumer repository has no dependency on Git objects from the reference.
 const fixture = Object.fromEntries(['db/seed.sql','db/migrations/202612260001_lending.sql','pyproject.toml','uv.lock']
   .map(name => [name,sha(git('show', 'c4a25cdea574c2d62e6c3edd9bd360f37d90a6bf:examples/python-library/' + name))]));
-writeFileSync(join(checker,'discovery.json'),JSON.stringify({producer,files,fixture},null,2));
+const runtime = {};
+for (const folder of ['grimp','discovery/consumer/build']) {
+  const base = join(checker,folder);
+  for (const file of readdirSync(base,{recursive:true,withFileTypes:true})) {
+    if (!file.isFile() || file.name === '.lock') continue;
+    const path = join(file.parentPath,file.name);
+    runtime[path.slice(checker.length + 1)] = sha(readFileSync(path));
+  }
+}
+writeFileSync(join(checker,'discovery.json'),JSON.stringify({producer,files,fixture,runtime},null,2));

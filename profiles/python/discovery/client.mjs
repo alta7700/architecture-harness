@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync, copyFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createClient } from '@hey-api/openapi-ts';
-import { generateSdk, writeTree, differences } from '../node_modules/architecture-harness-greenfield-tools/storefront-sdk.mjs';
+import { generateSdk, writeTree, differences, outputTree } from '../node_modules/architecture-harness-greenfield-tools/storefront-sdk.mjs';
 import { sha } from '../python/integrity.mjs';
 
 const root = import.meta.dirname;
@@ -35,7 +35,9 @@ if (process.argv[2] === 'install') {
     const tree = await generate(JSON.parse(readFileSync(0)));
     writeTree(join(dir,'sdk'),tree);
     const hashes = hash(tree);
-    console.log(JSON.stringify({ hashes, stale:differences(pin.hashes,hashes), ...compile(dir) }));
+    const installed = hash(outputTree(join(root,'consumer/sdk')));
+    const stale = [...new Set([...differences(installed,hashes), ...differences(pin.hashes,installed)])].sort();
+    console.log(JSON.stringify({ hashes, installed, stale, ...compile(dir) }));
   } finally {
     rmSync(dir,{recursive:true,force:true});
   }

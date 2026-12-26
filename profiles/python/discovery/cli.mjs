@@ -29,11 +29,18 @@ function installation() {
     if (!lstatSync(join(root, name)).isFile() || sha(read(name)) !== hash)
       throw Error('Changed discovery worker ' + name);
   }
+  for (const [name, hash] of Object.entries(manifest.runtime)) {
+    const path = join(root,'..',name);
+    if (!lstatSync(path).isFile() || sha(readFileSync(path)) !== hash)
+      throw Error('Changed discovery runtime ' + name);
+  }
   for (const [tool, hash] of Object.entries(pins.tools)) {
     const binary = execFileSync('/usr/bin/which', [tool], { encoding: 'utf8' }).trim();
     if (sha(readFileSync(binary)) !== hash) throw Error('Changed native tool ' + tool);
   }
-  return { runner: installed.installedSha256, node: process.version, ...pins, manifest };
+  const {runtime, ...sources} = manifest;
+  return { runner: installed.installedSha256, node: process.version, ...pins,
+    runtimeSha256:digest(runtime), manifest:sources };
 }
 
 function snapshot(tree, side, scratch, plan, gaps) {
@@ -53,11 +60,16 @@ function snapshot(tree, side, scratch, plan, gaps) {
     const compatible = facts.fixture = pkg === 'library' && db.length === 2 &&
       Object.entries(fixture).every(([path,hash]) => tree.entries.has(path) &&
         tree.entries.get(path).mode.startsWith('100') && sha(tree.read(path)) === hash);
+    if (!paths.includes('uv.lock')) gaps.push(side + ': missing uv.lock');
     if (paths.some(p => p.endsWith('/pyproject.toml') || p.endsWith('/uv.lock')))
       gaps.push(side + ': unsupported nested Python workspace');
     for (const path of [...source, ...(compatible ? db : [])]) {
       if (!safePath(path) || (path.startsWith('src/') && !/^src\/\w+\/(\w+\/)*\w+\.py$/.test(path))) {
         gaps.push(side + ': unsupported snapshot entry ' + path);
+        continue;
+      }
+      if (!tree.entries.get(path).mode.startsWith('100')) {
+        gaps.push(side + ': nonregular source ' + path);
         continue;
       }
       const bytes = tree.read(path);
@@ -151,7 +163,7 @@ function discover() {
     }
     change = flags.get('--change') ?? null;
     const base = new Snapshot(flags.get('--base')), head = new Snapshot(flags.get('--head'));
-    const adopted = resolvePython(base, head, findings, gaps);
+    const adopted = resolvePython(base, head, findings, gaps, command === 'onboard');
     input = { baseCommit: base.commit, baseTree: base.tree, headCommit: head.commit, headTree: head.tree,
       profile, effectivePolicySha256: digest(adopted), lockBlob: base.entries.get('uv.lock')?.oid ?? null };
     evidence.adoption = adopted;
@@ -178,6 +190,23 @@ function discover() {
       findings: budgets.findings, unresolved: budgets.gaps });
     const contract = contracts(plan,before,after);
     backend.contracts = contract.variants;
+    backend.links = plan.variants.flatMap(name => {
+      const raw = after.observations[name];
+      const make = (kind, origin, witness) => ({ operation:plan.operation,
+        obligation:name + '/' + plan.operation, run:plan.execution, kind, origin, witness });
+      const links = [];
+      const trace = checked.dispatch[name];
+      if (trace?.declaration.length === 1)
+        links.push(make('source','python-ast','dispatch/' + name + '/declaration/0'));
+      if (trace?.registered.length === 1)
+        links.push(make('registration','fastapi-router','dispatch/' + name + '/registered/0'));
+      if (raw?.traces[1].calls.length)
+        links.push(make('execution','http-profile','head/observations/' + name + '/traces/1'));
+      if (raw?.caller)
+        links.push(make('outcome','hey-api-http','head/observations/' + name + '/caller'));
+      if (links.length !== 4) gaps.push(name + ': incomplete first-loan evidence links');
+      return links;
+    });
     required.push({ rule:'EVD-01', check:'public-contracts', scope:'project', expected:plan.variants });
     results.push({ ...results[0], check:'public-contracts', tool:'Hey API 0.99.0 + TypeScript 5.9.3',
       findings:contract.findings, unresolved:contract.gaps, covered:contract.covered });

@@ -48,6 +48,14 @@ async def totals(): return 3
   assert(r.verdict.incomplete.some(g => g.includes('qualified live fixture')));
   assert.equal(r.evidence.adoption,null);
   assert.notEqual(spawnSync('git',['cat-file','-e','03dbec6d50585a8bd01f811608983baa84efd5de'],{cwd:dir}).status,0);
+  assert.equal(r.verdict.blocking.length,1);
+  write('.architecture/project.json','{"profile":"greenfield-python@1"}');
+  write('.architecture/adoption.json','{"maintainer":"author","reviewer":"other"}');
+  const self = onboard();
+  assert.equal(self.evidence.adoption,null);
+  assert(self.verdict.incomplete.some(g => g.includes('cannot authorize')));
+  write('src/extra/__init__.py','');
+  assert(onboard().verdict.incomplete.some(g => g.includes('one regular package')));
   console.log('empty root 2, independent counter GET /sales discovered, direction retained 2');
 } finally {
   rmSync(dir,{recursive:true,force:true});

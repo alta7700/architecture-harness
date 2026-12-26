@@ -36,9 +36,14 @@ def classify(module):
 def guards(tree):
     names = Counter()
     candidates = {}
+    attribute_writes = set()
     for node in ast.walk(tree):
         if isinstance(node, ast.alias):
             names[node.asname or node.name.split(".")[0]] += 1
+        elif isinstance(node, ast.Attribute) and isinstance(
+            node.ctx, (ast.Store, ast.Del)
+        ):
+            attribute_writes.add(ast.unparse(node))
         elif isinstance(node, ast.Name) and isinstance(node.ctx, (ast.Store, ast.Del)):
             names[node.id] += 1
         elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
@@ -65,6 +70,7 @@ def guards(tree):
         item: ast.unparse(node.test)
         for node in tree.body
         if isinstance(node, ast.If)
+        and ast.unparse(node.test) not in attribute_writes
         and candidates.get(ast.unparse(node.test), sys.maxsize) < node.lineno
         for item in node.body
         if isinstance(item, (ast.Import, ast.ImportFrom))
@@ -146,6 +152,7 @@ def analyze():
         gaps.append("Grimp failed: " + type(exc).__name__)
     seen = set()
     exports = {}
+    handlers = []
     for src, path in modules.items():
         owner, layer = classify(src)
         package = src if path.name == "__init__.py" else src.rpartition(".")[0]
@@ -165,6 +172,26 @@ def analyze():
             if isinstance(statement, ast.ImportFrom):
                 for alias in statement.names:
                     exports[src][alias.asname or alias.name] = statement.lineno
+        if layer == "application":
+            # Supported factory form returns one directly nested async handler.
+            for factory in tree.body:
+                if not isinstance(factory, ast.FunctionDef):
+                    continue
+                returned = {
+                    ret.value.id
+                    for ret in factory.body
+                    if isinstance(ret, ast.Return) and isinstance(ret.value, ast.Name)
+                }
+                for fn in factory.body:
+                    if isinstance(fn, ast.AsyncFunctionDef) and fn.name in returned:
+                        handlers.append(
+                            {
+                                "path": str(path.relative_to("src")),
+                                "name": factory.name + ".<locals>." + fn.name,
+                                "line": fn.lineno,
+                                "owner": owner,
+                            }
+                        )
         guarded = guards(tree)
         for node in ast.walk(tree):
             if not hasattr(node, "lineno"):
@@ -313,10 +340,36 @@ def analyze():
                         reject("runtime context dependency " + dst)
                 elif other not in PERMITS.get(layer, set()):
                     reject(f"forbidden direction {layer} to {other}")
+    for module in sorted(set(modules)):
+        owner, layer = classify(module)
+        if owner and f"{PACKAGE}.modules.{owner}.public" not in modules:
+            gaps.append(f"{module}: missing public entry")
     for key in sorted(observed.keys() - seen):
         gaps.append("Unresolved Grimp edge " + str(key))
     for edge in edges:
         if edge["target"].endswith(".public") and edge["symbol"]:
+            # Preserve the actual import behind a re-export, including aliases.
+            hops = [
+                i
+                for i, other in enumerate(edges)
+                if other["source"] == edge["target"]
+                and (other["alias"] or other["symbol"]) == edge["symbol"]
+            ]
+            edge["reexports"] = hops
+            if len(hops) > 1:
+                gaps.append(edge["location"] + " ambiguous re-export")
+            for i in hops:
+                if classify(edges[i]["target"])[1] in {
+                    "infrastructure",
+                    "presentation",
+                }:
+                    issues.append(
+                        {
+                            "location": edge["location"],
+                            "reason": "private adapter re-export via "
+                            + edges[i]["location"],
+                        }
+                    )
             edge["exportLine"] = exports.get(edge["target"], {}).get(edge["symbol"])
             if not edge["exportLine"]:
                 gaps.append(
@@ -342,6 +395,7 @@ def analyze():
         "routes": routes,
         "functions": functions,
         "wiring": wiring,
+        "handlers": handlers,
     }
 
 

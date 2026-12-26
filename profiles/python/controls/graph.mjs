@@ -41,6 +41,8 @@ control(presentation, 'def leak(request): return request.app.state.container', '
 control(presentation, 'def leak(x):\n    finish=x.commit\n    finish()', 'presentation access to commit');
 control(presentation, 'async def route(name): await handlers[name]()', null, true);
 control(presentation, 'def leak(x): getattr(x,"commit")()', 'access to commit', true);
+control(bootstrap+'server.py', 'from library.modules.lending.public import unit_of_work as bypass', 'private adapter re-export');
+control(domain, 'import typing as t\nt.TYPE_CHECKING=True\nif t.TYPE_CHECKING:\n    from library.modules.catalog.public import Display','runtime context');
 control(domain, 'from typing import TYPE_CHECKING as T\nT=True\nif T:\n    from library.modules.catalog.public import Display', 'runtime context');
 const typed = 'from typing import TYPE_CHECKING as T\nif T:\n    from library.modules.catalog.public import Display as D, Label';
 write(lending,read(lending) + '\n' + typed + '\n');
@@ -50,6 +52,8 @@ const input = one.edges.filter(e => e.guard === 'T');
 assert.equal(input.length,2);
 assert.equal(input[0].alias,'D');
 assert.equal(input[0].exportLine,1);
+assert.equal(one.edges[input[0].reexports[0]].symbol,'Title');
+assert.equal(one.handlers[0].name,'issue_handler.<locals>.handle');
 assert(input.every(e => e.grimp && e.context === 'catalog'));
 const cycle = control(catalog + 'public.py', 'import typing as t\nif t.TYPE_CHECKING:\n    from library.modules.lending.public import Handler', 'dependency cycle');
 assert(cycle.cycles.some(loop => loop.length === 2 && loop.every(i => cycle.edges[i].guard)));
@@ -91,3 +95,13 @@ assert.equal(evaluate({...warning,threshold:1}).verdict.warnings.length,0);
 assert.equal(evaluate({...warning,metric:complexity,threshold:4}).verdict.warnings.length,1);
 assert.equal(assess(measure(root,{...one,functions:[]}),null).gaps.length,1);
 console.log('C901 functions', metrics.functions.length, 'unique targets 1, warning 0, binding absent/stale 2, hard 1');
+
+// A real guard does not bypass a forbidden edge or exempt an authorized cycle.
+const { boundaries } = await import(join(checker,'discovery/boundaries.mjs'));
+function resultFor(graph, permittedContextEdges) {
+  return boundaries({}, { graph, observations:{} }, { policy:{ permittedContextEdges } });
+}
+const allowed = [['lending','catalog'],['catalog','lending']];
+assert.equal(resultFor(one,[]).findings.length,2);
+assert.deepEqual(resultFor(one,allowed).findings,[]);
+assert(resultFor(cycle,allowed).findings.some(f => f.reason.includes('dependency cycle')));
