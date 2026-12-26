@@ -25,6 +25,13 @@ const cases = {
   mixed:[2,owned,foreign,`await self.sql.execute(load())
             await self.sql.execute(f"SELECT * FROM lending.permissions WHERE reader='{request.reader}'")`]
 };
+for (const [name,mutation] of Object.entries({
+  tuple:'(stmt,) = ("DELETE FROM catalog.titles WHERE copy_id=$1",)',
+  walrus:'if (stmt := "DELETE FROM catalog.titles WHERE copy_id=$1"): pass',
+  loop:'for stmt in ["DELETE FROM catalog.titles WHERE copy_id=$1"]: pass'
+})) cases[name]=[2,owned,owned,`stmt = "DELETE FROM lending.permissions WHERE reader=$1"
+            ${mutation}
+            await self.sql.execute(stmt,request.reader)`];
 for (const [name,[exit,file,inline,more]] of Object.entries(cases)) {
   write(dir+'inactive.sql',file);
   write(path, 'from pathlib import Path\n'+original.replace('        permission =',`
@@ -49,6 +56,8 @@ for (const [name,[exit,file,inline,more]] of Object.entries(cases)) {
     assert.equal(proof.violations.length,5);
     assert.deepEqual(proof.links.find(l=>l.sql===upsert).effects.map(e=>e.action),['INSERT','UPDATE']);
   }
+  if (['loop','tuple','walrus','mutation','shadow'].includes(name))
+    assert(proof.gaps.some(g=>g.includes('mutated or shadowed SQL name stmt')));
   if (name==='mixed') assert.equal(r.verdict.blocking.length,2);
   if (name==='opaque') assert.equal(proof.gaps.length,2);
   console.log(name,run.status,proof.violations.length,proof.gaps.length);

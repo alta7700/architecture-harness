@@ -183,7 +183,17 @@ def extract(plan):
                 result["gaps"].append(location + " unsupported bind list")
                 continue
             templates = Templates(path, plan, result)
-            # Only single, unconditional definitions can establish a closed binding.
+            # Accept a closed definition in the block containing the call.
+            cursor = call
+            blocks = []
+            while cursor in parent:
+                container = parent[cursor]
+                blocks.extend(
+                    seq
+                    for _, seq in ast.iter_fields(container)
+                    if isinstance(seq, list) and cursor in seq
+                )
+                cursor = container
             for ref in ast.walk(source):
                 if enclosing(ref, (ast.FunctionDef, ast.AsyncFunctionDef)) not in (
                     None,
@@ -198,7 +208,7 @@ def extract(plan):
                     assignment = parent[ref]
                     if not isinstance(
                         assignment, (ast.Assign, ast.AnnAssign)
-                    ) or parent.get(assignment) not in (source, fn):
+                    ) or not any(assignment in block for block in blocks):
                         templates.uncertain.add(ref.id)
                 elif isinstance(ref, ast.alias):
                     alias = ref.asname or ref.name.split(".")[0]
