@@ -1,17 +1,18 @@
 # Review the first loan · stage 1, task 1.1
 
-**Pending independent review and a separate project owner decision.** Read the [one-page brief](architecture/brief.md) and [agent entry](agent-entry.md). Both are byte copies of the proposed project revision. The second file is named `AGENTS.md` inside the project. The [bundle](library.bundle) preserves the authoritative history.
+**Independent brief review passed. Project owner decision pending.** Read the [one-page brief](architecture/brief.md), [agent entry](agent-entry.md) and [independent verdict](architecture/reviews/first-loan.md). These files mirror the [project history](library.bundle). The second file is named `AGENTS.md` inside the project. The verdict covers the proposed brief at `6744c7a`, packaged in Harness commit `8d346959f07897d5934c59abc9036bce55378261`.
 
 | Project commit on `dev` | Contents |
 | --- | --- |
 | `269a372f5cd876d06d53ee29dc348d15bec329ee` | One sentence in `architecture/brief.md` after `git init -b dev` in a new empty directory |
 | `6744c7a27ea34adfc6f5db8120df0b3e5ec555f5` | Proposed L1–L5 v1 and startup instructions for the next agent |
+| `f998d538d4b6bce16e2757321a6e5d66aef246c8` | Independent review of L1–L5 v1 before any application code |
 
 The project has no code, decision, bindings or remote. The starter is pinned at Harness `1df40a3866d66108b397069d35350339a2fe2495`. The [Harness design](../../openspec/changes/add-python-library-profile/design.md) at `deba49d439b592a3b0f430fac6e9869105495e49` sets the exercise. Neither revision grants project authority.
 
 ## Replay the checkpoint
 
-Run in Bash from the Harness root. Git 2.54.0 verified a complete single-branch bundle, a two-commit chain and identical review files. The clone is disposable. Its origin points to the local bundle.
+Run in Bash from the Harness root. Verify a complete single-branch bundle, a three-commit chain and identical review files. The clone is disposable. Its origin points to the local bundle.
 
 ```bash
 set -euo pipefail
@@ -21,18 +22,21 @@ root=$(mktemp -d)
 project="$root/library"
 first=269a372f5cd876d06d53ee29dc348d15bec329ee
 brief=6744c7a27ea34adfc6f5db8120df0b3e5ec555f5
-echo "6c58aeadfa56002a8295677e3149cc3d9f4e40c33793ffe4462597b0553fa092  $bundle" | shasum -a 256 -c -
+review=f998d538d4b6bce16e2757321a6e5d66aef246c8
+echo "d9ef937f82915e41b9bda1bca182259af8b5f7ec4ba0d4540fe283b62530863e  $bundle" | shasum -a 256 -c -
 git bundle verify "$bundle"
-test "$(git bundle list-heads "$bundle")" = "$brief refs/heads/dev"
+test "$(git bundle list-heads "$bundle")" = "$review refs/heads/dev"
 git clone -b dev "$bundle" "$project"
 git -C "$project" fsck --full --strict --no-reflogs
-test "$(git -C "$project" rev-list HEAD)" = "$(printf '%s\n' "$brief" "$first")"
+test "$(git -C "$project" rev-list HEAD)" = "$(printf '%s\n' "$review" "$brief" "$first")"
 test "$(git -C "$project" ls-tree -r --name-only "$first")" = architecture/brief.md
-test "$(git -C "$project" ls-tree -r --name-only HEAD)" = "$(printf 'AGENTS.md\narchitecture/brief.md')"
+test "$(git -C "$project" ls-tree -r --name-only "$brief")" = "$(printf 'AGENTS.md\narchitecture/brief.md')"
+test "$(git -C "$project" diff --name-only "$brief" "$review")" = architecture/reviews/first-loan.md
 git -C "$project" show "$first:architecture/brief.md"
-git -C "$project" diff --check "$first" "$brief"
+git -C "$project" diff --check "$first" "$review"
 cmp "$files/architecture/brief.md" "$project/architecture/brief.md"
 cmp "$files/agent-entry.md" "$project/AGENTS.md"
+cmp "$files/architecture/reviews/first-loan.md" "$project/architecture/reviews/first-loan.md"
 git -C "$project" log --reverse --format=fuller -p
 ```
 
@@ -59,7 +63,7 @@ Compare the project diff with [tasks 1.1–1.8](../../openspec/changes/add-pytho
 - Does L5 require evidence of the actual decision, both acquisition orders, rollback and durable effects? Are the alternatives and their costs clear?
 - Does the decision stop at issuance, leaving listing and adoption to stage 5 and a separately authorized return to stage 6?
 
-Keep task 1.1 open. Before code, preserve the independent review and the owner's reasoned decision on the exact project revision and obligations in separate project commits.
+Keep task 1.1 open until the owner decides on L1–L5 v1 at the proposed brief revision. Commit that decision and its rationale separately after the review and before any application code. Stage 1 still requires independent review of the implementation and its actual test evidence.
 
 ## Local checks at this checkpoint
 
