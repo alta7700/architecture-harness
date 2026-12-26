@@ -43,7 +43,7 @@ for (const [name,[exit,file,inline,more]] of Object.entries(cases)) {
             ${more}
         permission =`));
   if (name==='shadow') write(path,'stmt = "SELECT 1"\n'+read(path).replace('def protect(self, request: Request)','def protect(self, request: Request, stmt="SELECT 2")'));
-  const run=spawnSync(process.execPath,[join(checker,'postgres/job.mjs'),'architecture',base,commit(),'transition'],
+  const run=spawnSync(process.execPath,[join(checker,'postgres/job.mjs'),'architecture',base,commit(),'transition','effects-only'],
     {cwd:root,encoding:'utf8',maxBuffer:128<<20});
   writeFileSync(join(process.argv[3],name+'.json'),run.stdout);
   const r=JSON.parse(run.stdout), proof=r.evidence.backend.payload?.checks.effects;
@@ -64,7 +64,7 @@ for (const [name,[exit,file,inline,more]] of Object.entries(cases)) {
 }
 unlinkSync(join(root,dir,'inactive.sql'));
 symlinkSync('postgres.py',join(root,dir,'inactive.sql'));
-const link=spawnSync(process.execPath,[join(checker,'postgres/job.mjs'),'architecture',base,commit(),'transition'],{cwd:root,encoding:'utf8'});
+const link=spawnSync(process.execPath,[join(checker,'postgres/job.mjs'),'architecture',base,commit(),'transition','effects-only'],{cwd:root,encoding:'utf8'});
 assert.equal(link.status,2);
 assert(JSON.parse(link.stdout).verdict.incomplete.some(g=>g.includes('regular committed file')));
 console.log('linked SQL file 2 before execution');

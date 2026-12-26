@@ -10,7 +10,7 @@ import { entry, guard, initial } from '../discovery/migrations.mjs';
 
 const here = import.meta.dirname, kit = join(here,'../python');
 const second = '202612260002_titles.sql';
-const [job, origin, revision, scope = 'baseline'] = process.argv.slice(2);
+const [job, origin, revision, scope = 'baseline', probe='full'] = process.argv.slice(2);
 
 function pinned() {
   const pins = verify(kit);
@@ -40,12 +40,15 @@ let input = null;
 try {
   const tools = pinned(), base = new Snapshot(origin), head = new Snapshot(revision);
   if (!['baseline','transition'].includes(scope)) throw Error('Unsupported synthetic plan');
+  if (!['full','effects-only','single'].includes(probe)) throw Error('Unsupported probe');
+  const mandatory=['migrations','effects'];
+  if(job==='architecture' && probe!=='effects-only') mandatory.push('commands');
   const history = [entry(initial,tools.fixture[initial])];
   const additions = scope === 'transition' ? [entry('db/migrations/'+second,tools.postgres[second])] : [];
   input = {baseCommit:origin,baseTree:base.tree,headCommit:revision,headTree:head.tree,
-    profile:'greenfield-python@1', effectivePolicySha256:digest({history,additions,scope,producer:tools.producer})};
+    profile:'greenfield-python@1', effectivePolicySha256:digest({history,additions,scope,job,probe,producer:tools.producer})};
   guard(job,base,head,history,additions,manifest => {
-    const plan = backend.plan = {input, change, manifest, tools, execution:randomUUID(), scope, sources:{}};
+    const plan = backend.plan = {input, change, manifest, tools, execution:randomUUID(), scope, probe, mandatory, sources:{}};
     const scratch = mkdtempSync('/private/tmp/pg-proof-');
     try {
       for (const [file,hash] of Object.entries(tools.fixture)) {
@@ -67,7 +70,7 @@ try {
       backend.payload = payload;
       backend.rawSha256 = digest(payload);
       if (payload.version !== 1 || digest(payload.binding) !== digest(plan)) throw Error('Wrong job binding');
-      for (const check of ['migrations','effects']) {
+      for (const check of mandatory) {
         const rule = check==='effects' ? 'OWN-01' : 'UOW-01';
         required.push({rule,check,scope,expected:[check]});
         const proof = payload.checks[check];
