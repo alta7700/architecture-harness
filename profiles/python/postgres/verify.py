@@ -4,10 +4,12 @@ from collections import defaultdict
 from datetime import datetime
 from pathlib import Path
 
+from races import RACES, actors, revocation, verify_wait
 from reconcile import RESET, START, Gap, parameters, require, session
-from scenarios import BASIC, FAULTS, SNAPSHOT
+from scenarios import BASIC, FAULTS, REVOKE, SNAPSHOT
 from source import OPERATION
 from trial import sha
+from wire import request
 
 CONTROL = "SELECT 1 AS escaped"
 END = {"COMMIT;", "ROLLBACK;"}
@@ -169,6 +171,7 @@ def transaction(item, groups, seen, static, plan, issues):
         "xid": xid,
         "session": end["session_id"],
         "actions": [],
+        "released": stream.get("released"),
         "end": end["message"].split()[-1].rstrip(";"),
     }
     assigned = False
@@ -455,6 +458,62 @@ def verify(raw, plan, checks, issues):
     )
     receipt = None
     name = raw["name"]
+    if name in RACES:
+        kind, first = RACES[name]
+        require(
+            snapshot(raw["pending"], groups, seen, raw["database"]) == seed,
+            "business effect during wait",
+        )
+        if kind == "permission":
+            update = revocation(raw, groups, seen)
+            issue = transactions[0]
+            require(len(calls) == 1, "permission participants")
+            if first:
+                verify_wait(
+                    raw, groups, seen, update, issue, issue["permission"], "permission"
+                )
+            else:
+                verify_wait(
+                    raw,
+                    groups,
+                    seen,
+                    issue,
+                    update,
+                    {"sql": REVOKE, "args": ["ada"]},
+                    "permission",
+                )
+            receipt = outcome(calls[0], issue, request(), 403 if first else 201, issues)
+            check_state(rows, seed, receipt, request(), issues, True)
+        else:
+            require(
+                len(calls) == 2
+                and calls[first]["mode"] == "hold"
+                and calls[1 - first]["mode"] == "normal",
+                "acquisition order",
+            )
+            winner, other = transactions[first], transactions[1 - first]
+            identity = actors(kind)
+            duplicate = kind == "key"
+            action = "claim" if duplicate else "copy"
+            verify_wait(raw, groups, seen, winner, other, other[action], kind)
+            require(
+                winner[action]["args"] == other[action]["args"],
+                "different protected row",
+            )
+            receipt = outcome(calls[first], winner, identity[first], 201, issues)
+            outcome(
+                calls[1 - first],
+                other,
+                identity[1 - first],
+                201 if duplicate else 409,
+                issues,
+                receipt,
+                duplicate,
+                not duplicate,
+            )
+            check_state(rows, seed, receipt, identity[first], issues)
+        require(set(groups) == seen, "unaccounted session")
+        return
     for item, tx, step, (values, status) in zip(
         calls, transactions, raw["steps"], BASIC[name], strict=True
     ):

@@ -134,7 +134,7 @@ async def http(port, values, lose=False):
 
 
 @asynccontextmanager
-async def service(db, values, mode="normal"):
+async def service(db, values, mode="normal", gate=None):
     relay = Relay(db, mode)
     async with await asyncio.start_server(relay.connect, HOST, 0) as listener:
         port = listener.sockets[0].getsockname()[1]
@@ -173,6 +173,8 @@ async def service(db, values, mode="normal"):
             result = {"mode": mode, "process": child.pid, "streams": relay.streams}
 
             async def invoke():
+                if gate:
+                    await gate.wait()
                 result["http"] = await http(web, values, mode == "http")
                 result["trace"] = json.loads(await child.stdout.readline())
                 return result

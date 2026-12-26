@@ -2,6 +2,7 @@
 
 from copy import deepcopy
 
+from races import RACES, race
 from reconcile import require
 from scenarios import BASIC, basic, capture
 from verify import judge
@@ -23,6 +24,7 @@ def verdict(plan, checks, required, raw):
 
 async def suite(db, plan, checks):
     trials = dict.fromkeys(BASIC, basic)
+    trials.update(dict.fromkeys(RACES, race))
     if plan["probe"] == "single":
         trials = {"single": basic}
     raw = {}
@@ -42,4 +44,24 @@ async def suite(db, plan, checks):
             checked = judge(altered, plan, checks)
             require(checked["exit"] == 2, label + " accepted")
             controls[label] = checked["gaps"]
+        if "copy-0" in raw:
+            missing = verdict(
+                plan, checks, trials, {k: v for k, v in raw.items() if k != "key-1"}
+            )
+            require(missing["exit"] == 2, "missing order accepted")
+            controls["missing order"] = missing["gaps"]
+            for label, edit, exit_code in [
+                ("sequential", lambda t: t.pop("wait"), 2),
+                ("unrelated", lambda t: t["wait"].update(target="0"), 2),
+                (
+                    "duplicate winners",
+                    lambda t: t["calls"][1]["http"].update(status=201, client=201),
+                    1,
+                ),
+            ]:
+                altered = deepcopy(raw["copy-0"])
+                edit(altered)
+                checked = judge(altered, plan, checks)
+                require(checked["exit"] == exit_code, label + " accepted")
+                controls[label] = checked["gaps"] + checked["violations"]
     return result
