@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# One disposable server per rehearsal. No bind mounts or host data directories.
+set -euo pipefail
+unset DOCKER_HOST BUILDX_BUILDER
+: "${DOCKER_CONTEXT:?select the authorized SSH engine}" "${DOCKER_ENDPOINT:?expected SSH URI}"
+export DOCKER_CONTEXT
+remote_engine() { docker --context "$DOCKER_CONTEXT" "$@"; }
+[[ "$DOCKER_ENDPOINT" == ssh://* && "$(remote_engine context inspect "$DOCKER_CONTEXT" --format '{{.Endpoints.docker.Host}}')" == "$DOCKER_ENDPOINT" ]]
+remote_engine info --format '{{.Name}} {{.ID}} {{.ServerVersion}} {{.Architecture}}' >&2
+image=postgres@sha256:194e55feb2597b1465dbee81cc9fd8d204566cd2eb42c8d22fd6c931a38781b1
+label="ah.discovery=$(node -p 'require("crypto").randomUUID()')"
+dir=$(mktemp -d /private/tmp/discovery.XXXXXXXX)
+endpoint=${DOCKER_ENDPOINT#ssh://}
+cleanup() {
+  if [[ -S "$dir/ssh" ]]; then ssh -S "$dir/ssh" -O exit "$endpoint"; fi
+  if [[ -n "${container:-}" ]]; then remote_engine stop -t 2 "$container" >/dev/null; fi
+  test -z "$(remote_engine ps -aq --filter "label=$label")"
+  test -z "$(remote_engine volume ls -q --filter "label=$label")"
+  echo "No remaining run containers or volumes" >&2
+}
+trap cleanup EXIT
+export AH_DISCOVERY_PASSWORD=$(node -p 'require("crypto").randomBytes(24).toString("hex")')
+container=$(remote_engine run --rm -d --label "$label" -p 127.0.0.1::5432 \
+  --tmpfs /var/lib/postgresql:rw,size=512m -e "POSTGRES_PASSWORD=$AH_DISCOVERY_PASSWORD" "$image")
+address=$(remote_engine port "$container" 5432/tcp)
+[[ "$address" =~ ^127\.0\.0\.1:[0-9]+$ ]]
+ssh -o BatchMode=yes -o ExitOnForwardFailure=yes -M -S "$dir/ssh" -fN -L "$address:$address" "$endpoint"
+export AH_DISCOVERY_PORT=${address##*:}
+for ((i=0;i<40;i++)); do
+  if version=$(PGPASSWORD="$AH_DISCOVERY_PASSWORD" psql -XAtqw -h 127.0.0.1 -p "$AH_DISCOVERY_PORT" -U postgres -c 'show server_version' 2>/dev/null); then
+    [[ "$version" == 18.* ]]
+    echo "Remote PostgreSQL $version" >&2
+    "$@"
+    exit
+  fi
+  sleep 1
+done
+exit 2

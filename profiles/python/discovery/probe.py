@@ -1,0 +1,144 @@
+"""Use the pinned synthetic database only. Never run candidate scripts or migrations."""
+
+import json
+import os
+import secrets
+import socket
+import subprocess
+import sys
+import time
+from contextlib import contextmanager
+from http.client import HTTPConnection
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent / "python/worker"))
+from trial import command
+
+
+@contextmanager
+def database():
+    port = int(os.environ["AH_DISCOVERY_PORT"])
+    admin = os.environ["AH_DISCOVERY_PASSWORD"]
+    secret = secrets.token_hex(24)
+    name = "probe_" + secrets.token_hex(10)
+    env = {
+        "PATH": os.environ["PATH"],
+        "PGUSER": "postgres",
+        "PGPASSWORD": admin,
+        "PGPORT": str(port),
+        "PGHOST": "127.0.0.1",
+        "PGDATABASE": name,
+    }
+    command("createdb", name, env=env)
+    try:
+        address = f"127.0.0.1:{port}/{name}?sslmode=disable"
+        command(
+            "dbmate",
+            "migrate",
+            "--strict",
+            cwd=Path.cwd(),
+            env=dict(
+                env,
+                DATABASE_URL=f"postgresql://postgres:{admin}@{address}",
+                DBMATE_NO_DUMP_SCHEMA="true",
+            ),
+        )
+        command(
+            "psql",
+            "-X",
+            "-v",
+            "ON_ERROR_STOP=1",
+            env=env,
+            stdin=Path("db/seed.sql").read_text()
+            + f"""
+CREATE ROLE {name} LOGIN PASSWORD '{secret}';
+GRANT USAGE ON SCHEMA lending TO {name};
+GRANT SELECT, INSERT, UPDATE ON ALL TABLES IN SCHEMA lending TO {name};
+""",
+        )
+        yield port, f"postgresql://{name}:{secret}@{address}"
+    finally:
+        command("dropdb", "--force", name, env=env)
+
+
+def request(port, method, path):
+    conn = HTTPConnection("127.0.0.1", port, timeout=8)
+    try:
+        headers = {
+            "Content-Type": "application/json",
+            "Authorization": "Bearer sample-a",
+            "Idempotency-Key": "discovery",
+        }
+        conn.request(
+            method, path, '{"copy_id":"book"}' if method == "POST" else None, headers
+        )
+        response = conn.getresponse()
+        return {
+            "operation": method + " " + path,
+            "status": response.status,
+            "body": json.loads(response.read()),
+        }
+    finally:
+        conn.close()
+
+
+def probe(db, dsn):
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+        policy = f"""(version 1)
+(allow default)
+(deny network*)
+(allow network-outbound (remote ip "localhost:{db}"))
+(allow network-inbound (local ip "localhost:{port}"))
+(deny file-write*)
+(deny file-read* (subpath "/Users"))
+(allow file-read* (subpath "{HERE.parent}") (subpath "{Path.cwd()}"))
+(deny process-fork)
+(deny signal)
+"""
+        with subprocess.Popen(
+            [
+                "sandbox-exec",
+                "-p",
+                policy,
+                sys.executable,
+                "-IB",
+                HERE / "server.py",
+                str(sock.fileno()),
+            ],
+            cwd="src",
+            pass_fds=(sock.fileno(),),
+            stdout=subprocess.PIPE,
+            env={"DATABASE_URL": dsn},
+        ) as child:
+            try:
+                for _ in range(200):
+                    if child.poll() is not None:
+                        raise ValueError("server stopped before export")
+                    try:
+                        export = request(port, "GET", "/openapi.json")
+                        break
+                    except ConnectionRefusedError:
+                        time.sleep(0.05)
+                else:
+                    raise ValueError("server startup timeout")
+                result = request(port, "POST", "/loans")
+            finally:
+                child.terminate()
+                try:
+                    stdout, _ = child.communicate(timeout=5)
+                except subprocess.TimeoutExpired:
+                    child.kill()
+                    child.wait()
+                    raise
+    traces = list(map(json.loads, stdout.splitlines()))
+    if [r["operation"] for r in traces] != [export["operation"], result["operation"]]:
+        raise ValueError("missing or ambiguous server trace")
+    return {"export": export, "response": result, "traces": traces}
+
+
+if __name__ == "__main__":
+    with database() as (port, url):
+        print(json.dumps(probe(port, url)))
