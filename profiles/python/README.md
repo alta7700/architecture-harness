@@ -17,6 +17,7 @@ node profiles/python/install.mjs "$CHECKER"
 node profiles/python/fixtures.mjs "$CHECKER" > "$work/payload.txt"
 diff -u profiles/python/evidence/payload.txt "$work/payload.txt"
 node profiles/python/installation-controls.mjs "$CHECKER"
+profiles/python/review-controls "$CHECKER"
 kit="$CHECKER/python"
 "$kit/.venv/bin/python" -B "$kit/worker/probe.py" replay "$kit/first-loan.bundle" "$kit/observation"
 "$kit/.venv/bin/python" -B "$kit/worker/probe.py" capture "$kit/first-loan.bundle" "$work/fresh"
@@ -38,4 +39,18 @@ The clean install resolved 33 locked packages and installed 15 runtime packages.
 clean installation 0
 Python kit pin mismatch for worker/payload.py 2
 Missing required Python 3.14.3 runtime 2
+```
+
+
+## Repeat the review controls
+
+A clean clone at c52fc69036e1b71db3c090efdf09963a79d1efaf reproduced all 30 stored and 30 fresh observation results with producer 337506ade1c6278bf1167a6ae87e350345788e10. The corrected pin changes worker/probe.py, worker/reconcile.py, worker/trial.py and observation/results.json. The installed Node reducer checks the exact origin per kind. The original four captures, seven payload result rows, Node archives and example lock remain unchanged. Ruff 0.17.8 passed lint and format on the five worker files and OpenSpec 2.2.0 passed 13/13 strict items.
+
+[Position-by-position checks](review-controls) substitute the next origin or remove one of the other five fields at every link, then remove each client and server record independently. The following counts are expected incomplete verdicts. The violation and escape controls must also retain a blocker. An omitted authorization record can change the set of proved session IDs.
+
+```text
+positive 360
+violation 468
+repeat 116
+escape 148
 ```
