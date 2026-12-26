@@ -4,7 +4,7 @@ This proposal awaits independent design review and explicit maintainer approval 
 
 ## 1. Run the first loan from an empty repository
 
-- [ ] 1.1 Exercise the starter from empty Git on `dev`. Produce a one-page lending brief with ownership, response timing, retries, refusal, title lookup failure and alternatives. Verify independent review and the owner's decision on the exact obligations before reference code.
+- [x] 1.1 Exercise the starter from empty Git on `dev`. Produce a one-page lending brief with ownership, response timing, retries, refusal, title lookup failure and alternatives. Verify independent review and the owner's decision on the exact obligations before reference code.
 - [ ] 1.2 Pin Python 3.14, uv, the application and test dependencies, Dbmate and PostgreSQL 18. Verify a clean locked install, strict mypy on source and tests, Ruff lint and format checks. Document these commands, formatting and isolated test setup.
 - [ ] 1.3 Implement the lending decision, command ports and explicit composition. Run pure domain tests without framework imports and application tests with fake repositories. Demonstrate that changing eligibility changes the actual decision.
 - [ ] 1.4 Build the first migration, pooled asyncpg UoW, module-owned SQL and FastAPI endpoint. Exercise 201, 401, 403, 404, 409 and actor spoofing over real HTTP. Verify loan, attempt and outbox contents on an independent connection.
