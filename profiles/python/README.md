@@ -82,3 +82,7 @@ diff -u profiles/python/evidence/node.txt "$work/matrix/candidate.txt"
 openspec validate --all --strict
 test -z "$(git status --porcelain)"
 ```
+
+## Stage 4 · PostgreSQL
+
+[Installed probes and clean replay](postgres/README.md) · [Recorded evidence](evidence/postgres.md). This qualification uses the stage 3 installation and a separate PostgreSQL extension. It leaves the historical Node line, reference application and adoption decision unchanged.
