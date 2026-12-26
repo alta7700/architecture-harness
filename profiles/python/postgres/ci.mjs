@@ -69,6 +69,7 @@ function inspect(body,base,head) {
   if(architecture) {
     consume(discovery,['python-discovery','module-budgets','public-contracts']);
     const d=discovery.evidence.backend;
+    need(equal(d.plan.variants,['normal','preview']) && d.plan.service===true, 'Wrong discovery scope');
     const adopted=resolvePython(base,head,[],[],false);
     need(discovery.input.effectivePolicySha256===digest(adopted) && equal(discovery.evidence.adoption,adopted),
       'Wrong discovery policy');
@@ -119,7 +120,7 @@ function main(){
   const base=new Snapshot(origin),head=new Snapshot(revision);
   if(job==='join'){
     need(files.length===2,'Expected both job reports');
-    const issues=[];
+    const issues=[],blockers=[];
     const parts=files.map((file,index)=>{
       const {sha256,verdict,...body}=JSON.parse(readFileSync(file));
       need(body.job===['architecture','application'][index] && digest({...body,verdict})===sha256,'Invalid job or digest');
@@ -127,11 +128,11 @@ function main(){
       try { checked=inspect(body,base,head); }
       catch (error) { checked=decision(verdict.blocking,[error.message]); }
       if(!equal(verdict,checked)) issues.push(...checked.incomplete,'Wrong job verdict');
-      if(!equal(verdict,checked)) verdict.blocking.push(...checked.blocking);
+      blockers.push(...checked.blocking);
       return {job:body.job,execution:body.execution,sha256,binding:body.context.binding,verdict};
     });
     need(equal(parts[0].binding,parts[1].binding) && parts[0].execution!==parts[1].execution,'Conflicting revision, policy or shared execution');
-    return envelope({job,parts,verdict:decision(parts.flatMap(p=>p.verdict.blocking),[...parts.flatMap(p=>p.verdict.incomplete),...issues])});
+    return envelope({job,parts,verdict:decision([...parts.flatMap(p=>p.verdict.blocking),...blockers],[...parts.flatMap(p=>p.verdict.incomplete),...issues])});
   }
   const context=basis(job,base,head);
   const body={version:1,job,execution:randomUUID(),context};

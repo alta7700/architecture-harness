@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { readFileSync, lstatSync } from 'node:fs';
 import { join } from 'node:path';
 import { digest } from '../node_modules/architecture-harness/dist/core/public.js';
@@ -15,6 +16,10 @@ const titles='202612260002_titles.sql';
 
 export function pin() {
   const tools=verify(join(root,'python'));
+  for (const [tool,hash] of Object.entries(tools.tools)) {
+    const path=execFileSync('/usr/bin/which',[tool],{encoding:'utf8'}).trim();
+    if(sha(readFileSync(path))!==hash) throw Error('Native pin mismatch '+tool);
+  }
   const driver=verifyInstallation(read('runner.json'));
   const discovery=manifest('discovery.json'), postgres=manifest('postgres.json');
   if(discovery.producer!==postgres.producer || discovery.titles!==postgres.files[titles]) throw Error('Inconsistent producer');

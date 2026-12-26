@@ -265,7 +265,7 @@ def analyze():
                     isinstance(node.value, ast.Call)
                     and isinstance(node.value.func, ast.Name)
                     and any(
-                        isinstance(factory, ast.FunctionDef)
+                        isinstance(factory, (ast.FunctionDef, ast.AsyncFunctionDef))
                         and any(
                             arg.arg == node.value.func.id for arg in factory.args.args
                         )

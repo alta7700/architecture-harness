@@ -10,6 +10,7 @@ for job in architecture application join; do
   test -s "$out/$job.json" && test -s "$out/$job.exit" || exit 2
 done
 test "$(node -p 'require(process.argv[1]).producer' "$out/pin.json")" = "$PRODUCER" || exit 2
+cmp <(node "$out/checker/postgres/ci.mjs" pin) "$out/pin.json" || exit 2
 tmp=$(mktemp)
 trap 'rm -f "$tmp"' EXIT
 code=0
