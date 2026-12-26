@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
-import { createHash, randomUUID } from 'node:crypto';
-import { readFileSync, readdirSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { digest } from '../node_modules/architecture-harness/dist/core/public.js';
 import { verifyInstallation } from '../node_modules/architecture-harness/dist/driver/installation.js';
@@ -8,7 +8,7 @@ import { report } from './report.mjs';
 
 const root = import.meta.dirname;
 const read = file => readFileSync(join(root, file));
-const sha = bytes => createHash('sha256').update(bytes).digest('hex');
+import { verify, sha } from './integrity.mjs';
 const operation = 'Lending.issue';
 const obligations = ['one', 'two'].map(key => ({
   id: operation + '/ada/' + key, kinds: ['source', 'execution', 'outcome']
@@ -33,6 +33,7 @@ try {
     ['mixed','escape'], ['unsupported','repeat'], ['blind','blind'], ['baseline','baseline']]);
   const name = choice.get(fixture);
   if (!name || process.argv.length !== 3) throw Error('Expected a known observation fixture');
+  const pins = verify(root);
   const bytes = read('observation/' + name + '.json');
   const raw = JSON.parse(bytes);
   const stored = JSON.parse(read('observation/results.json'))[name];
@@ -49,10 +50,8 @@ try {
     .map(r => r.session_id));
   if (sessions.size > 1) independent.push('multiple application sessions: ' + [...sessions].join(', '));
   const installed = verifyInstallation(read('../runner.json'));
-  plan.tools = { node: process.version, runner: installed.installedSha256,
-    worker: digest(readdirSync(join(root,'worker')).filter(f => f.endsWith('.py')).sort()
-      .map(f => [f, sha(read('worker/' + f))])) };
-  const child = spawnSync(join(root,'.venv/bin/python'), ['-B', '-E', '-s',
+  plan.tools = { node: process.version, runner: installed.installedSha256, ...pins };
+  const child = spawnSync(join(root,'.venv/bin/python'), ['-B', '-E', '-S',
     join(root, 'worker/payload.py'), join(root,'first-loan.bundle')], {
     env: { PATH: process.env.PATH, GIT_NO_REPLACE_OBJECTS: '1' },
     input: JSON.stringify({ binding: plan, raw }), encoding: 'utf8', timeout: 30000
