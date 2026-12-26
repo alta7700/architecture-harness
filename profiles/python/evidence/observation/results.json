@@ -1,0 +1,1572 @@
+{
+  "baseline": {
+    "rawSha256": "05bab554264b6bb08d02c4f0cf1bbc4592ef06de131f6cc363057976177985c0",
+    "run": "b696aacb-260e-4698-9d09-a91bc4a4cce6",
+    "exit": 0,
+    "gaps": [],
+    "violations": [],
+    "links": [
+      {
+        "dispatch": 0,
+        "session": "6b30257e.b365",
+        "pid": 45925,
+        "line": 5,
+        "vxid": "1/2",
+        "xid": 763,
+        "rollback": 35,
+        "task": 1,
+        "site": {
+          "path": "library/shared/postgres.py",
+          "line": 50,
+          "function": "transact"
+        },
+        "operation": "issue",
+        "owner": "Lending",
+        "attempt": {
+          "reader": "ada",
+          "key": "one",
+          "copy_id": "book"
+        }
+      },
+      {
+        "dispatch": 1,
+        "session": "6b30257e.b365",
+        "pid": 45925,
+        "line": 9,
+        "vxid": "1/2",
+        "xid": 763,
+        "rollback": 35,
+        "task": 1,
+        "site": {
+          "path": "library/modules/lending/infrastructure/postgres.py",
+          "line": 25,
+          "function": "Repository.claim"
+        },
+        "operation": "issue",
+        "owner": "Lending",
+        "attempt": {
+          "reader": "ada",
+          "key": "one",
+          "copy_id": "book"
+        }
+      },
+      {
+        "dispatch": 2,
+        "session": "6b30257e.b365",
+        "pid": 45925,
+        "line": 13,
+        "vxid": "1/2",
+        "xid": 763,
+        "rollback": 35,
+        "task": 1,
+        "site": {
+          "path": "library/modules/lending/infrastructure/postgres.py",
+          "line": 54,
+          "function": "Repository.protect"
+        },
+        "operation": "issue",
+        "owner": "Lending",
+        "attempt": {
+          "reader": "ada",
+          "key": "one",
+          "copy_id": "book"
+        }
+      },
+      {
+        "dispatch": 3,
+        "session": "6b30257e.b365",
+        "pid": 45925,
+        "line": 17,
+        "vxid": "1/2",
+        "xid": 763,
+        "rollback": 35,
+        "task": 1,
+        "site": {
+          "path": "library/modules/lending/infrastructure/postgres.py",
+          "line": 57,
+          "function": "Repository.protect"
+        },
+        "operation": "issue",
+        "owner": "Lending",
+        "attempt": {
+          "reader": "ada",
+          "key": "one",
+          "copy_id": "book"
+        }
+      },
+      {
+        "dispatch": 4,
+        "session": "6b30257e.b365",
+        "pid": 45925,
+        "line": 21,
+        "vxid": "1/2",
+        "xid": 763,
+        "rollback": 35,
+        "task": 1,
+        "site": {
+          "path": "library/modules/lending/infrastructure/postgres.py",
+          "line": 61,
+          "function": "Repository.protect"
+        },
+        "operation": "issue",
+        "owner": "Lending",
+        "attempt": {
+          "reader": "ada",
+          "key": "one",
+          "copy_id": "book"
+        }
+      },
+      {
+        "dispatch": 5,
+        "session": "6b30257e.b365",
+        "pid": 45925,
+        "line": 25,
+        "vxid": "1/2",
+        "xid": 763,
+        "rollback": 35,
+        "task": 1,
+        "site": {
+          "path": "library/modules/lending/infrastructure/postgres.py",
+          "line": 70,
+          "function": "Repository.issue"
+        },
+        "operation": "issue",
+        "owner": "Lending",
+        "attempt": {
+          "reader": "ada",
+          "key": "one",
+          "copy_id": "book"
+        }
+      },
+      {
+        "dispatch": 6,
+        "session": "6b30257e.b365",
+        "pid": 45925,
+        "line": 29,
+        "vxid": "1/2",
+        "xid": 763,
+        "rollback": 35,
+        "task": 1,
+        "site": {
+          "path": "library/modules/lending/infrastructure/postgres.py",
+          "line": 81,
+          "function": "Repository.complete"
+        },
+        "operation": "issue",
+        "owner": "Lending",
+        "attempt": {
+          "reader": "ada",
+          "key": "one",
+          "copy_id": "book"
+        }
+      },
+      {
+        "dispatch": 7,
+        "session": "6b30257e.b365",
+        "pid": 45925,
+        "line": 33,
+        "vxid": "1/2",
+        "xid": 763,
+        "rollback": 35,
+        "task": 1,
+        "site": {
+          "path": "library/modules/lending/infrastructure/postgres.py",
+          "line": 93,
+          "function": "Repository.record_event"
+        },
+        "operation": "issue",
+        "owner": "Lending",
+        "attempt": {
+          "reader": "ada",
+          "key": "one",
+          "copy_id": "book"
+        }
+      },
+      {
+        "dispatch": 8,
+        "session": "6b30257e.b365",
+        "pid": 45925,
+        "line": 35,
+        "vxid": "1/2",
+        "xid": 763,
+        "rollback": 35,
+        "task": 1,
+        "site": {
+          "path": "library/shared/postgres.py",
+          "line": 59,
+          "function": "transact"
+        },
+        "operation": "issue",
+        "owner": "Lending",
+        "attempt": {
+          "reader": "ada",
+          "key": "one",
+          "copy_id": "book"
+        }
+      },
+      {
+        "dispatch": 10,
+        "session": "6b30257e.b365",
+        "pid": 45925,
+        "line": 39,
+        "vxid": "1/4",
+        "xid": 764,
+        "rollback": 62,
+        "task": 3,
+        "site": {
+          "path": "library/shared/postgres.py",
+          "line": 50,
+          "function": "transact"
+        },
+        "operation": "issue",
+        "owner": "Lending",
+        "attempt": {
+          "reader": "ada",
+          "key": "two",
+          "copy_id": "book"
+        }
+      },
+      {
+        "dispatch": 11,
+        "session": "6b30257e.b365",
+        "pid": 45925,
+        "line": 42,
+        "vxid": "1/4",
+        "xid": 764,
+        "rollback": 62,
+        "task": 3,
+        "site": {
+          "path": "library/modules/lending/infrastructure/postgres.py",
+          "line": 25,
+          "function": "Repository.claim"
+        },
+        "operation": "issue",
+        "owner": "Lending",
+        "attempt": {
+          "reader": "ada",
+          "key": "two",
+          "copy_id": "book"
+        }
+      },
+      {
+        "dispatch": 12,
+        "session": "6b30257e.b365",
+        "pid": 45925,
+        "line": 45,
+        "vxid": "1/4",
+        "xid": 764,
+        "rollback": 62,
+        "task": 3,
+        "site": {
+          "path": "library/modules/lending/infrastructure/postgres.py",
+          "line": 54,
+          "function": "Repository.protect"
+        },
+        "operation": "issue",
+        "owner": "Lending",
+        "attempt": {
+          "reader": "ada",
+          "key": "two",
+          "copy_id": "book"
+        }
+      },
+      {
+        "dispatch": 13,
+        "session": "6b30257e.b365",
+        "pid": 45925,
+        "line": 48,
+        "vxid": "1/4",
+        "xid": 764,
+        "rollback": 62,
+        "task": 3,
+        "site": {
+          "path": "library/modules/lending/infrastructure/postgres.py",
+          "line": 57,
+          "function": "Repository.protect"
+        },
+        "operation": "issue",
+        "owner": "Lending",
+        "attempt": {
+          "reader": "ada",
+          "key": "two",
+          "copy_id": "book"
+        }
+      },
+      {
+        "dispatch": 14,
+        "session": "6b30257e.b365",
+        "pid": 45925,
+        "line": 51,
+        "vxid": "1/4",
+        "xid": 764,
+        "rollback": 62,
+        "task": 3,
+        "site": {
+          "path": "library/modules/lending/infrastructure/postgres.py",
+          "line": 61,
+          "function": "Repository.protect"
+        },
+        "operation": "issue",
+        "owner": "Lending",
+        "attempt": {
+          "reader": "ada",
+          "key": "two",
+          "copy_id": "book"
+        }
+      },
+      {
+        "dispatch": 15,
+        "session": "6b30257e.b365",
+        "pid": 45925,
+        "line": 54,
+        "vxid": "1/4",
+        "xid": 764,
+        "rollback": 62,
+        "task": 3,
+        "site": {
+          "path": "library/modules/lending/infrastructure/postgres.py",
+          "line": 70,
+          "function": "Repository.issue"
+        },
+        "operation": "issue",
+        "owner": "Lending",
+        "attempt": {
+          "reader": "ada",
+          "key": "two",
+          "copy_id": "book"
+        }
+      },
+      {
+        "dispatch": 16,
+        "session": "6b30257e.b365",
+        "pid": 45925,
+        "line": 57,
+        "vxid": "1/4",
+        "xid": 764,
+        "rollback": 62,
+        "task": 3,
+        "site": {
+          "path": "library/modules/lending/infrastructure/postgres.py",
+          "line": 81,
+          "function": "Repository.complete"
+        },
+        "operation": "issue",
+        "owner": "Lending",
+        "attempt": {
+          "reader": "ada",
+          "key": "two",
+          "copy_id": "book"
+        }
+      },
+      {
+        "dispatch": 17,
+        "session": "6b30257e.b365",
+        "pid": 45925,
+        "line": 60,
+        "vxid": "1/4",
+        "xid": 764,
+        "rollback": 62,
+        "task": 3,
+        "site": {
+          "path": "library/modules/lending/infrastructure/postgres.py",
+          "line": 93,
+          "function": "Repository.record_event"
+        },
+        "operation": "issue",
+        "owner": "Lending",
+        "attempt": {
+          "reader": "ada",
+          "key": "two",
+          "copy_id": "book"
+        }
+      },
+      {
+        "dispatch": 18,
+        "session": "6b30257e.b365",
+        "pid": 45925,
+        "line": 62,
+        "vxid": "1/4",
+        "xid": 764,
+        "rollback": 62,
+        "task": 3,
+        "site": {
+          "path": "library/shared/postgres.py",
+          "line": 59,
+          "function": "transact"
+        },
+        "operation": "issue",
+        "owner": "Lending",
+        "attempt": {
+          "reader": "ada",
+          "key": "two",
+          "copy_id": "book"
+        }
+      }
+    ]
+  },
+  "repeat": {
+    "rawSha256": "bf5727ada42ba62ff5d74f1527d41a20dd69faca3f5a105a9186d25528636424",
+    "run": "68b445ff-f580-456f-a86c-f13d245e7758",
+    "exit": 0,
+    "gaps": [],
+    "violations": [],
+    "links": [
+      {
+        "dispatch": 0,
+        "session": "6b302580.b399",
+        "pid": 45977,
+        "line": 5,
+        "vxid": "1/2",
+        "xid": 763,
+        "rollback": 38,
+        "task": 1,
+        "site": {
+          "path": "library/shared/postgres.py",
+          "line": 50,
+          "function": "transact"
+        },
+        "operation": "issue",
+        "owner": "Lending",
+        "attempt": {
+          "reader": "ada",
+          "key": "one",
+          "copy_id": "book"
+        }
+      },
+      {
+        "dispatch": 1,
+        "session": "6b302580.b399",
+        "pid": 45977,
+        "line": 9,
+        "vxid": "1/2",
+        "xid": 763,
+        "rollback": 38,
+        "task": 1,
+        "site": {
+          "path": "library/modules/lending/infrastructure/postgres.py",
+          "line": 25,
+          "function": "Repository.claim"
+        },
+        "operation": "issue",
+        "owner": "Lending",
+        "attempt": {
+          "reader": "ada",
+          "key": "one",
+          "copy_id": "book"
+        }
+      },
+      {
+        "dispatch": 2,
+        "session": "6b302580.b399",
+        "pid": 45977,
+        "line": 13,
+        "vxid": "1/2",
+        "xid": 763,
+        "rollback": 38,
+        "task": 1,
+        "site": {
+          "path": "library/modules/lending/infrastructure/postgres.py",
+          "line": 54,
+          "function": "Repository.protect"
+        },
+        "operation": "issue",
+        "owner": "Lending",
+        "attempt": {
+          "reader": "ada",
+          "key": "one",
+          "copy_id": "book"
+        }
+      },
+      {
+        "dispatch": 3,
+        "session": "6b302580.b399",
+        "pid": 45977,
+        "line": 16,
+        "vxid": "1/2",
+        "xid": 763,
+        "rollback": 38,
+        "task": 1,
+        "site": {
+          "path": "library/modules/lending/infrastructure/postgres.py",
+          "line": 57,
+          "function": "Repository.protect"
+        },
+        "operation": "issue",
+        "owner": "Lending",
+        "attempt": {
+          "reader": "ada",
+          "key": "one",
+          "copy_id": "book"
+        }
+      },
+      {
+        "dispatch": 4,
+        "session": "6b302580.b399",
+        "pid": 45977,
+        "line": 20,
+        "vxid": "1/2",
+        "xid": 763,
+        "rollback": 38,
+        "task": 1,
+        "site": {
+          "path": "library/modules/lending/infrastructure/postgres.py",
+          "line": 60,
+          "function": "Repository.protect"
+        },
+        "operation": "issue",
+        "owner": "Lending",
+        "attempt": {
+          "reader": "ada",
+          "key": "one",
+          "copy_id": "book"
+        }
+      },
+      {
+        "dispatch": 5,
+        "session": "6b302580.b399",
+        "pid": 45977,
+        "line": 24,
+        "vxid": "1/2",
+        "xid": 763,
+        "rollback": 38,
+        "task": 1,
+        "site": {
+          "path": "library/modules/lending/infrastructure/postgres.py",
+          "line": 64,
+          "function": "Repository.protect"
+        },
+        "operation": "issue",
+        "owner": "Lending",
+        "attempt": {
+          "reader": "ada",
+          "key": "one",
+          "copy_id": "book"
+        }
+      },
+      {
+        "dispatch": 6,
+        "session": "6b302580.b399",
+        "pid": 45977,
+        "line": 28,
+        "vxid": "1/2",
+        "xid": 763,
+        "rollback": 38,
+        "task": 1,
+        "site": {
+          "path": "library/modules/lending/infrastructure/postgres.py",
+          "line": 73,
+          "function": "Repository.issue"
+        },
+        "operation": "issue",
+        "owner": "Lending",
+        "attempt": {
+          "reader": "ada",
+          "key": "one",
+          "copy_id": "book"
+        }
+      },
+      {
+        "dispatch": 7,
+        "session": "6b302580.b399",
+        "pid": 45977,
+        "line": 32,
+        "vxid": "1/2",
+        "xid": 763,
+        "rollback": 38,
+        "task": 1,
+        "site": {
+          "path": "library/modules/lending/infrastructure/postgres.py",
+          "line": 84,
+          "function": "Repository.complete"
+        },
+        "operation": "issue",
+        "owner": "Lending",
+        "attempt": {
+          "reader": "ada",
+          "key": "one",
+          "copy_id": "book"
+        }
+      },
+      {
+        "dispatch": 8,
+        "session": "6b302580.b399",
+        "pid": 45977,
+        "line": 36,
+        "vxid": "1/2",
+        "xid": 763,
+        "rollback": 38,
+        "task": 1,
+        "site": {
+          "path": "library/modules/lending/infrastructure/postgres.py",
+          "line": 96,
+          "function": "Repository.record_event"
+        },
+        "operation": "issue",
+        "owner": "Lending",
+        "attempt": {
+          "reader": "ada",
+          "key": "one",
+          "copy_id": "book"
+        }
+      },
+      {
+        "dispatch": 9,
+        "session": "6b302580.b399",
+        "pid": 45977,
+        "line": 38,
+        "vxid": "1/2",
+        "xid": 763,
+        "rollback": 38,
+        "task": 1,
+        "site": {
+          "path": "library/shared/postgres.py",
+          "line": 59,
+          "function": "transact"
+        },
+        "operation": "issue",
+        "owner": "Lending",
+        "attempt": {
+          "reader": "ada",
+          "key": "one",
+          "copy_id": "book"
+        }
+      },
+      {
+        "dispatch": 11,
+        "session": "6b302580.b399",
+        "pid": 45977,
+        "line": 42,
+        "vxid": "1/4",
+        "xid": 764,
+        "rollback": 68,
+        "task": 3,
+        "site": {
+          "path": "library/shared/postgres.py",
+          "line": 50,
+          "function": "transact"
+        },
+        "operation": "issue",
+        "owner": "Lending",
+        "attempt": {
+          "reader": "ada",
+          "key": "two",
+          "copy_id": "book"
+        }
+      },
+      {
+        "dispatch": 12,
+        "session": "6b302580.b399",
+        "pid": 45977,
+        "line": 45,
+        "vxid": "1/4",
+        "xid": 764,
+        "rollback": 68,
+        "task": 3,
+        "site": {
+          "path": "library/modules/lending/infrastructure/postgres.py",
+          "line": 25,
+          "function": "Repository.claim"
+        },
+        "operation": "issue",
+        "owner": "Lending",
+        "attempt": {
+          "reader": "ada",
+          "key": "two",
+          "copy_id": "book"
+        }
+      },
+      {
+        "dispatch": 13,
+        "session": "6b302580.b399",
+        "pid": 45977,
+        "line": 48,
+        "vxid": "1/4",
+        "xid": 764,
+        "rollback": 68,
+        "task": 3,
+        "site": {
+          "path": "library/modules/lending/infrastructure/postgres.py",
+          "line": 54,
+          "function": "Repository.protect"
+        },
+        "operation": "issue",
+        "owner": "Lending",
+        "attempt": {
+          "reader": "ada",
+          "key": "two",
+          "copy_id": "book"
+        }
+      },
+      {
+        "dispatch": 14,
+        "session": "6b302580.b399",
+        "pid": 45977,
+        "line": 51,
+        "vxid": "1/4",
+        "xid": 764,
+        "rollback": 68,
+        "task": 3,
+        "site": {
+          "path": "library/modules/lending/infrastructure/postgres.py",
+          "line": 57,
+          "function": "Repository.protect"
+        },
+        "operation": "issue",
+        "owner": "Lending",
+        "attempt": {
+          "reader": "ada",
+          "key": "two",
+          "copy_id": "book"
+        }
+      },
+      {
+        "dispatch": 15,
+        "session": "6b302580.b399",
+        "pid": 45977,
+        "line": 54,
+        "vxid": "1/4",
+        "xid": 764,
+        "rollback": 68,
+        "task": 3,
+        "site": {
+          "path": "library/modules/lending/infrastructure/postgres.py",
+          "line": 60,
+          "function": "Repository.protect"
+        },
+        "operation": "issue",
+        "owner": "Lending",
+        "attempt": {
+          "reader": "ada",
+          "key": "two",
+          "copy_id": "book"
+        }
+      },
+      {
+        "dispatch": 16,
+        "session": "6b302580.b399",
+        "pid": 45977,
+        "line": 57,
+        "vxid": "1/4",
+        "xid": 764,
+        "rollback": 68,
+        "task": 3,
+        "site": {
+          "path": "library/modules/lending/infrastructure/postgres.py",
+          "line": 64,
+          "function": "Repository.protect"
+        },
+        "operation": "issue",
+        "owner": "Lending",
+        "attempt": {
+          "reader": "ada",
+          "key": "two",
+          "copy_id": "book"
+        }
+      },
+      {
+        "dispatch": 17,
+        "session": "6b302580.b399",
+        "pid": 45977,
+        "line": 60,
+        "vxid": "1/4",
+        "xid": 764,
+        "rollback": 68,
+        "task": 3,
+        "site": {
+          "path": "library/modules/lending/infrastructure/postgres.py",
+          "line": 73,
+          "function": "Repository.issue"
+        },
+        "operation": "issue",
+        "owner": "Lending",
+        "attempt": {
+          "reader": "ada",
+          "key": "two",
+          "copy_id": "book"
+        }
+      },
+      {
+        "dispatch": 18,
+        "session": "6b302580.b399",
+        "pid": 45977,
+        "line": 63,
+        "vxid": "1/4",
+        "xid": 764,
+        "rollback": 68,
+        "task": 3,
+        "site": {
+          "path": "library/modules/lending/infrastructure/postgres.py",
+          "line": 84,
+          "function": "Repository.complete"
+        },
+        "operation": "issue",
+        "owner": "Lending",
+        "attempt": {
+          "reader": "ada",
+          "key": "two",
+          "copy_id": "book"
+        }
+      },
+      {
+        "dispatch": 19,
+        "session": "6b302580.b399",
+        "pid": 45977,
+        "line": 66,
+        "vxid": "1/4",
+        "xid": 764,
+        "rollback": 68,
+        "task": 3,
+        "site": {
+          "path": "library/modules/lending/infrastructure/postgres.py",
+          "line": 96,
+          "function": "Repository.record_event"
+        },
+        "operation": "issue",
+        "owner": "Lending",
+        "attempt": {
+          "reader": "ada",
+          "key": "two",
+          "copy_id": "book"
+        }
+      },
+      {
+        "dispatch": 20,
+        "session": "6b302580.b399",
+        "pid": 45977,
+        "line": 68,
+        "vxid": "1/4",
+        "xid": 764,
+        "rollback": 68,
+        "task": 3,
+        "site": {
+          "path": "library/shared/postgres.py",
+          "line": 59,
+          "function": "transact"
+        },
+        "operation": "issue",
+        "owner": "Lending",
+        "attempt": {
+          "reader": "ada",
+          "key": "two",
+          "copy_id": "book"
+        }
+      }
+    ]
+  },
+  "repeat-drop": {
+    "exit": 2,
+    "gaps": [
+      "6b302580.b399: unmatched dispatch count",
+      "Lending.issue: missing or reordered dispatch"
+    ],
+    "violations": [],
+    "links": []
+  },
+  "repeat-server": {
+    "exit": 2,
+    "gaps": [
+      "6b302580.b399: incomplete server stream at line 28"
+    ],
+    "violations": [],
+    "links": []
+  },
+  "repeat-ambiguous": {
+    "exit": 2,
+    "gaps": [
+      "Lending.issue: ambiguous or missing source site"
+    ],
+    "violations": [],
+    "links": []
+  },
+  "repeat-task": {
+    "exit": 2,
+    "gaps": [
+      "Lending.issue: scoped task"
+    ],
+    "violations": [],
+    "links": []
+  },
+  "repeat-bind": {
+    "exit": 2,
+    "gaps": [
+      "6b302580.b399: SQL or parameters line 9",
+      "Lending.issue: attempt, generated values or staged effects"
+    ],
+    "violations": [],
+    "links": []
+  },
+  "repeat-observer": {
+    "exit": 2,
+    "gaps": [
+      "observer: 'after'",
+      "session inventory differs from dispatches",
+      "unexpected session 6b302580.b39b",
+      "6b302580.b39b: unmatched dispatch count"
+    ],
+    "violations": [],
+    "links": []
+  },
+  "escape": {
+    "rawSha256": "855bc4e5a70020270b8eeaf4444589ffd89482ae6df9714e702b80f7960ee689",
+    "run": "ec57d04d-8ac0-4a18-b572-c2d7523dc7a9",
+    "exit": 1,
+    "gaps": [],
+    "violations": [
+      "multiple application sessions: 6b302582.b3d6, 6b302582.b3d7, 6b302582.b3d8"
+    ],
+    "links": [
+      {
+        "dispatch": 0,
+        "session": "6b302582.b3d6",
+        "pid": 46038,
+        "line": 5,
+        "vxid": "1/2",
+        "xid": 763,
+        "rollback": 38,
+        "task": 1,
+        "site": {
+          "path": "library/shared/postgres.py",
+          "line": 50,
+          "function": "transact"
+        },
+        "operation": "issue",
+        "owner": "Lending",
+        "attempt": {
+          "reader": "ada",
+          "key": "one",
+          "copy_id": "book"
+        }
+      },
+      {
+        "dispatch": 1,
+        "session": "6b302582.b3d6",
+        "pid": 46038,
+        "line": 9,
+        "vxid": "1/2",
+        "xid": 763,
+        "rollback": 38,
+        "task": 1,
+        "site": {
+          "path": "library/modules/lending/infrastructure/postgres.py",
+          "line": 25,
+          "function": "Repository.claim"
+        },
+        "operation": "issue",
+        "owner": "Lending",
+        "attempt": {
+          "reader": "ada",
+          "key": "one",
+          "copy_id": "book"
+        }
+      },
+      {
+        "dispatch": 2,
+        "session": "6b302582.b3d6",
+        "pid": 46038,
+        "line": 13,
+        "vxid": "1/2",
+        "xid": 763,
+        "rollback": 38,
+        "task": 1,
+        "site": {
+          "path": "library/modules/lending/infrastructure/postgres.py",
+          "line": 54,
+          "function": "Repository.protect"
+        },
+        "operation": "issue",
+        "owner": "Lending",
+        "attempt": {
+          "reader": "ada",
+          "key": "one",
+          "copy_id": "book"
+        }
+      },
+      {
+        "dispatch": 3,
+        "session": "6b302582.b3d6",
+        "pid": 46038,
+        "line": 16,
+        "vxid": "1/2",
+        "xid": 763,
+        "rollback": 38,
+        "task": 1,
+        "site": {
+          "path": "library/modules/lending/infrastructure/postgres.py",
+          "line": 57,
+          "function": "Repository.protect"
+        },
+        "operation": "issue",
+        "owner": "Lending",
+        "attempt": {
+          "reader": "ada",
+          "key": "one",
+          "copy_id": "book"
+        }
+      },
+      {
+        "dispatch": 7,
+        "session": "6b302582.b3d6",
+        "pid": 46038,
+        "line": 20,
+        "vxid": "1/2",
+        "xid": 763,
+        "rollback": 38,
+        "task": 1,
+        "site": {
+          "path": "library/modules/lending/infrastructure/postgres.py",
+          "line": 71,
+          "function": "Repository.protect"
+        },
+        "operation": "issue",
+        "owner": "Lending",
+        "attempt": {
+          "reader": "ada",
+          "key": "one",
+          "copy_id": "book"
+        }
+      },
+      {
+        "dispatch": 8,
+        "session": "6b302582.b3d6",
+        "pid": 46038,
+        "line": 24,
+        "vxid": "1/2",
+        "xid": 763,
+        "rollback": 38,
+        "task": 1,
+        "site": {
+          "path": "library/modules/lending/infrastructure/postgres.py",
+          "line": 75,
+          "function": "Repository.protect"
+        },
+        "operation": "issue",
+        "owner": "Lending",
+        "attempt": {
+          "reader": "ada",
+          "key": "one",
+          "copy_id": "book"
+        }
+      },
+      {
+        "dispatch": 9,
+        "session": "6b302582.b3d6",
+        "pid": 46038,
+        "line": 28,
+        "vxid": "1/2",
+        "xid": 763,
+        "rollback": 38,
+        "task": 1,
+        "site": {
+          "path": "library/modules/lending/infrastructure/postgres.py",
+          "line": 84,
+          "function": "Repository.issue"
+        },
+        "operation": "issue",
+        "owner": "Lending",
+        "attempt": {
+          "reader": "ada",
+          "key": "one",
+          "copy_id": "book"
+        }
+      },
+      {
+        "dispatch": 10,
+        "session": "6b302582.b3d6",
+        "pid": 46038,
+        "line": 32,
+        "vxid": "1/2",
+        "xid": 763,
+        "rollback": 38,
+        "task": 1,
+        "site": {
+          "path": "library/modules/lending/infrastructure/postgres.py",
+          "line": 95,
+          "function": "Repository.complete"
+        },
+        "operation": "issue",
+        "owner": "Lending",
+        "attempt": {
+          "reader": "ada",
+          "key": "one",
+          "copy_id": "book"
+        }
+      },
+      {
+        "dispatch": 11,
+        "session": "6b302582.b3d6",
+        "pid": 46038,
+        "line": 36,
+        "vxid": "1/2",
+        "xid": 763,
+        "rollback": 38,
+        "task": 1,
+        "site": {
+          "path": "library/modules/lending/infrastructure/postgres.py",
+          "line": 107,
+          "function": "Repository.record_event"
+        },
+        "operation": "issue",
+        "owner": "Lending",
+        "attempt": {
+          "reader": "ada",
+          "key": "one",
+          "copy_id": "book"
+        }
+      },
+      {
+        "dispatch": 12,
+        "session": "6b302582.b3d6",
+        "pid": 46038,
+        "line": 38,
+        "vxid": "1/2",
+        "xid": 763,
+        "rollback": 38,
+        "task": 1,
+        "site": {
+          "path": "library/shared/postgres.py",
+          "line": 59,
+          "function": "transact"
+        },
+        "operation": "issue",
+        "owner": "Lending",
+        "attempt": {
+          "reader": "ada",
+          "key": "one",
+          "copy_id": "book"
+        }
+      },
+      {
+        "dispatch": 14,
+        "session": "6b302582.b3d6",
+        "pid": 46038,
+        "line": 42,
+        "vxid": "1/4",
+        "xid": 765,
+        "rollback": 68,
+        "task": 3,
+        "site": {
+          "path": "library/shared/postgres.py",
+          "line": 50,
+          "function": "transact"
+        },
+        "operation": "issue",
+        "owner": "Lending",
+        "attempt": {
+          "reader": "ada",
+          "key": "two",
+          "copy_id": "book"
+        }
+      },
+      {
+        "dispatch": 15,
+        "session": "6b302582.b3d6",
+        "pid": 46038,
+        "line": 45,
+        "vxid": "1/4",
+        "xid": 765,
+        "rollback": 68,
+        "task": 3,
+        "site": {
+          "path": "library/modules/lending/infrastructure/postgres.py",
+          "line": 25,
+          "function": "Repository.claim"
+        },
+        "operation": "issue",
+        "owner": "Lending",
+        "attempt": {
+          "reader": "ada",
+          "key": "two",
+          "copy_id": "book"
+        }
+      },
+      {
+        "dispatch": 16,
+        "session": "6b302582.b3d6",
+        "pid": 46038,
+        "line": 48,
+        "vxid": "1/4",
+        "xid": 765,
+        "rollback": 68,
+        "task": 3,
+        "site": {
+          "path": "library/modules/lending/infrastructure/postgres.py",
+          "line": 54,
+          "function": "Repository.protect"
+        },
+        "operation": "issue",
+        "owner": "Lending",
+        "attempt": {
+          "reader": "ada",
+          "key": "two",
+          "copy_id": "book"
+        }
+      },
+      {
+        "dispatch": 17,
+        "session": "6b302582.b3d6",
+        "pid": 46038,
+        "line": 51,
+        "vxid": "1/4",
+        "xid": 765,
+        "rollback": 68,
+        "task": 3,
+        "site": {
+          "path": "library/modules/lending/infrastructure/postgres.py",
+          "line": 57,
+          "function": "Repository.protect"
+        },
+        "operation": "issue",
+        "owner": "Lending",
+        "attempt": {
+          "reader": "ada",
+          "key": "two",
+          "copy_id": "book"
+        }
+      },
+      {
+        "dispatch": 21,
+        "session": "6b302582.b3d6",
+        "pid": 46038,
+        "line": 54,
+        "vxid": "1/4",
+        "xid": 765,
+        "rollback": 68,
+        "task": 3,
+        "site": {
+          "path": "library/modules/lending/infrastructure/postgres.py",
+          "line": 71,
+          "function": "Repository.protect"
+        },
+        "operation": "issue",
+        "owner": "Lending",
+        "attempt": {
+          "reader": "ada",
+          "key": "two",
+          "copy_id": "book"
+        }
+      },
+      {
+        "dispatch": 22,
+        "session": "6b302582.b3d6",
+        "pid": 46038,
+        "line": 57,
+        "vxid": "1/4",
+        "xid": 765,
+        "rollback": 68,
+        "task": 3,
+        "site": {
+          "path": "library/modules/lending/infrastructure/postgres.py",
+          "line": 75,
+          "function": "Repository.protect"
+        },
+        "operation": "issue",
+        "owner": "Lending",
+        "attempt": {
+          "reader": "ada",
+          "key": "two",
+          "copy_id": "book"
+        }
+      },
+      {
+        "dispatch": 23,
+        "session": "6b302582.b3d6",
+        "pid": 46038,
+        "line": 60,
+        "vxid": "1/4",
+        "xid": 765,
+        "rollback": 68,
+        "task": 3,
+        "site": {
+          "path": "library/modules/lending/infrastructure/postgres.py",
+          "line": 84,
+          "function": "Repository.issue"
+        },
+        "operation": "issue",
+        "owner": "Lending",
+        "attempt": {
+          "reader": "ada",
+          "key": "two",
+          "copy_id": "book"
+        }
+      },
+      {
+        "dispatch": 24,
+        "session": "6b302582.b3d6",
+        "pid": 46038,
+        "line": 63,
+        "vxid": "1/4",
+        "xid": 765,
+        "rollback": 68,
+        "task": 3,
+        "site": {
+          "path": "library/modules/lending/infrastructure/postgres.py",
+          "line": 95,
+          "function": "Repository.complete"
+        },
+        "operation": "issue",
+        "owner": "Lending",
+        "attempt": {
+          "reader": "ada",
+          "key": "two",
+          "copy_id": "book"
+        }
+      },
+      {
+        "dispatch": 25,
+        "session": "6b302582.b3d6",
+        "pid": 46038,
+        "line": 66,
+        "vxid": "1/4",
+        "xid": 765,
+        "rollback": 68,
+        "task": 3,
+        "site": {
+          "path": "library/modules/lending/infrastructure/postgres.py",
+          "line": 107,
+          "function": "Repository.record_event"
+        },
+        "operation": "issue",
+        "owner": "Lending",
+        "attempt": {
+          "reader": "ada",
+          "key": "two",
+          "copy_id": "book"
+        }
+      },
+      {
+        "dispatch": 26,
+        "session": "6b302582.b3d6",
+        "pid": 46038,
+        "line": 68,
+        "vxid": "1/4",
+        "xid": 765,
+        "rollback": 68,
+        "task": 3,
+        "site": {
+          "path": "library/shared/postgres.py",
+          "line": 59,
+          "function": "transact"
+        },
+        "operation": "issue",
+        "owner": "Lending",
+        "attempt": {
+          "reader": "ada",
+          "key": "two",
+          "copy_id": "book"
+        }
+      },
+      {
+        "dispatch": 4,
+        "session": "6b302582.b3d7",
+        "pid": 46039,
+        "line": 5,
+        "vxid": "2/2",
+        "xid": 764,
+        "rollback": 11,
+        "task": 1,
+        "site": {
+          "path": "library/modules/lending/infrastructure/postgres.py",
+          "line": 64,
+          "function": "Repository.protect"
+        },
+        "operation": "issue",
+        "owner": "Lending",
+        "attempt": {
+          "reader": "ada",
+          "key": "one",
+          "copy_id": "book"
+        }
+      },
+      {
+        "dispatch": 5,
+        "session": "6b302582.b3d7",
+        "pid": 46039,
+        "line": 9,
+        "vxid": "2/2",
+        "xid": 764,
+        "rollback": 11,
+        "task": 1,
+        "site": {
+          "path": "library/modules/lending/infrastructure/postgres.py",
+          "line": 65,
+          "function": "Repository.protect"
+        },
+        "operation": "issue",
+        "owner": "Lending",
+        "attempt": {
+          "reader": "ada",
+          "key": "one",
+          "copy_id": "book"
+        }
+      },
+      {
+        "dispatch": 6,
+        "session": "6b302582.b3d7",
+        "pid": 46039,
+        "line": 11,
+        "vxid": "2/2",
+        "xid": 764,
+        "rollback": 11,
+        "task": 1,
+        "site": {
+          "path": "library/modules/lending/infrastructure/postgres.py",
+          "line": 68,
+          "function": "Repository.protect"
+        },
+        "operation": "issue",
+        "owner": "Lending",
+        "attempt": {
+          "reader": "ada",
+          "key": "one",
+          "copy_id": "book"
+        }
+      },
+      {
+        "dispatch": 18,
+        "session": "6b302582.b3d8",
+        "pid": 46040,
+        "line": 5,
+        "vxid": "3/2",
+        "xid": 766,
+        "rollback": 11,
+        "task": 3,
+        "site": {
+          "path": "library/modules/lending/infrastructure/postgres.py",
+          "line": 64,
+          "function": "Repository.protect"
+        },
+        "operation": "issue",
+        "owner": "Lending",
+        "attempt": {
+          "reader": "ada",
+          "key": "two",
+          "copy_id": "book"
+        }
+      },
+      {
+        "dispatch": 19,
+        "session": "6b302582.b3d8",
+        "pid": 46040,
+        "line": 9,
+        "vxid": "3/2",
+        "xid": 766,
+        "rollback": 11,
+        "task": 3,
+        "site": {
+          "path": "library/modules/lending/infrastructure/postgres.py",
+          "line": 65,
+          "function": "Repository.protect"
+        },
+        "operation": "issue",
+        "owner": "Lending",
+        "attempt": {
+          "reader": "ada",
+          "key": "two",
+          "copy_id": "book"
+        }
+      },
+      {
+        "dispatch": 20,
+        "session": "6b302582.b3d8",
+        "pid": 46040,
+        "line": 11,
+        "vxid": "3/2",
+        "xid": 766,
+        "rollback": 11,
+        "task": 3,
+        "site": {
+          "path": "library/modules/lending/infrastructure/postgres.py",
+          "line": 68,
+          "function": "Repository.protect"
+        },
+        "operation": "issue",
+        "owner": "Lending",
+        "attempt": {
+          "reader": "ada",
+          "key": "two",
+          "copy_id": "book"
+        }
+      }
+    ]
+  },
+  "escape-drop": {
+    "exit": 2,
+    "gaps": [
+      "6b302582.b3d6: unmatched dispatch count",
+      "Lending.issue: missing or reordered dispatch"
+    ],
+    "violations": [
+      "multiple application sessions: 6b302582.b3d6, 6b302582.b3d7, 6b302582.b3d8"
+    ],
+    "links": []
+  },
+  "escape-server": {
+    "exit": 2,
+    "gaps": [
+      "6b302582.b3d6: incomplete server stream at line 28"
+    ],
+    "violations": [
+      "multiple application sessions: 6b302582.b3d6, 6b302582.b3d7, 6b302582.b3d8"
+    ],
+    "links": []
+  },
+  "escape-ambiguous": {
+    "exit": 2,
+    "gaps": [
+      "Lending.issue: ambiguous or missing source site"
+    ],
+    "violations": [
+      "multiple application sessions: 6b302582.b3d6, 6b302582.b3d7, 6b302582.b3d8"
+    ],
+    "links": []
+  },
+  "escape-task": {
+    "exit": 2,
+    "gaps": [
+      "Lending.issue: scoped task"
+    ],
+    "violations": [
+      "multiple application sessions: 6b302582.b3d6, 6b302582.b3d7, 6b302582.b3d8"
+    ],
+    "links": []
+  },
+  "escape-bind": {
+    "exit": 2,
+    "gaps": [
+      "6b302582.b3d6: SQL or parameters line 9",
+      "Lending.issue: attempt, generated values or staged effects"
+    ],
+    "violations": [
+      "multiple application sessions: 6b302582.b3d6, 6b302582.b3d7, 6b302582.b3d8"
+    ],
+    "links": []
+  },
+  "escape-observer": {
+    "exit": 2,
+    "gaps": [
+      "observer: 'after'",
+      "session inventory differs from dispatches",
+      "unexpected session 6b302582.b3da",
+      "6b302582.b3da: unmatched dispatch count"
+    ],
+    "violations": [
+      "multiple application sessions: 6b302582.b3d6, 6b302582.b3d7, 6b302582.b3d8"
+    ],
+    "links": []
+  },
+  "blind": {
+    "rawSha256": "0cb80b9f20e557ef29e764d2a8458bb0e7e916fe22731810f0fe491de837cf88",
+    "run": "cd68ea6c-305d-4696-b093-12621c4929d1",
+    "exit": 2,
+    "gaps": [
+      "session inventory differs from dispatches",
+      "6b302584.b40d: unmatched dispatch count",
+      "6b302584.b40e: unmatched dispatch count",
+      "Lending.issue: call order"
+    ],
+    "violations": [
+      "multiple application sessions: 6b302584.b40c, 6b302584.b40d, 6b302584.b40e"
+    ],
+    "links": []
+  }
+}
