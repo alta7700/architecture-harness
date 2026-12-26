@@ -54,3 +54,31 @@ violation 468
 repeat 116
 escape 148
 ```
+
+## Stage 2 handoff
+
+The implementation starts at face0eec4dd3edfbe62b6cdb6b7563f2198827a5. The common verification revision is 2d28cb0c47071b8f441666f15e7fd286d8d3ae9f. A clean clone at that revision passed the complete Python commands above including all 1,092 position checks, Ruff and OpenSpec strict validation. See [Node compatibility](compatibility.md) for the separate 68-test comparison per installation, remote prerequisites, transport limits and paths still unqualified. The [stage authorization](../../openspec/changes/add-python-library-profile/approval.md) reserves the next stage for a separate session after independent review.
+
+For one replay from the current revision, set DOCKER_CONTEXT and DOCKER_ENDPOINT for the authorized remote SSH engine before running these commands. The Node matrix reconstructs its two clean checkouts and checks the target before using Docker. Use a short temporary path.
+
+```bash
+set -euo pipefail
+export PATH="/opt/homebrew/bin:$PATH"
+work=$(mktemp -d /private/tmp/ah2.XXXXXXXX)
+git clone -q --no-hardlinks . "$work/repo"
+cd "$work/repo"
+git rev-parse HEAD
+git diff --check face0eec4dd3edfbe62b6cdb6b7563f2198827a5 HEAD
+CHECKER="$work/checker"
+node profiles/python/install.mjs "$CHECKER"
+node profiles/python/fixtures.mjs "$CHECKER" | diff -u profiles/python/evidence/payload.txt -
+node profiles/python/installation-controls.mjs "$CHECKER"
+profiles/python/review-controls "$CHECKER"
+kit="$CHECKER/python"
+"$kit/.venv/bin/python" -B "$kit/worker/probe.py" replay "$kit/first-loan.bundle" "$kit/observation"
+"$kit/.venv/bin/python" -B "$kit/worker/probe.py" capture "$kit/first-loan.bundle" "$work/fresh"
+profiles/python/node-matrix "$work/matrix"
+diff -u profiles/python/evidence/node.txt "$work/matrix/candidate.txt"
+openspec validate --all --strict
+test -z "$(git status --porcelain)"
+```

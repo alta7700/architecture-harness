@@ -18,7 +18,7 @@ This proposal awaits independent design review and explicit maintainer approval 
 - [x] 2.1 Correlate asyncpg dispatches with isolated PostgreSQL records and a separate read-only observer. Test repeated SQL from different sites on a reused connection, an attributed rollback, a dropped event and a hidden second connection with unchanged final state. Stop qualification if required attribution remains unresolved.
 - [x] 2.2 Define and document the versioned payload and failure mapping in the installed checker. Replay positive, violation, missing, mixed and unsupported-version fixtures. Verify exits 0, 1, 2, 2 and 2 respectively, retaining raw digests and every proved finding.
 - [x] 2.3 Package the locked Python worker separately from accepted Node dependencies. Verify clean installation from the pinned kit, detection of an altered worker and an explicit gap for a missing required runtime.
-- [ ] 2.4 Reproduce historical Node 0.4.2 verification without Python. Compare ownership, contract, UoW, lock and receipt controls against the candidate checker. Document the compatibility matrix and any unqualified paths.
+- [x] 2.4 Reproduce historical Node 0.4.2 verification without Python. Compare ownership, contract, UoW, lock and receipt controls against the candidate checker. Document the compatibility matrix and any unqualified paths.
 
 ## 3. Discover project boundaries and public operations
 
