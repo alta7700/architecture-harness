@@ -9,6 +9,7 @@ import { verifyInstallation } from '../node_modules/architecture-harness/dist/dr
 import { verify, sha } from '../python/integrity.mjs';
 import { profile, reference, resolvePython } from './policy.mjs';
 
+import { guard, entry, initial } from './migrations.mjs';
 import { contracts } from './contracts.mjs';
 import { measure, assess } from './budgets.mjs';
 import { boundaries } from './boundaries.mjs';
@@ -170,6 +171,17 @@ function discover() {
     const plan = { input, change, command, execution: randomUUID(), tools: installation(),
       reference, operation: 'POST /loans', variants: ['normal','preview'] };
     const backend = evidence.backend = { version: 1, plan };
+    if ([base, head].some(tree => [...tree.entries.keys()].some(p =>
+      p.startsWith('src/library/') || p.startsWith('db/')))) {
+      try {
+        backend.migrations = guard('architecture', base, head,
+          [entry(initial, plan.tools.manifest.fixture[initial])], [], proof => proof);
+      } catch (error) {
+        findings.push({ rule:'GOV-01', severity:'error', id:'GOV-01:migrations',
+          location:'db/migrations', reason:error.message });
+        throw Error('Stopped before composition and candidate execution');
+      }
+    }
     scratch = mkdtempSync('/private/tmp/ah-discovery-');
     const before = backend.base = snapshot(base, 'base', scratch, plan, gaps);
     const after = backend.head = base.commit === head.commit ? before : snapshot(head, 'head', scratch, plan, gaps);
