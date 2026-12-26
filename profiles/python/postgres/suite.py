@@ -50,6 +50,25 @@ async def suite(db, plan, checks):
             result["gaps"].append(f"{name}: capture failed ({type(err).__name__})")
             return result
     result = verdict(plan, checks, trials, raw)
+    result["diagnostics"] = {
+        name: {
+            "wait": trial.get("wait"),
+            "requests": [
+                {
+                    "operation": item["http"]["operation"],
+                    "statements": sum(
+                        e["stage"] == "work" for e in item["trace"]["events"]
+                    ),
+                    "transactions": sum(
+                        e["sql"].startswith("BEGIN") for e in item["trace"]["events"]
+                    ),
+                    "externalInside": int("external" in item),
+                }
+                for item in trial["calls"]
+            ],
+        }
+        for name, trial in raw.items()
+    }
     controls = result["controls"] = {}
     if not result["exit"]:
         for label, edit in [

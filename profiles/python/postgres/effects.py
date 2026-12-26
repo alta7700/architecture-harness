@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 
 import asyncpg
+from inventory import INTENT
 from reconcile import require
 from schema import TABLES, bind, catalog, identity
 from source import extract
@@ -232,6 +233,22 @@ GRANT UPDATE,INSERT ON ALL TABLES IN SCHEMA lending TO borrower;
             method = link["site"]["function"].split(".")[-1]
             link["referencePredicate"] = (method, shape(trees)) in approved
             await resolve(c, link, trees, schema, result)
+            if plan["scope"] == "service":
+                intent = next(
+                    (x for x in INTENT.values() if x["operation"] == link["operation"]),
+                    None,
+                )
+                for effect in link["effects"]:
+                    if (
+                        not intent
+                        or effect["action"]
+                        not in intent["access"].get(effect["target"], [])
+                        or link["actor"] != effect["owner"]
+                        or (intent is INTENT["list"] and effect["lock"])
+                    ):
+                        result["violations"].append(
+                            f"unpermitted access {link['operation']} {link['actor']} {effect['action']} {effect['target']}"
+                        )
         return result
     finally:
         await c.close()

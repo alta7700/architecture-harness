@@ -200,6 +200,7 @@ async def service(db, values, mode="normal", gate=None, activity=None):
                 *([json.dumps(activity)] if activity is not None else []),
                 cwd=root,
                 pass_fds=(sock.fileno(),),
+                stdin=asyncio.subprocess.PIPE,
                 stdout=asyncio.subprocess.PIPE,
                 env={"DATABASE_URL": db.url("borrower", port)},
             )
@@ -209,7 +210,19 @@ async def service(db, values, mode="normal", gate=None, activity=None):
             async def invoke():
                 if gate:
                     await gate.wait()
-                result["http"] = await http(web, values, mode == "http")
+
+                async def respond():
+                    item = json.loads(await child.stdout.readline())
+                    result["external"] = dict(item, observed=time.monotonic_ns())
+                    child.stdin.write(b"unavailable\n")
+                    await child.stdin.drain()
+
+                if mode == "responder":
+                    result["http"], _ = await asyncio.gather(
+                        http(web, values), respond()
+                    )
+                else:
+                    result["http"] = await http(web, values, mode == "http")
                 result["trace"] = json.loads(await child.stdout.readline())
                 return result
 

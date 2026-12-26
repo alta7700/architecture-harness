@@ -220,7 +220,18 @@ def verify(name, raw, case, checks, result):
     prove(labels == [r["copy_id"] for r in items], result, "label request")
     if len(actions) > 5:
         prove(False, result, "per-row Catalog lookup")
+    external = item.get("external")
+    require(bool(external) == (name == "responder"), "missing or unexpected responder")
+    if external:
+        require(
+            external["pid"] == pid
+            and external["task"] == trace["task"]
+            and events[2]["done"] < external["observed"] < stream["requested"]
+            and trace["reply"] == "unavailable",
+            "external call outside transaction",
+        )
     result["diagnostics"][name] = {
+        "externalInside": int(bool(external)),
         "operation": LIST,
         "statements": len(actions) - 2,
         "transactions": 1,
@@ -240,6 +251,7 @@ async def reads(db, checks):
     result = {"links": [], "raw": {}, "gaps": [], "violations": [], "diagnostics": {}}
     actors = ["ada", "ben"] * 5 + ["ben", "ben"]
     cases = {"one": ("ada", 0, 20), "twenty": ("ada", 0, 20), "anonymous": ("", 0, 3)}
+    cases["responder"] = ("ada", 0, 3)
     cases.update(
         {
             f"{reader}-{offset}": (reader, offset, 3)
@@ -263,6 +275,7 @@ async def reads(db, checks):
         item = await call(
             db,
             values(*case),
+            mode="responder" if name == "responder" else "normal",
             activity=[r["returned_at"] for r in before["rows"]["loans"]],
         )
         after = observe(db)

@@ -85,6 +85,13 @@ def intercept(method):
             else result,
             done=time.monotonic_ns(),
         )
+        if fault == "responder" and method == "fetchval":
+            # A test-only dependency reached over a pipe, with the DB transaction live.
+            print(
+                json.dumps({"pid": event["pid"], "task": task(), "request": "label"}),
+                flush=True,
+            )
+            trace["reply"] = sys.stdin.readline().strip()
         if stage == "work":
             for prefix, label in [
                 ("INSERT INTO lending.attempts", "claim"),
