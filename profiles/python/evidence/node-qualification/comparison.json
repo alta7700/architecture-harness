@@ -1,0 +1,48 @@
+{
+  "historical": {
+    "revision": "9bb0ac35b50c1d6792b3b64b05e4d79e3b39f2a4",
+    "rawTapSha256": "3c18461f9c77c23e66a70b3dc18899dff021aca601a95fd10febb4bb08d8cba9",
+    "normalized": "5697cbd0c9733cc9db7ef91ed3592ec0dc456cbd324415cfdf666229554c0409",
+    "counts": [
+      6,
+      8,
+      15,
+      4
+    ],
+    "files": {
+      "architecture": "171cd503617a813def92c33b54f8177bfdfd56d36d86ac1b19735f45ba92ccfe",
+      "application": "0fb2c7898311687261da6482d0cbe88e95c89953483283109d5105d962638e18",
+      "joined": "59e29e0f315c777b9c5be71b0cf869c83fcfbf4fec71375b534fa8057ec6cfbd"
+    }
+  },
+  "candidate": {
+    "revision": "b0bf2d589c8029ada35acdfbcb769b0a4753bbb1",
+    "rawTapSha256": "b60e51263e58a6e754448950b2a1884818971cc19e8b50d5e003c92cfe987961",
+    "normalized": "5697cbd0c9733cc9db7ef91ed3592ec0dc456cbd324415cfdf666229554c0409",
+    "counts": [
+      6,
+      8,
+      15,
+      4
+    ],
+    "files": {
+      "architecture": "171cd503617a813def92c33b54f8177bfdfd56d36d86ac1b19735f45ba92ccfe",
+      "application": "0fb2c7898311687261da6482d0cbe88e95c89953483283109d5105d962638e18",
+      "joined": "59e29e0f315c777b9c5be71b0cf869c83fcfbf4fec71375b534fa8057ec6cfbd"
+    }
+  },
+  "head": "f25262d87ecac2692248240f6a9e37972f74260a",
+  "tree": "8c4f718d502ea1c3a63c13e219ae3725512dc504",
+  "policy": "6f706b339ec1e5e656b425c26d6ff50d5c0cea70c70503043bb23011e1661611",
+  "exits": {
+    "install": 0,
+    "architecture-schema": 0,
+    "architecture": 0,
+    "application-schema": 0,
+    "application": 0,
+    "join": 0,
+    "wrong-head": 2,
+    "wrong-policy": 2,
+    "wrong-digest": 2
+  }
+}

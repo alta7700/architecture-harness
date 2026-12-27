@@ -2,6 +2,8 @@
 
 [Start with the independent qualification guide](integrated/README.md) for the supported scope, project history, exact inputs, clean installation, local and Git receive checks and evidence. This opt-in candidate awaits separate Harness review and acceptance.
 
+The [stage 7 review guide](evidence/qualification.md) connects both Python runs to the separate Node 0.4.2 comparison, unchanged project checks, join and reproduction commands.
+
 ## Stage 2 · Python observation kit
 
 [Adopted stage 5 project and replay](../../examples/python-library-history/adopted.md) · [Evidence](evidence/adopted.md)

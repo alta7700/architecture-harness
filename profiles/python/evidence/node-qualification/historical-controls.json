@@ -1,0 +1,374 @@
+{
+  "ownership": [
+    {
+      "name": "a-different-ledger-value-leaves-a-gap-even-with-matching-migration-bytes-1.json",
+      "exit": 2,
+      "blocking": [],
+      "gaps": [
+        {
+          "reason": "Applied migrations differ from the accepted history"
+        }
+      ]
+    },
+    {
+      "name": "a-live-unclassified-trigger-on-a-permitted-table-leaves-an-ownership-gap-1.json",
+      "exit": 2,
+      "blocking": [],
+      "gaps": [
+        {
+          "reason": "Live PostgreSQL schema differs from the accepted inventory"
+        },
+        {
+          "actor": "Storage",
+          "table": "storage.bins",
+          "reason": "Unclassified PostgreSQL action record_change (trigger)"
+        }
+      ]
+    },
+    {
+      "name": "an-unclassified-read-policy-produces-a-located-coverage-gap-1.json",
+      "exit": 2,
+      "blocking": [],
+      "gaps": [
+        {
+          "reason": "Unclassified read-side effects on catalog.titles"
+        }
+      ]
+    },
+    {
+      "name": "both-sides-of-a-disposable-ownership-reassignment-use-the-changed-binding-1.json",
+      "exit": 0,
+      "blocking": [],
+      "gaps": []
+    },
+    {
+      "name": "both-sides-of-a-disposable-ownership-reassignment-use-the-changed-binding-2.json",
+      "exit": 1,
+      "blocking": [
+        {
+          "owner": "Catalog",
+          "actor": "Storage",
+          "table": "storage.bins"
+        }
+      ],
+      "gaps": []
+    },
+    {
+      "name": "changed-migration-bytes-leave-a-gap-even-with-a-matching-database-ledger-1.json",
+      "exit": 2,
+      "blocking": [],
+      "gaps": [
+        {
+          "reason": "Migration source differs from the accepted revision"
+        }
+      ]
+    },
+    {
+      "name": "each-business-dataset-has-an-owning-context-even-without-a-current-writer-1.json",
+      "exit": 2,
+      "blocking": [],
+      "gaps": [
+        {
+          "reason": "Dataset lacks a unique bound context"
+        }
+      ]
+    },
+    {
+      "name": "finite-sql-choices-known-foreign-effects-and-incomplete-sites-preserve-their-own-evidence-1.json",
+      "exit": 0,
+      "blocking": [],
+      "gaps": []
+    },
+    {
+      "name": "finite-sql-choices-known-foreign-effects-and-incomplete-sites-preserve-their-own-evidence-2.json",
+      "exit": 2,
+      "blocking": [
+        {
+          "owner": "Storage",
+          "actor": "Catalog",
+          "table": "storage.bins"
+        }
+      ],
+      "gaps": [
+        {
+          "actor": "Catalog",
+          "reason": "Unbounded SQL at query call"
+        }
+      ]
+    },
+    {
+      "name": "the-originating-writer-owns-every-target-of-a-live-foreign-key-cascade-1.json",
+      "exit": 2,
+      "blocking": [
+        {
+          "owner": "Catalog",
+          "actor": "Storage",
+          "table": "catalog.titles"
+        }
+      ],
+      "gaps": [
+        {
+          "actor": "Storage",
+          "table": "catalog.titles",
+          "reason": "Missing or unsupported live relation catalog.titles"
+        }
+      ]
+    },
+    {
+      "name": "the-owner-can-write-with-matching-source-schema-and-applied-history-1.json",
+      "exit": 0,
+      "blocking": [],
+      "gaps": []
+    },
+    {
+      "name": "the-same-statement-from-catalog-has-a-confirmed-owner-violation-1.json",
+      "exit": 1,
+      "blocking": [
+        {
+          "owner": "Storage",
+          "actor": "Catalog",
+          "table": "storage.bins"
+        }
+      ],
+      "gaps": []
+    }
+  ],
+  "contracts": [
+    {
+      "name": "accepted-baseline.json",
+      "exit": 0,
+      "blocking": [],
+      "gaps": []
+    },
+    {
+      "name": "additive-route.json",
+      "exit": 0,
+      "blocking": [],
+      "gaps": []
+    },
+    {
+      "name": "approved-move-response.json",
+      "exit": "direct",
+      "blocking": [],
+      "gaps": []
+    },
+    {
+      "name": "computed-prefix.json",
+      "exit": 2,
+      "blocking": [],
+      "gaps": [
+        {
+          "reason": "Unresolved mounted router prefix"
+        },
+        {
+          "reason": "Rendered operation missing from registration inventory"
+        },
+        {
+          "reason": "Rendered operation missing from registration inventory"
+        },
+        {
+          "reason": "Rendered operation missing from registration inventory"
+        }
+      ]
+    },
+    {
+      "name": "dropped-409.json",
+      "exit": "direct",
+      "blocking": [
+        {
+          "reason": "Missing or changed public response guarantee"
+        }
+      ],
+      "gaps": []
+    },
+    {
+      "name": "omitted-mounted-operation.json",
+      "exit": 2,
+      "blocking": [],
+      "gaps": [
+        {
+          "reason": "Registered operation missing from rendered contract: GET /missing-from-document"
+        }
+      ]
+    },
+    {
+      "name": "unresolved-reference.json",
+      "exit": "direct",
+      "blocking": [],
+      "gaps": [
+        {
+          "reason": "Unresolved reference #/components/schemas/Absent"
+        }
+      ]
+    },
+    {
+      "name": "unused-guarantee.json",
+      "exit": 1,
+      "blocking": [
+        {
+          "reason": "Missing or changed public response guarantee"
+        }
+      ],
+      "gaps": []
+    },
+    {
+      "name": "used-field-rename.json",
+      "exit": 1,
+      "blocking": [
+        {
+          "reason": "Missing or changed public response guarantee"
+        },
+        {
+          "reason": "Stale generated OpenAPI"
+        },
+        {
+          "reason": "Stale generated client"
+        },
+        {
+          "reason": "Client fails against fresh types: apps/web/src/Intake.tsx(48,25): error TS2339: Property 'shelfId' does not exist on type '{ copyId: string; bookId: string; placedShelfId: string; }'.\n"
+        }
+      ],
+      "gaps": []
+    },
+    {
+      "name": "wider-409.json",
+      "exit": "direct",
+      "blocking": [
+        {
+          "reason": "Missing or changed public response guarantee"
+        }
+      ],
+      "gaps": []
+    }
+  ],
+  "transactions": [
+    {
+      "name": "bound-command.json",
+      "exit": 0,
+      "blocking": [],
+      "gaps": []
+    },
+    {
+      "name": "early-commit-and-unresolved-session.json",
+      "exit": 2,
+      "blocking": [
+        {
+          "reason": "Storage.acceptCopy changed the active PostgreSQL transaction within the application callback"
+        },
+        {
+          "reason": "Storage.acceptCopy changed the active PostgreSQL transaction within the application callback"
+        },
+        {
+          "reason": "Storage.acceptCopy wrote outside the active transaction during rollback"
+        }
+      ],
+      "gaps": [
+        {
+          "reason": "Unresolved persistence participant: Unresolved SQL session in a second writer"
+        }
+      ]
+    },
+    {
+      "name": "early-commit.json",
+      "exit": 1,
+      "blocking": [
+        {
+          "reason": "Storage.acceptCopy changed the active PostgreSQL transaction within the application callback"
+        },
+        {
+          "reason": "Storage.acceptCopy changed the active PostgreSQL transaction within the application callback"
+        },
+        {
+          "reason": "Storage.acceptCopy wrote outside the active transaction during rollback"
+        }
+      ],
+      "gaps": []
+    },
+    {
+      "name": "foreign-key-lock-timeout.json",
+      "exit": 2,
+      "blocking": [],
+      "gaps": [
+        {
+          "reason": "Transaction worker unavailable: undefined,\n  hint: undefined,\n  position: undefined,\n  internalPosition: undefined,\n  internalQuery: undefined,\n  where: 'while locking tuple (0,2) in relation \"shelves\"\\n' +\n    'SQL statement \"SELECT 1 FROM ONLY \"storage\".\"shelves\" x WHERE \"shelf_id\" OPERATOR(pg_catalog.=) $1 FOR KEY SHARE OF x\"',\n  schema: undefined,\n  table: undefined,\n  column: undefined,\n  dataType: undefined,\n  constraint: undefined,\n  file: 'postgres.c',\n  line: '3441',\n  routine: 'ProcessInterrupts'\n}\n\nNode.js v24.18.0\n"
+        }
+      ]
+    },
+    {
+      "name": "retained-repository.json",
+      "exit": 1,
+      "blocking": [
+        {
+          "reason": "Storage.acceptCopy retained a usable repository after the application callback"
+        }
+      ],
+      "gaps": []
+    },
+    {
+      "name": "second-connection.json",
+      "exit": 1,
+      "blocking": [
+        {
+          "reason": "Storage.acceptCopy wrote outside the active transaction during rollback"
+        }
+      ],
+      "gaps": []
+    },
+    {
+      "name": "transaction-replaced-before-insert.json",
+      "exit": 1,
+      "blocking": [
+        {
+          "reason": "Storage.acceptCopy changed the active PostgreSQL transaction within the application callback"
+        },
+        {
+          "reason": "Storage.acceptCopy changed the active PostgreSQL transaction within the application callback"
+        }
+      ],
+      "gaps": []
+    },
+    {
+      "name": "type-only-factory.json",
+      "exit": 2,
+      "blocking": [],
+      "gaps": [
+        {
+          "reason": "Unobserved bound useCase in the production command"
+        }
+      ]
+    },
+    {
+      "name": "unobserved-second-write-site.json",
+      "exit": 2,
+      "blocking": [],
+      "gaps": [
+        {
+          "reason": "Storage.acceptCopy has a write without an observed scoped session"
+        }
+      ]
+    },
+    {
+      "name": "unresolved-session.json",
+      "exit": 2,
+      "blocking": [],
+      "gaps": [
+        {
+          "reason": "Unresolved persistence participant: Unresolved SQL session in a second writer"
+        }
+      ]
+    },
+    {
+      "name": "unused-factory.json",
+      "exit": 2,
+      "blocking": [],
+      "gaps": [
+        {
+          "reason": "Bound useCase cannot be traced from the public command factory"
+        },
+        {
+          "reason": "Unobserved bound useCase in the production command"
+        }
+      ]
+    }
+  ]
+}

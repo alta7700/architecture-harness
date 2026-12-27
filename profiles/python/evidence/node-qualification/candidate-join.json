@@ -1,0 +1,170 @@
+{
+  "revision": "b0bf2d589c8029ada35acdfbcb769b0a4753bbb1",
+  "files": {
+    "architecture": "171cd503617a813def92c33b54f8177bfdfd56d36d86ac1b19735f45ba92ccfe",
+    "application": "0fb2c7898311687261da6482d0cbe88e95c89953483283109d5105d962638e18",
+    "joined": "59e29e0f315c777b9c5be71b0cf869c83fcfbf4fec71375b534fa8057ec6cfbd"
+  },
+  "stable": {
+    "head": "f25262d87ecac2692248240f6a9e37972f74260a",
+    "tree": "8c4f718d502ea1c3a63c13e219ae3725512dc504",
+    "runner": {
+      "producer": {
+        "repository": "alta7700/architecture-harness",
+        "revision": "3d5f59fa27e9fe187edb179f1b20211323046a28"
+      },
+      "packageSha256": "af1d26915ec8e0a240746d298a0273a4fc9a9185434d77b6cebe05a6c85dff9c",
+      "toolPackageSha256": "3c81bcbc20ae1faee713f1a7ecaec0a416fb85c8a25f6e5a4e7897004fbfa808",
+      "installedSha256": "44cfc88304a0c57f88802653b7d14048ac2d24c9c645cfce2f6906e1d54c15ff"
+    },
+    "toolchain": {
+      "contentSha256": "f19f434605a90bf4b222f4f5fc2a3892a41f972fe6b1d127d1ef2919e5944568",
+      "lockSha256": "231bdb2b56c218efdb12f4ef54b80ec883ec3b0b3280e9f32348f1b9f6063ae3"
+    },
+    "archives": {
+      "architecture-harness-0.4.2.tgz": "af1d26915ec8e0a240746d298a0273a4fc9a9185434d77b6cebe05a6c85dff9c",
+      "architecture-harness-greenfield-tools-0.4.2.tgz": "3c81bcbc20ae1faee713f1a7ecaec0a416fb85c8a25f6e5a4e7897004fbfa808"
+    },
+    "input": {
+      "baseCommit": "f25262d87ecac2692248240f6a9e37972f74260a",
+      "headCommit": "f25262d87ecac2692248240f6a9e37972f74260a",
+      "baseTree": "8c4f718d502ea1c3a63c13e219ae3725512dc504",
+      "headTree": "8c4f718d502ea1c3a63c13e219ae3725512dc504",
+      "effectivePolicySha256": "6f706b339ec1e5e656b425c26d6ff50d5c0cea70c70503043bb23011e1661611",
+      "lockBlob": "bf633a134f6fa58787065f3fbb83bd91196c2765",
+      "profile": "greenfield-typescript@0.1.0"
+    },
+    "coverage": [
+      {
+        "check": "module-graph",
+        "scope": "project",
+        "rule": "DEP-01",
+        "count": 30,
+        "sha256": "a982a5ff8a39cfc89a939cc39bee297e6b51bc7be359e0a35bfc3c0da48468df"
+      },
+      {
+        "check": "module-budgets",
+        "scope": "apps/api/src",
+        "rule": "BUD-01",
+        "count": 22,
+        "sha256": "e4aca6d3c3800f8625cb60ca73c47c2debc5f2d656ccb515bfe0a4c88a500246"
+      },
+      {
+        "check": "module-budgets",
+        "scope": "apps/api/src/modules/catalog",
+        "rule": "BUD-01",
+        "count": 4,
+        "sha256": "8897bb2abc27dfaf4e23c84ef882eb9b85207abefee9cadced4b28c03b3b680c"
+      },
+      {
+        "check": "module-budgets",
+        "scope": "apps/api/src/modules/storage",
+        "rule": "BUD-01",
+        "count": 9,
+        "sha256": "60310ffe4410a0fd8dbf7dd33a10893f434a0a074098edc04a889ba0c9695b5d"
+      },
+      {
+        "check": "module-budgets",
+        "scope": "apps/web/src",
+        "rule": "BUD-01",
+        "count": 8,
+        "sha256": "57d77c468d5e1675e2f1577f23c7dfa2cd1b25c6de3a40e793a966890837ed70"
+      },
+      {
+        "check": "postgres-write-ownership",
+        "scope": "project",
+        "rule": "OWN-01",
+        "count": 30,
+        "sha256": "a982a5ff8a39cfc89a939cc39bee297e6b51bc7be359e0a35bfc3c0da48468df"
+      },
+      {
+        "check": "public-contracts",
+        "scope": "project",
+        "rule": "EVD-01",
+        "count": 30,
+        "sha256": "a982a5ff8a39cfc89a939cc39bee297e6b51bc7be359e0a35bfc3c0da48468df"
+      },
+      {
+        "check": "transaction-participation",
+        "scope": "project",
+        "rule": "UOW-01",
+        "count": 30,
+        "sha256": "a982a5ff8a39cfc89a939cc39bee297e6b51bc7be359e0a35bfc3c0da48468df"
+      },
+      {
+        "check": "lifecycle",
+        "scope": "project",
+        "rule": "APR-01",
+        "count": 30,
+        "sha256": "a982a5ff8a39cfc89a939cc39bee297e6b51bc7be359e0a35bfc3c0da48468df"
+      }
+    ],
+    "verdict": {
+      "exit": 0,
+      "status": "pass",
+      "blocking": [],
+      "warnings": [
+        "BUD-01:apps/web/src:max-function-cyclomatic-complexity"
+      ],
+      "incomplete": []
+    },
+    "tasks": [
+      {
+        "id": "library-checks:contract",
+        "status": "passed",
+        "exit": 0
+      }
+    ],
+    "nx": "24.1.1",
+    "exits": {
+      "install": 0,
+      "architecture-schema": 0,
+      "architecture": 0,
+      "application-schema": 0,
+      "application": 0,
+      "join": 0,
+      "wrong-head": 2,
+      "wrong-policy": 2,
+      "wrong-digest": 2
+    },
+    "joined": {
+      "base": "f25262d87ecac2692248240f6a9e37972f74260a",
+      "head": "f25262d87ecac2692248240f6a9e37972f74260a",
+      "policyOrigin": "8df8aaff60a678e536c56e7a12961e33c2c290a3",
+      "schemaSha256": "62d2ce79419d9e22cdbb5fcc734fa74db4d9fbf1df5736d29faef019c38d1269",
+      "migrationSha256": "6980a6a47c4ca7de7457d09c9e95d6351549021289f3b56cf349a173dc1eb3e5",
+      "effectivePolicySha256": "6f706b339ec1e5e656b425c26d6ff50d5c0cea70c70503043bb23011e1661611",
+      "transition": null,
+      "change": null,
+      "tree": "8c4f718d502ea1c3a63c13e219ae3725512dc504",
+      "mode": "full",
+      "targets": [
+        "library-checks:contract"
+      ],
+      "exit": 0
+    },
+    "controls": {
+      "wrong-head": {
+        "exit": 2,
+        "reason": "Application and Harness revision or policy mismatch",
+        "head": "8df8aaff60a678e536c56e7a12961e33c2c290a3",
+        "policy": "f25262d87ecac2692248240f6a9e37972f74260a",
+        "digest": "6f706b339ec1e5e656b425c26d6ff50d5c0cea70c70503043bb23011e1661611"
+      },
+      "wrong-policy": {
+        "exit": 2,
+        "reason": "Application and Harness revision or policy mismatch",
+        "head": "f25262d87ecac2692248240f6a9e37972f74260a",
+        "policy": "8df8aaff60a678e536c56e7a12961e33c2c290a3",
+        "digest": "6f706b339ec1e5e656b425c26d6ff50d5c0cea70c70503043bb23011e1661611"
+      },
+      "wrong-digest": {
+        "exit": 2,
+        "reason": "Schema decision, policy, submitted change or migration inputs differ from Git",
+        "head": "f25262d87ecac2692248240f6a9e37972f74260a",
+        "policy": "f25262d87ecac2692248240f6a9e37972f74260a",
+        "digest": "0000000000000000000000000000000000000000000000000000000000000000"
+      }
+    }
+  }
+}
