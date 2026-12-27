@@ -100,7 +100,9 @@ export function dependencyImage(manifests, run = new DockerRun()) {
       const iid = join(dir, 'image-id');
       run.docker(['build', '--progress=plain', '--iidfile', iid, context], undefined, 300000);
       if (!existsSync(iid)) throw Error('Docker build returned no image');
-      return imageId(readFileSync(iid, 'utf8').trim());
+      const ref = readFileSync(iid, 'utf8').trim();
+      if (ref !== imageId(ref)) throw Error('Changed dependency image');
+      return ref;
     });
     if (cache) atomic(cache, { key, id });
     return id;

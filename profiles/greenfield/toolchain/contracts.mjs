@@ -52,6 +52,8 @@ const schemaKeys = new Set([
 function schema(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value) || typeof value.type !== 'string')
     throw Error('Unsupported or absent schema type');
+  if (!['object', 'array', 'string', 'integer', 'number', 'boolean', 'null'].includes(value.type))
+    throw Error('Unsupported schema type ' + value.type);
   const unknown = Object.keys(value).filter((k) => !schemaKeys.has(k));
   if (unknown.length) throw Error('Unsupported schema keywords: ' + unknown.join(', '));
   for (const key of ['minItems', 'maxItems']) {
@@ -84,7 +86,7 @@ function operations(doc, gaps) {
   if (doc.openapi !== '3.1.0' || !doc.paths) throw Error('Unsupported OpenAPI input');
   const result = new Map();
   for (const [path, methods] of Object.entries(doc.paths)) {
-    if (!methods || typeof methods !== 'object' || Array.isArray(methods)) {
+    if (!methods || typeof methods !== 'object' || Array.isArray(methods) || Object.hasOwn(methods, '$ref')) {
       gaps.push({ location: path, reason: 'Invalid OpenAPI path item' });
       for (const verb of verbs) result.set(verb.toUpperCase() + ' ' + path, null);
       continue;

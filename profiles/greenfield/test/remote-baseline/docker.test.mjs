@@ -277,3 +277,31 @@ test('a lost worker invokes parent cleanup under its own run identity', async (t
     else process.env.HARNESS_GREENFIELD_TOOLS = prev;
   }
 });
+test('blank SQL, duplicate results and missing snapshot rows stay incomplete', async () => {
+  const { observationCount } = await import(new URL('transactions.mjs', root));
+  const { observationRows } = await import(new URL('persisted-receipt.mjs', root));
+  assert.equal(observationCount('0'), 0);
+  assert.equal(observationCount('1'), 1);
+  for (const raw of ['', ' ', '0\\n1', '0x1', '1.1', '9007199254740992'])
+    assert.throws(() => observationCount(raw));
+  const qs = [{ sql: 'select 1' }, { sql: 'select 2' }];
+  assert.throws(() => observationRows(() => '[[]]', qs));
+  assert.deepEqual(
+    observationRows(() => '[[],[{"id":2}]]', qs),
+    [[], [{ id: 2 }]]
+  );
+});
+test('a different ID on first inspection cannot seed a cache', (t) => {
+  const run = new DockerRun();
+  run.state = workspace(t);
+  run.raw = (args) => {
+    if (args[0] === 'info') return 'fake-engine';
+    if (args[0] === 'build') {
+      writeFileSync(args[args.indexOf('--iidfile') + 1], id);
+      return '';
+    }
+    if (args[0] === 'image') return 'sha256:' + '2'.repeat(64);
+    throw Error('unexpected command');
+  };
+  assert.throws(() => dependencyImage(manifests, run), /Changed dependency image/);
+});

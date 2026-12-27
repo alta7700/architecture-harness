@@ -105,7 +105,8 @@ export function routeInventory(files, binding) {
               ts.isPropertyAccessExpression(expr.expression) &&
               symbol(expr.expression.expression) === router
             ) {
-              registration(expr, expr.expression.name.text, prefix);
+              if (expr.expression.name.text === 'use') gap(expr, 'Unsupported router alias from middleware');
+              else registration(expr, expr.expression.name.text, prefix);
             } else {
               function referencesRouter(node) {
                 if (ts.isIdentifier(node) && symbol(node) === router) return true;

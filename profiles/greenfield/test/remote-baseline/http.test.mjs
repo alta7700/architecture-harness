@@ -251,3 +251,33 @@ test('unrelated gap retains violation', () => {
   assert.equal(r.blocking.length, 1);
   assert.ok(r.gaps.length);
 });
+test('a safe-looking query does not certify the surrounding envelope', async () => {
+  const header = 'declare const db:{query(s:string):void};declare function send(v: unknown):void;';
+  for (const body of [
+    "send({query:{from:'ok'}, nested:[db]});",
+    "const opaque:any=db; send({query:{from:'ok'}, ...opaque});",
+    "const nested: object=db; send({query:{from:'ok'}, nested});",
+    "const p={query:{from:'ok'}}; Reflect.set(p, 'query', (s:string)=>1); send(p);",
+    "const p={query:{from:'ok'}}; Object.defineProperty(p, 'query', {value:(s:string)=>1}); send(p);"
+  ])
+    assert.ok((await inspect(header + body)).gaps.length, body);
+});
+test('middleware return value cannot obscure another router registration', () => {
+  const source = server.replace(
+    "app.route('/v1'",
+    "const alias=app.use('*', async(c,next)=>{c.header('Cache-Control','none'); await next()}); const hidden=alias.get('/hidden',handle); app.route('/v1'"
+  );
+  assert.ok(inventory(source).gaps.length);
+});
+test('unsupported items and unresolved path items remain gaps without false removals', () => {
+  for (const type of ['', 'unsupported'])
+    assert.ok(compare(spec({ maxItems: 8, items: { type } })).gaps.length);
+  const r = compareContracts(
+    { openapi: '3.1.0', paths: { '/tasks': { $ref: '#/unresolved' } } },
+    spec(),
+    {},
+    { routes: [], gaps: [] }
+  );
+  assert.ok(r.gaps.length);
+  assert.deepEqual(r.blocking, []);
+});

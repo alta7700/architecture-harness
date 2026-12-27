@@ -61,14 +61,21 @@ export class DockerRun {
     return id;
   }
   docker(args, input, timeout = 90000) {
-    this.engine();
+    // Exec is addressed only to the exact full ID just returned by this daemon.
+    // Re-resolving a name would allow a different target after a context change.
+    if (args[0] !== 'exec' || !this.database || !args.includes(this.database)) this.engine();
     const budget = Math.min(timeout, this.deadline - Date.now());
     if (budget <= 0) throw Error('Docker worker deadline');
     if (args[0] === 'run') {
       this.started = true;
       args = ['run', '--label', this.label, ...args.slice(1)];
     }
-    return this.raw(args, input, budget, args[0] === 'build' ? 'dependency build' : args[0]);
+    const result = this.raw(args, input, budget, args[0] === 'build' ? 'dependency build' : args[0]);
+    if (args[0] === 'run' && args.includes('-d')) {
+      if (!/^[a-f0-9]{64}$/.test(result)) throw Error('Missing isolated database container identity');
+      this.database = result;
+    }
+    return result;
   }
   volume() {
     const name = 'harness-' + randomUUID();

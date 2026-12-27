@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import ts from 'typescript';
-import { httpQuery } from './http-values.mjs';
+import { argumentValues, httpQuery } from './http-values.mjs';
 import { sqlEffects } from './sql-effects.mjs';
 
 import { programFor, virtual } from './typescript-project.mjs';
@@ -30,7 +30,9 @@ function hasHandle(checker, node) {
 }
 
 function carriesHandle(checker, node) {
-  const pending = [checker.getTypeAtLocation(node)];
+  const {values, ambiguous} = argumentValues(checker, node);
+  if (ambiguous) return true;
+  const pending = Array.from(values, (value) => checker.getTypeAtLocation(value));
   const seen = new Set();
   while (pending.length) {
     const type = pending.pop();

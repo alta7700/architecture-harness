@@ -181,6 +181,28 @@ function schemaObject(checker, node) {
 export function httpQuery(checker, prop) {
   const d = prop.valueDeclaration;
   if (!d || !ts.isPropertyAssignment(d)) return false;
+  // Do not infer immutability from const. An escape of the containing object
+  // (including reflective mutation) invalidates its original initializer.
+  let current = d.parent;
+  while (
+    ts.isObjectLiteralExpression(current) ||
+    ts.isArrayLiteralExpression(current) ||
+    ts.isPropertyAssignment(current) ||
+    ts.isParenthesizedExpression(current)
+  )
+    current = current.parent;
+  if (ts.isVariableDeclaration(current)) {
+    if (!ts.isIdentifier(current.name) || !(current.parent.flags & ts.NodeFlags.Const)) return false;
+    let uses = 0;
+    if (
+      !safeReferences(
+        checker,
+        current.name,
+        (r) => ++uses === 1 && ts.isCallExpression(r.parent) && r.parent.arguments.includes(r)
+      )
+    )
+      return false;
+  }
   let v = d.initializer;
   if (ts.isCallExpression(v)) return schemaObject(checker, v);
   if (scalar(checker, v)) return true;
@@ -210,4 +232,52 @@ export function httpQuery(checker, prop) {
       );
     })
   );
+}
+// Virtual TS types can drop array elements, narrowed values and spreads.
+// Follow data expressions without treating a callback's body as its payload.
+export function argumentValues(checker, root) {
+  const values = new Set();
+  let opaqueSpread = false,
+    hasQuery = false;
+  function collect(n) {
+    if (!n || values.has(n)) return;
+    values.add(n);
+    if (ts.isIdentifier(n)) {
+      const symbol = ts.isShorthandPropertyAssignment(n.parent)
+        ? checker.getShorthandAssignmentValueSymbol(n.parent)
+        : checker.getSymbolAtLocation(n);
+      const d = symbol?.valueDeclaration;
+      if (d && ts.isVariableDeclaration(d)) collect(d.initializer);
+      return;
+    }
+    if (ts.isArrayLiteralExpression(n)) n.elements.forEach(collect);
+    if (ts.isObjectLiteralExpression(n))
+      for (const p of n.properties) {
+        if (p.name?.text === 'query') hasQuery = true;
+        if (ts.isPropertyAssignment(p)) collect(p.initializer);
+        else if (ts.isShorthandPropertyAssignment(p)) collect(p.name);
+        else if (ts.isSpreadAssignment(p)) collect(p);
+      }
+    if (ts.isSpreadAssignment(n) || ts.isSpreadElement(n)) {
+      const v = n.expression;
+      const init = ts.isIdentifier(v) ? constant(checker, v) : v;
+      if (!init || !(ts.isObjectLiteralExpression(init) || ts.isArrayLiteralExpression(init)))
+        opaqueSpread = true;
+      collect(v);
+    }
+    if (
+      ts.isParenthesizedExpression(n) ||
+      ts.isAsExpression(n) ||
+      ts.isTypeAssertionExpression(n) ||
+      ts.isSatisfiesExpression(n) ||
+      ts.isNonNullExpression(n)
+    )
+      collect(n.expression);
+    if (ts.isConditionalExpression(n)) {
+      collect(n.whenTrue);
+      collect(n.whenFalse);
+    }
+  }
+  collect(root);
+  return { values, ambiguous: opaqueSpread && hasQuery };
 }

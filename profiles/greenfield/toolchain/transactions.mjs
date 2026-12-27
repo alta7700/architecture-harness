@@ -1,4 +1,4 @@
-import { receiptSnapshot } from './persisted-receipt.mjs';
+import { observationRows, receiptSnapshot } from './persisted-receipt.mjs';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { setTimeout } from 'node:timers/promises';
 import { dependencyImage } from './container.mjs';
@@ -99,6 +99,11 @@ function commandSites(command, files, ownership, program) {
         gaps.push({ location: file, reason: 'Unresolved transaction participant for ' + target });
   }
   return { gaps, sites };
+}
+export function observationCount(value) {
+  if (!/^(?:0|[1-9][0-9]*)$/.test(value) || !Number.isSafeInteger(Number(value)))
+    throw Error('Missing or invalid PostgreSQL count');
+  return Number(value);
 }
 export function verifySingleModes(commands, observed) {
   const gaps = [];
@@ -278,11 +283,11 @@ export async function checkTransactions({
             inspection: await inspectCommand(command, recipe, scopedOwnership, publicEntries, files)
           };
           const catalog = fixtureEvidence.schema.catalog;
-          const read = () => Object.fromEntries(
-            Object.entries(recipe.shared.observations).map(([table, query]) => [
-              table, JSON.parse(observer("SELECT coalesce(json_agg(w),'[]') FROM (" + query + ') w'))
-            ])
-          );
+          const read = () => {
+            const queries = Object.entries(recipe.shared.observations).map(([table, sql]) => ({ table, sql }));
+            const rows = observationRows(observer, queries);
+            return Object.fromEntries(queries.map(({ table }, i) => [table, rows[i]]));
+          };
           const reset = () => sql(recipe.reset);
           const run = (request) => runWorker('./shared-transaction-worker.mjs', { command, recipe, ...request });
           sharedCommands.push(await verifyShared({
@@ -312,9 +317,9 @@ export async function checkTransactions({
       const initialViolations = blocking.length;
       for (const mode of ['success', 'rollback', 'late']) {
         sql(recipe.reset);
-        const before = Number(observer(recipe.observe));
+        const before = observationCount(observer(recipe.observe));
         const result = runWorker('./transaction-worker.mjs', { command, recipe, mode });
-        const after = Number(observer(recipe.observe));
+        const after = observationCount(observer(recipe.observe));
         const begin = result.statements.find((s) => s.command === 'BEGIN' && !s.inCallback);
         const participating = result.statements.filter((s) => s.inCallback);
         if (!begin?.transaction)
