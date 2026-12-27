@@ -43,7 +43,7 @@ This proposal awaits independent design review and explicit maintainer approval 
 - [x] 5.2 Check parameter and result metadata plus real decoded values. Catch swapped fields, nullability, cardinality and timestamp errors. Compare domain and projected activity on both sides of return using database fixtures.
 - [x] 5.3 Record per-operation statements and transactions for one and twenty loans, lock waits and controlled external calls during transactions. Detect a per-row lookup variant and document diagnostic interpretation without a timing gate.
 - [x] 5.4 Run identical seeded loan, refusal, race and recovery trials twice. Verify per-attempt provenance before comparison. Reject exchanged receipts, altered time, reassigned snapshots, SQL or participant substitution, equal totals with wrong actors and omitted observations.
-- [ ] 5.5 Wire the installed checker, application tasks and join into local and CI instructions. Test affected selection, full fallback and conflicting policy or revision inputs. Preserve mandatory coverage and the distinct unadopted result.
+- [x] 5.5 Wire the installed checker, application tasks and join into local and CI instructions. Test affected selection, full fallback and conflicting policy or revision inputs. Preserve mandatory coverage and the distinct unadopted result.
 - [ ] 5.6 Commit the complete starting service separately from proposed settings. Review the generated bindings and pin independently. Record actual project adoption before a feature candidate and verify the accepted base from a clean checkout.
 
 ## 6. Measure a return under existing ownership

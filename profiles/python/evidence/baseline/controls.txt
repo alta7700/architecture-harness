@@ -1,0 +1,118 @@
+Installed controls/jobs.mjs
+rehashed revision 2 [ 'Conflicting revision, policy or shared execution' ]
+rehashed policy 2 [ 'Conflicting revision, policy or shared execution' ]
+rehashed application 2 [
+  'Missing independent review and maintainer adoption at base',
+  'Missing application task',
+  'Wrong job verdict'
+]
+rehashed architecture 2 [
+  'Missing independent review and maintainer adoption at base',
+  'Missing required check',
+  'Wrong job verdict'
+]
+rehashed coverage 2 [
+  'Missing independent review and maintainer adoption at base',
+  'Missing required coverage python-discovery',
+  'Wrong job verdict'
+]
+rehashed raw 2 [
+  'Missing independent review and maintainer adoption at base',
+  'missing or extra command trial',
+  'missing trial abort',
+  'Wrong job verdict'
+]
+affected [ 'uv', 'ruff', 'ruff', 'mypy', 'python', 'pytest', 'scripts/check' ] 2 passed in 0.01s
+uncertain selection -> full
+project-only intent parsed with synthetic injected policy, untrusted proposal cannot grant access
+candidate change architecture blocked
+candidate change application blocked
+Explicit status controls
+absent blocked with status 2
+missing-application blocked with status 2
+wrong-join-status blocked with status 2
+wrong-application-status blocked with status 2
+unadopted blocked with status 2
+  incomplete: [ 'Missing independent review and maintainer adoption at base' ]
+Independent source mutations, read and projection controls
+Read trials 13
+swap ['decoded page mapping']
+null ['decoded page mapping']
+duplicate ['page cardinality']
+timestamp ['decoded page mapping']
+parameter ['prepared page']
+closed ['domain predicate']
+returned active ['page cardinality']
+page filter removed, rejected 1
+count filter removed, rejected 1
+moved source, 8 original and 3 newly attributed sites, unapproved access 1
+interrupted capture 2, retained [
+  'None lending src/library/modules/lending/infrastructure/postgres.py:55 foreign UPDATE catalog.titles'
+]
+application 2 permitted, 10 rejected before sentinel, discovery stopped before composition
+architecture 2 permitted, 10 rejected before sentinel, discovery stopped before composition
+Remote discovery, omitting machine identity and SSH control messages
+Remote PostgreSQL 18.7 (Debian 18.7-1.pgdg12+5)
+{
+  "exit": 2,
+  "status": "incomplete",
+  "blocking": [],
+  "warnings": [],
+  "incomplete": [
+    "Discovery only: full Python readiness is not qualified",
+    "Missing independent review and maintainer adoption at base"
+  ]
+}
+[
+  {
+    "operation": "POST /loans",
+    "owner": "lending",
+    "exposure": "published",
+    "exercised": 2,
+    "required": true,
+    "configurationOnly": false
+  },
+  {
+    "operation": "GET /loans",
+    "owner": "lending",
+    "exposure": "published",
+    "exercised": 2,
+    "required": true,
+    "configurationOnly": false
+  }
+]
+unadopted 2 dce6db45d26f9a5002d1888c6011805fdf2b3a87 03dbec6d50585a8bd01f811608983baa84efd5de
+candidate self-approval 2 with two blockers, symbolic revision 2
+swapped binding 201, original invoked, active unexercised 2 with blocker
+routes HTTP 201, tsc 0 findings 2 gaps 3
+No remaining run containers or volumes
+different response envelope {'exit': 1, 'blocking': ['Different verified outcome for reads'], 'incomplete': []}
+missing pending observation {'exit': 2, 'blocking': [], 'incomplete': ["abort: 'pending'"]}
+wrong count with missing pending observation {'exit': 2, 'blocking': ['count isolation'], 'incomplete': ["abort: 'pending'"]}
+Service f8dfb70accd1dc90708470db7a7e7e224ac5ab92
+Local jobs
+architecture 2
+application 2
+join 2
+Git receive succeeded
+Event jobs for f8dfb70accd1dc90708470db7a7e7e224ac5ab92
+architecture 2
+application 2
+join 2
+{
+  exit: 2,
+  blocking: [],
+  incomplete: [ 'Missing independent review and maintainer adoption at base' ]
+}
+Status query exit 2
+Additional clean rehearsal (selected output)
+Git receive succeeded
+Read trials 13
+page filter removed, rejected 1
+count filter removed, rejected 1
+moved source, 8 original and 3 newly attributed sites, unapproved access 1
+No remaining run containers or volumes
+candidate change architecture blocked
+candidate change application blocked
+Totals: 13 passed, 0 failed (13 items)
+Rehearsal complete. Project admission remains incomplete.
