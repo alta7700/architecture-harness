@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import ts from 'typescript';
+import { argumentValues, httpQuery } from './http-values.mjs';
 import { sqlEffects } from './sql-effects.mjs';
 
 import { programFor, virtual } from './typescript-project.mjs';
@@ -29,13 +30,16 @@ function hasHandle(checker, node) {
 }
 
 function carriesHandle(checker, node) {
-  const pending = [checker.getTypeAtLocation(node)];
+  const {values, ambiguous} = argumentValues(checker, node);
+  if (ambiguous) return true;
+  const pending = Array.from(values, (value) => checker.getTypeAtLocation(value));
   const seen = new Set();
   while (pending.length) {
     const type = pending.pop();
     if (seen.has(type)) continue;
     seen.add(type);
-    if (checker.getPropertyOfType(type, 'query')) return true;
+    const query = checker.getPropertyOfType(type, 'query');
+    if (query && !httpQuery(checker, query)) return true;
     if (type.isUnionOrIntersection()) pending.push(...type.types);
     if (!(type.flags & ts.TypeFlags.Object)) continue;
     for (const prop of checker.getPropertiesOfType(type)) {
@@ -53,7 +57,7 @@ function bodyOf(checker, node) {
 // A forwarding implementation belongs in the adopted inventory with its exact
 // bytes. Unknown callers cannot inherit another owner's reviewed capability.
 export async function inspectWriteSites(files, binding) {
-  const program = programFor(files),
+  const program = programFor(files, { arrayElements: true }),
     checker = program.getTypeChecker();
   const sites = [],
     gaps = [],

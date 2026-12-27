@@ -1,4 +1,5 @@
-import { createHash } from 'node:crypto';
+import { isUtf8 } from 'node:buffer';
+import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
@@ -33,36 +34,62 @@ interface WorkerReport {
   gaps: Observation[];
   blocking: Observation[];
 }
+export function snapshotText(bytes: Buffer) {
+  if (!isUtf8(bytes)) throw Error('Invalid UTF-8 in verified snapshot');
+  return bytes.toString();
+}
 function runWorker(
   command: string,
   payload: unknown,
-  expected: NonNullable<Policy['greenfield']>['toolchain']
+  expected: NonNullable<Policy['greenfield']>['toolchain'],
+  workerState?: string
 ) {
   const dir = process.env.HARNESS_GREENFIELD_TOOLS;
   if (!dir) throw Error('Select the independently installed greenfield toolchain');
   if (digest(greenfieldToolchain(dir)) !== digest(expected)) throw Error('Greenfield toolchain pin mismatch');
-  const run = spawnSync(process.execPath, [join(realpathSync(dir), 'worker.mjs'), command], {
-    env: {
-      PATH: process.env.PATH,
-      HOME: process.env.HOME,
-      DOCKER_HOST: process.env.DOCKER_HOST,
-      HARNESS_POSTGRES_URL: process.env.HARNESS_POSTGRES_URL
-    },
+  const worker = join(realpathSync(dir), 'worker.mjs');
+  const id = randomUUID();
+  const env = {
+    PATH: process.env.PATH,
+    HOME: process.env.HOME,
+    DOCKER_CONTEXT: process.env.DOCKER_CONTEXT,
+    DOCKER_HOST: process.env.DOCKER_CONTEXT ? undefined : process.env.DOCKER_HOST,
+    DOCKER_CONFIG: process.env.DOCKER_CONFIG,
+    SSH_AUTH_SOCK: process.env.SSH_AUTH_SOCK,
+    HARNESS_WORKER_STATE: workerState,
+    HARNESS_WORKER_ID: id,
+    HARNESS_POSTGRES_URL: process.env.HARNESS_POSTGRES_URL
+  };
+  const run = spawnSync(process.execPath, [worker, command], {
+    env,
     input: JSON.stringify(payload),
     encoding: 'utf8',
     timeout: 570000,
+    killSignal: 'SIGKILL',
     maxBuffer: 32 * 1024 * 1024
   });
-  const result: WorkerReport = JSON.parse(run.stdout || 'null');
+  let result: WorkerReport | undefined;
+  try {
+    result = JSON.parse(run.stdout || 'null');
+  } catch {
+    // A terminated worker may have written a partial report.
+  }
   if (
-    !result ||
-    ![0, 1, 2].includes(result.exit) ||
-    result.exit !== run.status ||
-    ![result.gaps, result.blocking, result.covered].every(Array.isArray) ||
-    result.exit !== (result.gaps.length ? 2 : result.blocking.length ? 1 : 0)
-  )
-    throw Error('Missing or inconsistent ' + command + ' observation');
-  return result;
+    !run.error && result && [0, 1, 2].includes(result.exit) &&
+    result.exit === run.status &&
+    [result.gaps, result.blocking, result.covered].every(Array.isArray) &&
+    result.exit === (result.gaps.length ? 2 : result.blocking.length ? 1 : 0)
+  ) return result;
+  let reason = 'Missing or inconsistent ' + command + ' observation';
+  if (run.error) reason += ' (' + (run.error as NodeJS.ErrnoException).code + ')';
+  if (workerState) {
+    const cleanup = spawnSync(process.execPath, [worker, 'cleanup'], {
+      env, encoding: 'utf8', timeout: 50000, killSignal: 'SIGKILL'
+    });
+    if (cleanup.status !== 0 || cleanup.stdout.trim() !== id)
+      reason += ' — unconfirmed cleanup for architecture-harness.run=' + id;
+  }
+  throw Error(reason);
 }
 
 export function projectOwnership(
@@ -78,10 +105,10 @@ export function projectOwnership(
   const file = config.ownership;
   const binding = approved.get(file);
   if (!binding) throw Error('Missing adopted ownership inventory ' + file);
-  const files = Object.fromEntries(row.expected.map((path) => [path, head.read(path).toString()]));
-  const parsed = JSON.parse(binding.toString());
+  const files = Object.fromEntries(row.expected.map((path) => [path, snapshotText(head.read(path))]));
+  const parsed = JSON.parse(snapshotText(binding));
   const migrations = Object.keys(parsed.migrations ?? {}).filter((p) => safePath(p) && head.entries.has(p));
-  const migrationFiles = Object.fromEntries(migrations.map((p) => [p, head.read(p).toString()]));
+  const migrationFiles = Object.fromEntries(migrations.map((p) => [p, snapshotText(head.read(p))]));
   const raw = runWorker('ownership', { binding: parsed, files, migrationFiles }, config.toolchain);
   const findings: Finding[] = raw.blocking.map((b) => ({
     rule: row.rule,
@@ -116,14 +143,15 @@ export function projectContracts(
   input: Input,
   rows: Required[],
   approved: Map<string, Buffer>,
-  feature: unknown
+  feature: unknown,
+  workerState: string
 ) {
   const config = policy.greenfield!;
   const row = rows.find((r) => r.rule === 'EVD-01' && r.check === 'public-contracts');
   if (!row) throw Error('Missing public-contract verification scope');
   const bytes = approved.get(config.contracts);
   if (!bytes) throw Error('Missing adopted HTTP binding');
-  const binding = JSON.parse(bytes.toString());
+  const binding = JSON.parse(snapshotText(bytes));
   if (policy.profile === 'greenfield-astro@0.1.0') {
     const react = config.workspaces.find((w) => w.role === 'react');
     if (
@@ -147,10 +175,10 @@ export function projectContracts(
     ['package.json', 'package-lock.json', ...config.workspaces.map((w) => w.manifest)].map((p) => {
       const file = approved.get(p);
       if (!file) throw Error('Missing accepted dependency input ' + p);
-      return [p, file.toString()];
+      return [p, snapshotText(file)];
     })
   );
-  const sources = Object.fromEntries(row.expected.map((p) => [p, head.read(p).toString()]));
+  const sources = Object.fromEntries(row.expected.map((p) => [p, snapshotText(head.read(p))]));
   const files: Record<string, string | { base64: string }> = { ...sources, ...manifests };
   if (binding.storefront) {
     const site = config.workspaces.find((w) => w.role === 'astro');
@@ -181,17 +209,17 @@ export function projectContracts(
       )
     )
       throw Error('Incomplete adopted page, caller or owned API binding');
-    files[binding.storefront.config] = approved.get(binding.storefront.config)!.toString();
+    files[binding.storefront.config] = snapshotText(approved.get(binding.storefront.config)!);
     if (!safePath(binding.storefront.audit) || !approved.has(binding.storefront.audit))
       throw Error('Missing adopted route inventory hook');
-    files[binding.storefront.audit] = approved.get(binding.storefront.audit)!.toString();
+    files[binding.storefront.audit] = snapshotText(approved.get(binding.storefront.audit)!);
     for (const p of head.entries.keys())
-      if (p.startsWith(site.root + '/')) files[p] = head.read(p).toString();
+      if (p.startsWith(site.root + '/') && !config.assets.includes(p)) files[p] = snapshotText(head.read(p));
   }
   for (const p of [...paths, ...config.assets, ...config.workspaces.map((w) => w.config)])
     files[p] = /\.(?:png|webp|jpe?g|avif)$/.test(p)
       ? { base64: head.read(p).toString('base64') }
-      : head.read(p).toString();
+      : snapshotText(head.read(p));
   const raw = runWorker(
     'contracts',
     {
@@ -199,11 +227,12 @@ export function projectContracts(
       files,
       sources,
       manifests,
-      baseline: base.json(binding.schema),
+      baseline: JSON.parse(snapshotText(base.read(binding.schema))),
       feature,
       assets: config.assets
     },
-    config.toolchain
+    config.toolchain,
+    workerState
   );
   const findings: Finding[] = raw.blocking.map((b) => ({
     rule: row.rule,
@@ -239,7 +268,8 @@ export function projectTransactions(
   rows: Required[],
   approved: Map<string, Buffer>,
   ownership: unknown,
-  schema: PostgresPlan
+  schema: PostgresPlan,
+  workerState: string
 ) {
   const config = policy.greenfield!;
   const row = rows.find((r) => r.rule === 'UOW-01' && r.check === 'transaction-participation');
@@ -247,11 +277,11 @@ export function projectTransactions(
   const bound = (path: string) => {
     const bytes = approved.get(path);
     if (!bytes) throw Error('Missing approved transaction input ' + path);
-    return JSON.parse(bytes.toString());
+    return JSON.parse(snapshotText(bytes));
   };
   const manifestPaths = ['package.json', 'package-lock.json', ...config.workspaces.map((w) => w.manifest)];
-  const manifests = Object.fromEntries(manifestPaths.map((p) => [p, approved.get(p)!.toString()]));
-  const sources = Object.fromEntries(row.expected.map((p) => [p, head.read(p).toString()]));
+  const manifests = Object.fromEntries(manifestPaths.map((p) => [p, snapshotText(approved.get(p)!)]));
+  const sources = Object.fromEntries(row.expected.map((p) => [p, snapshotText(head.read(p))]));
   const probes = bound(config.transactionProbes),
     inventory = bound(config.transactions);
   if (!Array.isArray(probes.schemaFiles) || !probes.schemaFiles.length || !probes.schemaFiles.every(safePath))
@@ -283,6 +313,7 @@ export function projectTransactions(
           !schema.receipt.migration.inputs.some((row) => row.path === p && row.sha256 === entry.sha256)
         )
           throw Error('Transaction schema is outside the verified migration plan: ' + p);
+        if (snapshotText(head.read(p)) !== entry.content) throw Error('Changed migration bytes: ' + p);
         return [p, entry.content];
       })
     )
@@ -290,7 +321,8 @@ export function projectTransactions(
   const raw = runWorker(
     'transactions',
     { files, sources, manifests, inventory, probes, ownership, schemaTransition, publicEntries },
-    config.toolchain
+    config.toolchain,
+    workerState
   );
   const result: Result = {
     schemaVersion: 1,

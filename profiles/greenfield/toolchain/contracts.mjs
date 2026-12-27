@@ -30,6 +30,8 @@ const schemaKeys = new Set([
   'additionalProperties',
   'enum',
   'const',
+  'minItems',
+  'maxItems',
   'minLength',
   'maxLength',
   'pattern',
@@ -50,8 +52,19 @@ const schemaKeys = new Set([
 function schema(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value) || typeof value.type !== 'string')
     throw Error('Unsupported or absent schema type');
+  if (!['object', 'array', 'string', 'integer', 'number', 'boolean', 'null'].includes(value.type))
+    throw Error('Unsupported schema type ' + value.type);
   const unknown = Object.keys(value).filter((k) => !schemaKeys.has(k));
   if (unknown.length) throw Error('Unsupported schema keywords: ' + unknown.join(', '));
+  for (const key of ['minItems', 'maxItems']) {
+    if (
+      Object.hasOwn(value, key) &&
+      (value.type !== 'array' || !Number.isSafeInteger(value[key]) || value[key] < 0)
+    )
+      throw Error('Invalid array bound ' + key);
+  }
+  if (value.type === 'array' && (!value.items || value.minItems > value.maxItems))
+    throw Error('Missing array items or contradictory bounds');
   const result = {};
   for (const [k, v] of Object.entries(value)) {
     if (['description', 'title', 'example', 'examples', 'default', 'deprecated'].includes(k)) continue;
@@ -69,58 +82,79 @@ function content(entry) {
     throw Error('Unsupported or absent response media type');
   return schema(entry.content['application/json'].schema);
 }
-function operations(doc) {
+function operations(doc, gaps) {
   if (doc.openapi !== '3.1.0' || !doc.paths) throw Error('Unsupported OpenAPI input');
   const result = new Map();
   for (const [path, methods] of Object.entries(doc.paths)) {
+    if (!methods || typeof methods !== 'object' || Array.isArray(methods) || Object.hasOwn(methods, '$ref')) {
+      gaps.push({ location: path, reason: 'Invalid OpenAPI path item' });
+      for (const verb of verbs) result.set(verb.toUpperCase() + ' ' + path, null);
+      continue;
+    }
     for (const [method, raw] of Object.entries(methods)) {
-      if (!verbs.has(method)) throw Error('Unsupported path operation: ' + method);
-      const op = expand(raw, doc);
-      result.set(method.toUpperCase() + ' ' + path, {
-        name: op.operationId,
-        params: (op.parameters ?? [])
-          .map((p) => ({
-            name: p.name,
-            in: p.in,
-            required: !!p.required,
-            schema: schema(p.schema)
-          }))
-          .sort((a, b) => (a.in + a.name).localeCompare(b.in + b.name)),
-        body: op.requestBody && { required: !!op.requestBody.required, schema: content(op.requestBody) },
-        responses: Object.fromEntries(Object.entries(op.responses).map(([status, r]) => [status, content(r)]))
-      });
+      const key = method.toUpperCase() + ' ' + path;
+      try {
+        if (!verbs.has(method)) throw Error('Unsupported path operation: ' + method);
+        const op = expand(raw, doc);
+        result.set(key, {
+          name: op.operationId,
+          params: (op.parameters ?? [])
+            .map((p) => ({
+              name: p.name,
+              in: p.in,
+              required: !!p.required,
+              schema: schema(p.schema)
+            }))
+            .sort((a, b) => (a.in + a.name).localeCompare(b.in + b.name)),
+          body: op.requestBody && { required: !!op.requestBody.required, schema: content(op.requestBody) },
+          responses: Object.fromEntries(
+            Object.entries(op.responses).map(([status, r]) => [status, content(r)])
+          )
+        });
+      } catch (error) {
+        result.set(key, null);
+        gaps.push({ location: key, reason: error.message });
+      }
     }
   }
   return result;
 }
-function obligations(doc) {
-  return Object.entries(doc.operations ?? {}).map(([name, value]) => {
-    const op = expand(value, doc);
-    if (op.mediaType !== 'application/json') throw Error('Unknown approved request media type');
-    const params = Object.entries(op.params?.properties ?? {})
-      .map(([key, v]) => ({
-        name: key,
-        in: 'path',
-        required: op.params.required.includes(key),
-        schema: schema(v)
-      }))
-      .sort((a, b) => a.name.localeCompare(b.name));
-    return [
-      op.method + ' ' + op.path,
-      {
-        name,
-        params,
-        body: op.body && { required: true, schema: schema(op.body) },
-        responses: Object.fromEntries(Object.entries(op.responses).map(([status, v]) => [status, schema(v)]))
-      }
-    ];
-  });
+function obligations(doc, gaps) {
+  const result = [];
+  for (const [name, value] of Object.entries(doc.operations ?? {})) {
+    try {
+      const op = expand(value, doc);
+      if (op.mediaType !== 'application/json') throw Error('Unknown approved request media type');
+      const params = Object.entries(op.params?.properties ?? {})
+        .map(([key, v]) => ({
+          name: key,
+          in: 'path',
+          required: op.params.required.includes(key),
+          schema: schema(v)
+        }))
+        .sort((a, b) => a.name.localeCompare(b.name));
+      result.push([
+        op.method.toUpperCase() + ' ' + op.path,
+        {
+          name,
+          params,
+          body: op.body && { required: true, schema: schema(op.body) },
+          responses: Object.fromEntries(
+            Object.entries(op.responses).map(([status, v]) => [status, schema(v)])
+          )
+        }
+      ]);
+    } catch (error) {
+      gaps.push({ location: name, reason: error.message });
+    }
+  }
+  return result;
 }
 export function compareContracts(actual, baseline, feature, inventory) {
   const gaps = [...inventory.gaps],
     blocking = [];
   try {
-    const current = operations(actual);
+    const current = operations(actual, gaps);
     const registered = new Set(inventory.routes.map((r) => r.key));
     for (const route of inventory.routes)
       if (!current.has(route.key))
@@ -128,11 +162,12 @@ export function compareContracts(actual, baseline, feature, inventory) {
           location: route.location,
           reason: 'Registered operation missing from rendered contract: ' + route.key
         });
-    for (const name of current.keys())
-      if (!registered.has(name))
+    for (const [name, value] of current)
+      if (value && !registered.has(name))
         gaps.push({ location: name, reason: 'Rendered operation missing from registration inventory' });
-    for (const [key, expected] of [...operations(baseline), ...obligations(feature)]) {
+    for (const [key, expected] of [...operations(baseline, gaps), ...obligations(feature, gaps)]) {
       const observed = current.get(key);
+      if (!expected || observed === null) continue;
       if (!observed) {
         if (!registered.has(key)) blocking.push({ location: key, reason: 'Required operation was removed' });
         continue;

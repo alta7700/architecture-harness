@@ -1,4 +1,5 @@
 import ts from 'typescript';
+import { conditionalMiddleware, middleware } from './hono-middleware.mjs';
 import { programFor, virtual } from './typescript-project.mjs';
 
 const verbs = new Set(['get', 'head', 'post', 'patch', 'delete', 'put', 'options', 'trace']);
@@ -45,6 +46,10 @@ export function routeInventory(files, binding) {
   function registration(call, method, prefix) {
     const arg = call.arguments[0];
     if (!arg) return gap(call, 'Missing route arguments');
+    if (method === 'use') {
+      if (!middleware(checker, call)) gap(call,'Unresolved Hono middleware');
+      return;
+    }
     if (method === 'route') {
       if (!ts.isStringLiteralLike(arg)) return gap(call, 'Unresolved mounted router prefix');
       if (!call.arguments[1]) return gap(call, 'Missing mounted router');
@@ -90,6 +95,7 @@ export function routeInventory(files, binding) {
         gap(init, 'Unclassified router constructor');
       for (const statement of fn.body.statements) {
         if (ts.isReturnStatement(statement)) continue;
+        if (ts.isIfStatement(statement) && conditionalMiddleware(checker, statement, router)) continue;
         if (ts.isVariableStatement(statement)) {
           for (const decl of statement.declarationList.declarations) {
             const expr = decl.initializer;
@@ -99,7 +105,8 @@ export function routeInventory(files, binding) {
               ts.isPropertyAccessExpression(expr.expression) &&
               symbol(expr.expression.expression) === router
             ) {
-              registration(expr, expr.expression.name.text, prefix);
+              if (expr.expression.name.text === 'use') gap(expr, 'Unsupported router alias from middleware');
+              else registration(expr, expr.expression.name.text, prefix);
             } else {
               function referencesRouter(node) {
                 if (ts.isIdentifier(node) && symbol(node) === router) return true;

@@ -60,6 +60,16 @@ Harness 0.4.2 can justify a probe's single-column PostgreSQL UPDATE privilege wh
 
 For a schema transition the application job runs the entire adopted Nx inventory without cache. A separate job joins the application and architecture reports against the exact Git revisions and approved transition. After feature acceptance and archive, the checker pinned at the prior base verifies the target-side adoption decision before updating the project baseline. Each consumer adopts the release and its bindings separately. [Maintainer decision](https://github.com/alta7700/architecture-harness/blob/37c4b0e6805055861755773d8cbbab34da11c59c/openspec/changes/verify-postgres-schema-transitions/acceptance.md)
 
+## Remote TypeScript baseline
+
+Harness 0.4.3 runs the TypeScript profile on a Docker daemon reached over SSH. The driver starts each check with private state. Contract and transaction workers can share one verified dependency image or one sanitized preparation failure for identical manifests, lockfile, recipe, base image and daemon. Each worker produces its own observations. The npm install has a separate deadline inside the build budget.
+
+Doctor transfers a sample and verifies the bytes as the worker user. Each worker stages the committed snapshot and trusted modules separately in disposable volumes and validates their contents before execution. The worker runs without network access, with read-only inputs and bounded scratch space. Only transaction workers see the isolated database socket. A changed daemon, missing evidence or unconfirmed cleanup yields exit 2. Run labels identify resources that require operator attention.
+
+The TypeScript adapter distinguishes a proven HTTP filter or imported request schema from a possible database capability. It checks siblings and original values through aliases. Unresolved transfers remain incomplete. The route inventory recognizes supported Hono middleware, including conditional CORS, and checks mounted operations against the generated document. The contract check compares array bounds recursively. A proven change blocks with exit 1. An independent evidence gap retains the finding and makes the overall exit 2.
+
+After project adoption, the operator reconstructs both packages from the reviewed producer and checks the same revision in separate application and architecture jobs. Inspect the planned operations, callers, task set and transaction outcomes as well as the joined receipts. [Installation and replay](../../profiles/greenfield/transitions/remote-baseline.md) · [Decision and limits](../adr/0008-remote-typescript-baseline.md)
+
 ## One check on a laptop and in CI
 
 CI takes the base from the accepted target branch and the head from the submitted revision. Local reproduction uses the same full Git IDs. For the library, the change ID identifies the reviewed shelf transfer.

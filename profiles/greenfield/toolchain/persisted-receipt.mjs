@@ -225,15 +225,21 @@ export function samePopulation(actual, expected) {
     return remaining.length === 0;
   });
 }
+export function observationRows(observer, queries) {
+  // All subqueries use one PostgreSQL statement snapshot and the observer role.
+  const values = queries.map(({ sql }) => "(SELECT coalesce(json_agg(w),'[]'::json) FROM (" + sql + ') w)');
+  const rows = JSON.parse(observer('SELECT json_build_array(' + values.join(',') + ')'));
+  if (!Array.isArray(rows) || rows.length !== queries.length || !rows.every(Array.isArray))
+    throw Error('Incomplete PostgreSQL observation');
+  return rows;
+}
 export function receiptSnapshot(observer, shared, runId, stage) {
   const queries = [];
   for (const [table, sql] of Object.entries(shared.observations))
     queries.push({ table, sql, group: 'tables' });
   for (const [table, item] of Object.entries(shared.persistedReceipt.census ?? {}))
     queries.push({ table, sql: item.sql, group: 'census' });
-  // All subqueries use one PostgreSQL statement snapshot and the observer role.
-  const values = queries.map(({ sql }) => "(SELECT coalesce(json_agg(w),'[]'::json) FROM (" + sql + ') w)');
-  const rows = JSON.parse(observer('SELECT json_build_array(' + values.join(',') + ')'));
+  const rows = observationRows(observer, queries);
   const snap = { runId, stage, tables: {}, census: {} };
   queries.forEach(({ group, table }, i) => {
     snap[group][table] = rows[i];

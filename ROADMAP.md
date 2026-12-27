@@ -86,6 +86,12 @@ Harness 0.4.1 qualified guarded React routes and plain-text unknown pages on 202
 
 On 2026-12-27 the maintainer's delegated representative accepted the [Python qualification](docs/adr/0007-python-lending-qualification.md) at executable candidate `b0bf2d5` and reviewed package `49aab2c`. The [service history](examples/python-library-history/README.md) covers lending, active loans and a separately reviewed return. The [reproduction guide](profiles/python/evidence/qualification.md) covers local Git CI on macOS arm64 and two installed Node 0.4.2 comparisons. Release, adoption by another service and additional language adapters require separate decisions.
 
+## Remote TypeScript baseline
+
+On 2026-12-27 the maintainer accepted Harness 0.4.3 at `5629205`. The [operator guide](profiles/greenfield/transitions/remote-baseline.md) uses kit `89f7ba6` and producer `8b95d4e`. An independent operator verified a real project on the selected SSH engine. [Decision and evidence](docs/adr/0008-remote-typescript-baseline.md)
+
+The separate `qualify-postgres-delivery-verifier` follow-up must verify the workflow identity, Git revisions, migration and schema receipts, joined checks and artifact provenance before enabling verified delivery for this PostgreSQL kit. The existing refusal remains in place.
+
 ## After the greenfield reference works
 
 Brownfield adoption starts with read-only discovery, a reviewed baseline of existing debt and a ratchet against new violations. Later profiles may cover Rust for justified specialist use and Python or Go for existing systems. External profile extensions, stronger separation of authority, distributed-system checks and delivery infrastructure each need their own evidence and design. A database or web interface for the Harness would require a demonstrated need. Sequence these items after validation.
