@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Supplemental discovery against the independently supplied SSH engine.
+set -euo pipefail
+project=${1:?project}
+kit=${2:?installed checker}
+out=${3:?new output}
+cd "$project"
+head=$(git rev-parse HEAD)
+code=0
+node "$kit/discovery/cli.mjs" check --profile greenfield-python@1 --base "$head" --head "$head" --format json > "$out" || code=$?
+test "$code" = 2
+node - "$out" "$head" <<'JS'
+const assert=require('node:assert/strict');
+const r=require(process.argv[2]),b=r.evidence.backend;
+assert.deepEqual(r.verdict.blocking,[]);
+assert.deepEqual(r.verdict.incomplete,['Discovery only: full Python readiness is not qualified']);
+assert.equal(b.plan.intent.source,process.argv[3]);
+assert.equal(b.plan.intent.adopted,true);
+assert.equal(b.links.length,16);
+assert.deepEqual(Object.keys(b.contracts).sort(),['normal','preview']);
+for(const contract of Object.values(b.contracts)) {
+  assert.equal(contract.routes.length,2);
+  assert(contract.routes.every(route=>route.exercised===2));
+}
+console.log('Adopted discovery only',r.verdict.exit,'links',b.links.length);
+JS

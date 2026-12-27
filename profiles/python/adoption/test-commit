@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Disposable clone only. Recompute the same synthetic child for offline verification.
+set -euo pipefail
+cd "${1:?clean disposable clone}"
+base=${2:?adopted SHA}
+test "$(git rev-parse HEAD)" = "$base"
+test -z "$(git status --porcelain)"
+file=tests/test_domain.py
+cat >> "$file" <<'PYTHON'
+
+    def test_admission_control(self) -> None:
+        self.fail("Synthetic admission control")
+PYTHON
+git add -- "$file"
+export GIT_AUTHOR_NAME=Fixture GIT_COMMITTER_NAME=Fixture
+export GIT_AUTHOR_EMAIL=fixture@example.invalid GIT_COMMITTER_EMAIL=fixture@example.invalid
+stamp=$(git show -s --format=%ct "$base")
+export GIT_AUTHOR_DATE="@$((stamp+1)) +0000" GIT_COMMITTER_DATE="@$((stamp+1)) +0000"
+head=$(git commit-tree "$(git write-tree)" -p "$base" -m 'Synthetic failing domain test')
+test "$(git diff --name-only "$base" "$head")" = "$file"
+echo "$head"

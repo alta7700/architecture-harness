@@ -1,0 +1,92 @@
+{
+  "commits": [
+    "a86c8b0d30cea5c32fb3f8844fcd31b238781f27",
+    "24bc4313a6d895fd1e3d16bb93da0601b033fad2",
+    "934e44b7a3a0662711f992338af2370523b45e39",
+    "40f285335f84ec6e33e17b297b846477616f116b",
+    "f8dfb70accd1dc90708470db7a7e7e224ac5ab92"
+  ],
+  "producer": "021c44eaeda768ea44242cc027516cf0379c2215",
+  "results": {
+    "local": {
+      "head": "a86c8b0d30cea5c32fb3f8844fcd31b238781f27",
+      "policy": "e614ec4cb2f30b5c41d6e73be50a71d3faa8fbcaf02d255bd70edf5f1603c944",
+      "jobs": [
+        {
+          "job": "architecture",
+          "exit": 0,
+          "digest": "a16cce2a0d3c20e7f265312324c95175de53ba6dcd78a3b74a85f1fd5b9a22da"
+        },
+        {
+          "job": "application",
+          "exit": 0,
+          "digest": "20f5d7686a488c09b46187d2a3ff735145050c9b14661dcac20630e2d2de427e"
+        },
+        {
+          "job": "join",
+          "exit": 0,
+          "digest": "b3f11e153e65fa83a9940145b2ce141e073bc7b630d26a7f70d2b2316585f92c"
+        }
+      ]
+    },
+    "event": {
+      "head": "a86c8b0d30cea5c32fb3f8844fcd31b238781f27",
+      "policy": "e614ec4cb2f30b5c41d6e73be50a71d3faa8fbcaf02d255bd70edf5f1603c944",
+      "jobs": [
+        {
+          "job": "architecture",
+          "exit": 0,
+          "digest": "20b7e1c4d8091467b8d75e13760ef26fd1f51380c2399d33dc8fc9ab4a49bb8f"
+        },
+        {
+          "job": "application",
+          "exit": 0,
+          "digest": "9435c38390f31bb36e17535313d308eb99ff837aa731d97343032d46d268f528"
+        },
+        {
+          "job": "join",
+          "exit": 0,
+          "digest": "9db566e15381fe71749bfc48170b6c86dc8c51ad30c37a1b6a349b69d2dc789b"
+        }
+      ]
+    },
+    "control": {
+      "head": "326ea7c6ffc3b3999911645c9d537bbc5ff7c15e",
+      "policy": "e614ec4cb2f30b5c41d6e73be50a71d3faa8fbcaf02d255bd70edf5f1603c944",
+      "jobs": [
+        {
+          "job": "architecture",
+          "exit": 0,
+          "digest": "8cd947229e03d769913fe551223c33dfbd2494410b95bbd50db02c8ac94d5827"
+        },
+        {
+          "job": "application",
+          "exit": 1,
+          "digest": "7f1fd9184a20e3244dbc8022fecfd7d775d25202529d559af264b7efd70768fa"
+        },
+        {
+          "job": "join",
+          "exit": 1,
+          "digest": "763aa15967ea0b82d5f753be95b6ef0fb8efa80e2c3d5b24a8996b80b1b2756f"
+        }
+      ]
+    }
+  },
+  "controls": {
+    "coverage": {
+      "exit": 2,
+      "blocking": [],
+      "incomplete": [
+        "Missing required coverage python-discovery",
+        "Wrong job verdict"
+      ]
+    },
+    "mismatch": {
+      "exit": 2,
+      "blocking": [],
+      "incomplete": [
+        "Conflicting revision, policy or shared execution"
+      ]
+    }
+  }
+}
