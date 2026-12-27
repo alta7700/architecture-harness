@@ -1,5 +1,7 @@
 # Stage 2 · Python observation kit
 
+[Adopted stage 5 project and replay](../../examples/python-library-history/adopted.md) · [Evidence](evidence/adopted.md)
+
 [Stage 5 installed application, architecture and Git CI checks](baseline/README.md) · [Evidence](evidence/baseline.md)
 
 [Approval and limits](../../openspec/changes/add-python-library-profile/approval.md) · [Attribution trial](observation.md) · [Payload and failure mapping](contract.md)

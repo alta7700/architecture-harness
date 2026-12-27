@@ -1,5 +1,7 @@
 # Review the first loan · stage 1, task 1.1
 
+[Adopted stage 5 baseline and verification](adopted.md)
+
 [Stage 5 service, proposed settings and pin](baseline.md) extend this independent history for review.
 
 The [stage 1 implementation and independent review probe](first-loan.md) continue this history in a separate full bundle. The commands below still reproduce the four pre-code commits.

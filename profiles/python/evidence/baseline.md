@@ -1,5 +1,7 @@
 # Stage 5 · service and proposed baseline
 
+[Later adoption evidence](adopted.md) · The following record covers the pre-adoption service and pin only.
+
 **Admission remains incomplete (2).** The [decision packet](../../../examples/python-library-history/baseline.md) identifies the three project revisions. The [installation and controller procedure](../baseline/README.md) describes the local Git CI boundary. The approved Harness design is `deba49d439b592a3b0f430fac6e9869105495e49`. The stage starts at `b706a47c43a71f1529133c962c4105ffa8828ce7` and the installed producer is `021c44eaeda768ea44242cc027516cf0379c2215`. The later review files, controls and captures do not change the installed kit.
 
 ## Preserved executions

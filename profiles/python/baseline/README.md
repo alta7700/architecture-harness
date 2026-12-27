@@ -1,5 +1,7 @@
 # Installed Python jobs on macOS arm64
 
+[Adopted base and SHA status checks](../../../examples/python-library-history/adopted.md) · The examples below reproduce the pre-adoption checkpoint.
+
 [Independent review packet](../../../examples/python-library-history/baseline.md) · [Retained results](../evidence/baseline.md) · [PostgreSQL scope](../postgres/README.md)
 
 The selected CI is a **local Git receive hook on macOS arm64**. It uses file transport to a private, disposable bare repository. A trusted controller installs the checker, starts two jobs from a single receive event and queries status separately for that SHA. No hosted service, deployment, branch protection or credential is configured. The two runs here share a machine, user and package caches. Independent clean environment qualification is still required in stage 7.1.
