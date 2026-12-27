@@ -17,6 +17,8 @@ test -z "$(git status --porcelain)"
 (cd "$stored" && shasum -a 256 -c SHA256SUMS)
 node "$kit/postgres/ci.mjs" pin > "$work/pin.json"
 cmp .architecture/runner.json "$work/pin.json"
+gzip -dc "$stored/outbox-read.json.gz" > "$work/denied.json"
+node "$p/controls/outbox-read.mjs" "$kit" "$p/../../examples/python-library-history/service.bundle" "$work" "$work/denied.json"
 for label in local event pin; do
   dir="$work/$label"
   mkdir "$dir"

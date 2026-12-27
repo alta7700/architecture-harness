@@ -2,6 +2,10 @@
 
 **Pending review and a separate decision.** This packet implements the display query described in [Later](architecture/brief.md) under the [approved design](../../openspec/changes/add-python-library-profile/design.md) at `deba49d439b592a3b0f430fac6e9869105495e49`. [The stage 4 decision](../../openspec/changes/add-python-library-profile/decisions/04-postgres.md) authorizes the exercise. No return operation, adoption, project OpenSpec initialization or deployment is included.
 
+## Corrected packet
+
+The earlier settings and pin in Harness `5ee49e04d8b94d652a3b3cd31a395b39c492e024` are superseded. Independent review identified a command READ on lending.outbox that belongs solely to the observer. The service bundle was rebuilt from the same service commit and remained byte-identical. The replacement baseline bundle preserves that service as the direct parent of the revised settings. The generated bindings are unchanged. Only the excess READ and corresponding intent digest changed in the settings. The new pin records the corrected producer. Review the [complete access matrix, mutant and witness separation](../../profiles/python/evidence/baseline.md#independent-review-correction--outbox-access) before deciding on the chain.
+
 ## Inspect the exact chain
 
 From a full Harness checkout run in Bash.
