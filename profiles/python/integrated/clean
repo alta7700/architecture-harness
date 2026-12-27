@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # Controller entry. Nothing is read from a prior run.
 set -euo pipefail
-umask 077
 sha=${1:?expected full Harness commit}
 [[ $sha =~ ^[0-9a-f]{40}$ && $# == 1 ]]
 root=$(pwd -P)
@@ -15,6 +14,8 @@ test "$(id -u)" != 0
 : "${DOCKER_CONTEXT:?}" "${DOCKER_ENDPOINT:?}"
 run=$(mktemp -d /private/tmp/ah7.XXXXXXXX)
 echo "Private directory $run"
+# Keep the run root at 0700. The historical npm archives require normal file modes.
+umask 022
 cd "$run"
 exec env -i HOME="$HOME" PATH="/opt/homebrew/bin:$(dirname "$(command -v node)"):$(dirname "$(command -v openspec)"):/usr/bin:/bin:/usr/sbin:/sbin" \
   DOCKER_CONTEXT="$DOCKER_CONTEXT" DOCKER_ENDPOINT="$DOCKER_ENDPOINT" \
