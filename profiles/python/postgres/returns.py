@@ -5,6 +5,7 @@ import json
 from datetime import datetime, timedelta
 from pathlib import Path
 
+from semantics import interpret
 from races import contention, verify_wait
 from reconcile import require
 from scenarios import FAULTS, observe
@@ -158,83 +159,98 @@ def returned(item, tx, values, code, receipt, issues, closed=None, mode="normal"
         tx["end"] == ("COMMIT" if commit else "ROLLBACK"), issues, "return completion"
     )
 
-    def expect(action, args, result):
-        op = tx[action]
-        require(
-            op["args"] == args and op["result"] == result,
-            "return binds or result: " + action,
+    def expect(
+        action,
+        table,
+        result,
+        *,
+        where=None,
+        writes=None,
+        lock=False,
+        conflict=None,
+        reads=None,
+    ):
+        actual = interpret(tx[action])
+        expected = dict(
+            table=table,
+            reads=set(reads or ()),
+            where=where or {},
+            writes=writes or {},
+            lock=lock,
+            conflict=set(conflict or ()),
         )
-        return " ".join(op["sql"].split())
+        require(
+            actual == expected and tx[action]["result"] == result,
+            "return scope, binds or result: " + action,
+        )
 
-    claim = expect("claim", [reader, key], "INSERT 0 0" if replay else "INSERT 0 1")
-    require(
-        "ON CONFLICT (reader, operation, request_key) DO NOTHING" in claim
-        and "'return', $2, ''" in claim,
-        "claim scope",
+    identity = dict(reader=reader, operation="return", request_key=key)
+    protected = dict(reader=reader, loan_id=number, copy_id=copy, issued_at=stamp)
+    facts = dict(copy_id=copy, issued_at=stamp)
+    expect(
+        "claim",
+        "attempts",
+        "INSERT 0 0" if replay else "INSERT 0 1",
+        writes=dict(identity, copy_id=""),
+        conflict=identity,
     )
     if replay:
-        previous = expect(
-            "previous",
-            [reader, key],
-            dict(
-                reader=reader,
-                operation="return",
-                request_key=key,
-                loan_id=1,
-                copy_id=copy,
-            ),
-        )
-        require(
-            "reader=$1 AND operation='return' AND request_key=$2 FOR UPDATE"
-            in previous,
-            "recovery scope",
-        )
+        prior = dict(identity, loan_id=1, copy_id=copy)
+        expect("previous", "attempts", prior, where=identity, reads=prior, lock=True)
         require((number == 1) == (code == 200), "conflict precedence")
     if "lookup" in actions:
-        lookup = expect(
+        expect(
             "lookup",
-            [reader, number],
-            None if code == 404 else dict(copy_id=copy, issued_at=stamp),
+            "loans",
+            None if code == 404 else facts,
+            where=dict(reader=reader, loan_id=number),
+            reads=facts,
         )
-        require("reader=$1 AND loan_id=$2" in lookup, "borrower scope")
     if "current" in actions:
-        lock = expect("copy", [copy], dict(copy_id=copy))
-        current = expect(
-            "current",
-            [reader, number, copy, stamp],
-            dict(receipt, returned_at=closed[1] if closed else None),
+        row = dict(receipt, returned_at=closed[1] if closed else None)
+        expect(
+            "copy",
+            "copies",
+            dict(copy_id=copy),
+            where=dict(copy_id=copy),
+            reads=["copy_id"],
+            lock=True,
         )
+        expect("current", "loans", row, where=protected, reads=row)
         require(
-            "copy_id=$1 FOR UPDATE" in lock
-            and "reader=$1 AND loan_id=$2 AND copy_id=$3 AND issued_at=$4" in current
-            and tx["copy"]["done"] <= tx["current"]["start"],
-            "fresh protected identity",
+            tx["copy"]["done"] <= tx["current"]["start"], "fresh protected identity"
         )
     if "close" in actions:
-        time = tx["close"]["args"][-1]
+        time = interpret(tx["close"])["writes"]["returned_at"]
         require(
             datetime.fromisoformat(time).utcoffset() == timedelta(0)
             and datetime.fromisoformat(time) >= datetime.fromisoformat(stamp),
             "invalid closure time",
         )
-        sql = expect("close", [number, reader, copy, stamp, time], "UPDATE 1")
-        require(
-            "SET returned_at=$5 WHERE loan_id=$1 AND reader=$2 AND copy_id=$3 AND issued_at=$4 AND returned_at IS NULL"
-            in sql,
-            "closure scope",
+        expect(
+            "close",
+            "loans",
+            "UPDATE 1",
+            where=dict(protected, returned_at=None),
+            writes=dict(returned_at=time),
         )
         if commit:
             closed = (key, time)
     if "complete" in actions:
-        sql = expect("complete", [reader, key, copy, number, stamp], "UPDATE 1")
-        require(
-            "reader=$1 AND operation='return' AND request_key=$2 AND loan_id IS NULL"
-            in sql,
-            "completion scope",
+        expect(
+            "complete",
+            "attempts",
+            "UPDATE 1",
+            where=dict(identity, loan_id=None),
+            writes=dict(facts, loan_id=number),
         )
     if "event" in actions:
-        sql = expect("event", [reader, key, number, copy, stamp], "INSERT 0 1")
-        require("'LoanReturned'" in sql and "'return'" in sql, "event scope")
+        expect(
+            "event",
+            "outbox",
+            "INSERT 0 1",
+            writes=dict(identity, **facts, loan_id=number, kind="LoanReturned"),
+        )
     return closed
 
 

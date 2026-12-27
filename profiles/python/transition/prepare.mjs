@@ -50,5 +50,5 @@ const {generateSdk}=await import(join(kit,'node_modules/architecture-harness-gre
 const {createClient}=await import(join(kit,'discovery/node_modules/@hey-api/openapi-ts/dist/index.mjs'));
 const hashes=Object.fromEntries(Object.entries(await generateSdk(schema,createClient)).map(([key,bytes])=>[key,sha(bytes)]));
 const transition={base,decision,design,checkpoint,review,approval,implementation,tree:id('HEAD^{tree}'),
-  source:id('HEAD:src'),intent,handler:handlers[0],inherited:JSON.parse(pin)};
+  source:id('HEAD:src'),intent,bindings:endpoint[0].bindings,inherited:JSON.parse(pin)};
 console.log(JSON.stringify({transition,schema,hashes},null,2));

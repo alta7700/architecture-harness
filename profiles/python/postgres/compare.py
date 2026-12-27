@@ -185,7 +185,49 @@ def controls(report):
         for key in ("ada-0", "ben-0"):
             read[key]["call"]["http"]["body"]["total"] = 6
 
-    for name, edit in [
+    extra = []
+    if report["evidence"]["backend"]["plan"]["authority"].get("transition"):
+
+        def swap_returns(raw, c):
+            a = raw["return-copy-0"]["calls"][1]["http"]
+            b = raw["return-other"]["calls"][1]["http"]
+            require(
+                a["body"] != b["body"] and a["request"]["key"] != b["request"]["key"],
+                "indistinguishable receipts",
+            )
+            a["body"], b["body"] = b["body"], a["body"]
+
+        def duplicate(raw, c):
+            events = raw["return-key-1"]["after"]["rows"]["outbox"]
+            events.append(next(e for e in events if e["operation"] == "return"))
+
+        extra = [
+            ("second return event", duplicate),
+            ("swapped returns", swap_returns),
+            ("missing return order", lambda raw, c: raw.pop("return-copy-1")),
+            (
+                "unrelated return wait",
+                lambda raw, c: raw["return-key-1"]["wait"].update(target="0"),
+            ),
+            (
+                "wrong return key",
+                lambda raw, c: raw["return-copy-1"]["after"]["rows"]["attempts"][
+                    -1
+                ].update(request_key="wrong"),
+            ),
+            (
+                "changed closure",
+                lambda raw, c: raw["return-ack"]["after"]["rows"]["loans"][0].update(
+                    returned_at="2027-01-01T00:00:00Z"
+                ),
+            ),
+            (
+                "return combined",
+                lambda raw, c: (duplicate(raw, c), raw.pop("return-key-0")),
+            ),
+        ]
+
+    for name, edit in extra + [
         ("exchanged receipts", lambda raw, c: swap(raw)),
         (
             "business clock",
@@ -232,11 +274,21 @@ def controls(report):
             "business clock",
             "wrong actors",
             "participant",
+            "second return event",
+            "swapped returns",
+            "wrong return key",
+            "changed closure",
         ):
             require(result["exit"] == 1, "expected violation: " + name)
-        if name in ("missing observation", "combined"):
+        if name in (
+            "missing observation",
+            "combined",
+            "return combined",
+            "missing return order",
+            "unrelated return wait",
+        ):
             require(result["exit"] == 2, "expected gap: " + name)
-        if name == "combined":
+        if name in ("combined", "return combined"):
             require(bool(findings), "lost violation")
         rejected[name] = result
     rejected["stable difference"] = differences({"one": 1}, {"one": 2})

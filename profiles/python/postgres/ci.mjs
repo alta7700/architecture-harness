@@ -1,7 +1,8 @@
 // Run from the independent project. The trusted scheduler supplies both revisions.
 import { spawnSync } from 'node:child_process';
 import { resolvePython } from '../discovery/policy.mjs';
-import { bindings } from './proposal.mjs';
+import { precision } from '../discovery/precision.mjs';
+import { bindings, reviewAccess } from './proposal.mjs';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -82,6 +83,13 @@ function inspect(body,base,head) {
     const replay=JSON.parse(verify.stdout);
     blocking.push(...replay.blocking);
     incomplete.push(...replay.incomplete);
+    if(context.authority.transition) {
+      try { reviewAccess(pg.payload.checks,context.authority.inputs); }
+      catch { incomplete.push('Unreconciled access inventory'); }
+      for(const name of d.plan.variants)
+        try { precision(d.head.observations[name].precision,context.authority.inputs); }
+        catch { incomplete.push('Unreconciled exact ID observations '+name); }
+    }
     if(binding.adopted && !context.authority.transition) {
       const baseline=base.json('.architecture/bindings.json');
       if(digest(baseline)!==base.json('.architecture/project.json').bindingsSha256 ||

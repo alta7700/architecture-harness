@@ -84,8 +84,6 @@ def method(link):
     name = link["site"]["function"].split(".")[-1]
     if name == "protect":
         target = link["effects"][0]["target"]
-        if link["operation"] == OP and target == "lending.loans":
-            return {2: "lookup", 4: "current"}[len(link["parameters"])]
         return {
             "lending.permissions": "permission",
             "lending.copies": "copy",
@@ -121,14 +119,25 @@ def site_for(event, static, plan, operation):
         and s["actor"] == "lending"
     ]
     require(len(candidates) == 1, "unattributed or ambiguous SQL source")
-    action = method(candidates[0])
     if operation == OP:
         require(
             plan["authority"]["inputs"]["return"]["operation"] == OP,
             "unapproved operation",
         )
         require(len(candidates[0]["effects"]) == 1, "ambiguous return effect")
-        return action
+        effect = candidates[0]["effects"][0]
+        return {
+            ("lending.loans", "READ"): "current"
+            if "returned_at" in dict(candidates[0]["columns"])
+            else "lookup",
+            ("lending.loans", "UPDATE"): "close",
+            ("lending.attempts", "INSERT"): "claim",
+            ("lending.attempts", "READ"): "previous",
+            ("lending.attempts", "UPDATE"): "complete",
+            ("lending.copies", "READ"): "copy",
+            ("lending.outbox", "INSERT"): "event",
+        }[effect["target"], effect["action"]]
+    action = method(candidates[0])
     if action in ("claim", "previous", "permission", "copy", "active"):
         require(
             candidates[0]["referencePredicate"],

@@ -42,10 +42,12 @@
         ]
       }
     },
-    "handler": {
-      "path": "library/modules/lending/application/returns.py",
-      "line": 67,
-      "name": "return_handler.<locals>.handle"
+    "bindings": {
+      "handle": {
+        "path": "library/modules/lending/application/returns.py",
+        "line": 67,
+        "name": "return_handler.<locals>.handle"
+      }
     },
     "inherited": {
       "producer": "021c44eaeda768ea44242cc027516cf0379c2215",

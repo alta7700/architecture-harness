@@ -6,7 +6,7 @@ import { complexity,coupling } from '../discovery/budgets.mjs';
 import { proposal } from '../discovery/intent.mjs';
 import { pin } from './basis.mjs';
 
-// Audit the two-operation proposal only. Permissions come from intent and
+// Audit an isolated proposal only. Permissions come from intent and
 // must match both parsed source effects and the independently exercised sites.
 export function reviewAccess(checks,inputs) {
   const site=(link,path)=>JSON.stringify([link.operation,link.actor,path,link.site.line]);
@@ -22,6 +22,11 @@ export function reviewAccess(checks,inputs) {
   for(const {operation,access} of Object.values(inputs))
     for(const [target,actions] of Object.entries(access))
       for(const action of actions) requested.add(JSON.stringify([operation,target,action]));
+  if(inputs.return) {
+    const additions=checks.effects.links.filter(l=>l.operation===inputs.return.operation);
+    assert.equal(new Set(additions.map(l=>site(l,l.site.path))).size,additions.length,
+      'Ambiguous or unexercised return alternatives');
+  }
   assert.deepEqual(executed,sources,'Unmatched source and execution sites');
   assert.deepEqual(requested,observed,'Proposed access differs from observed effects');
   return {sites:sources.size,permissions:[...observed].sort().map(s=>JSON.parse(s))};

@@ -20,7 +20,7 @@ export function boundaries(before, after, adopted, transition) {
       const source = graph?.routes.filter(r => r.operation === operation) ?? [];
       const existing = before.observations[variant]?.traces[0].registrations.find(r => r.operation === operation);
       const expected = existing ?? (transition?.intent.return.operation === operation ?
-        { bindings:{handle:transition.handler}, origin:transition.implementation } : null);
+        { bindings:transition.bindings, origin:transition.implementation } : null);
       const calls = raw.traces.find(t => t.operation === operation)?.calls ?? [];
       const active = registered[0];
       const location = variant + ' ' + operation;
