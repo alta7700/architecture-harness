@@ -59,6 +59,7 @@ def database():
 CREATE ROLE {name} LOGIN PASSWORD '{secret}';
 GRANT USAGE ON SCHEMA lending TO {name};
 GRANT SELECT, INSERT, UPDATE ON ALL TABLES IN SCHEMA lending TO {name};
+{f"REVOKE SELECT, UPDATE ON lending.outbox FROM {name};" if SERVICE else ""}
 {f"GRANT USAGE ON SCHEMA catalog TO {name}; GRANT SELECT ON ALL TABLES IN SCHEMA catalog TO {name};" if SERVICE else ""}
 """,
         )

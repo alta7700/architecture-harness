@@ -7,7 +7,7 @@
       "lending.copies": ["READ"],
       "lending.loans": ["READ","INSERT"],
       "lending.attempts": ["READ","INSERT","UPDATE"],
-      "lending.outbox": ["READ","INSERT"]
+      "lending.outbox": ["INSERT"]
     },
     "obligations": ["L1","L2","L3","L4","L5"]
   },

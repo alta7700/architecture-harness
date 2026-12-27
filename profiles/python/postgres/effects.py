@@ -199,6 +199,8 @@ GRANT UPDATE,INSERT ON ALL TABLES IN SCHEMA lending TO borrower;
         )
     )
     result = extract(plan)
+    if plan["scope"] == "service":
+        db.query("REVOKE SELECT, UPDATE ON lending.outbox FROM borrower")
     c = await asyncpg.connect(db.url("borrower"))
     try:
         role = dict(
@@ -215,6 +217,26 @@ GRANT UPDATE,INSERT ON ALL TABLES IN SCHEMA lending TO borrower;
         result.update(
             role=role, schema=migrations["schema"], database=fresh["database"]
         )
+        if plan["scope"] == "service":
+            result["outboxPrivileges"] = dict(
+                await c.fetchrow(
+                    """SELECT
+                    has_table_privilege('lending.outbox','SELECT') AS can_read,
+                    has_table_privilege('lending.outbox','INSERT') AS can_insert,
+                    has_table_privilege('lending.outbox','UPDATE') AS can_update,
+                    has_table_privilege('witness','lending.outbox','SELECT') AS witness_read"""
+                )
+            )
+            require(
+                result["outboxPrivileges"]
+                == {
+                    "can_read": False,
+                    "can_insert": True,
+                    "can_update": False,
+                    "witness_read": True,
+                },
+                "outbox role separation",
+            )
         links = result["links"]
         protected = reference()
         parsed = json.loads(
