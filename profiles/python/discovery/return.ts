@@ -14,5 +14,7 @@ export async function giveBack(baseUrl: string, value: string | number) {
     throwOnError: true
   });
   const id: string = result.data.loan_id;
+  const operation: "return" = result.data.operation;
+  if (operation !== "return") throw Error("Unexpected receipt operation");
   return { status: result.response.status, id, receipt: result.data };
 }

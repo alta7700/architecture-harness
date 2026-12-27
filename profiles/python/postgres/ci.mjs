@@ -83,6 +83,8 @@ function inspect(body,base,head) {
     const replay=JSON.parse(verify.stdout);
     blocking.push(...replay.blocking);
     incomplete.push(...replay.incomplete);
+    if(context.authority.grant && digest(bindings(pg,d))!==context.authority.grant.bindings)
+      incomplete.push('Unreviewed successor binding change');
     if(context.authority.transition) {
       try { reviewAccess(pg.payload.checks,context.authority.inputs); }
       catch { incomplete.push('Unreconciled access inventory'); }

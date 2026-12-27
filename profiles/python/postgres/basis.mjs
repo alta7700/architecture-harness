@@ -48,7 +48,9 @@ export function basis(job,base,head) {
       throw Error('Untrusted test setup '+file);
   }
   if(adopted) {
-    if (digest(base.json('.architecture/runner.json'))!==digest(runner)) {
+    if (authority.grant) {
+      if (authority.grant.runner!==digest(runner)) gaps.push('Unauthorized producer or tools');
+    } else if (digest(base.json('.architecture/runner.json'))!==digest(runner)) {
       if (base.commit===transition.base && digest(base.json('.architecture/runner.json'))===digest(transition.inherited))
         gaps.push(pending);
       else gaps.push('Wrong installed producer or tools');

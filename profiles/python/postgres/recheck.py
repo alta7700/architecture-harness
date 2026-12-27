@@ -7,7 +7,7 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from compare import ERRORS, outcome, validate
+from compare import ERRORS, outcome, validate, stable
 from trial import command
 
 findings, gaps = [], []
@@ -27,7 +27,10 @@ try:
             "git", "rev-parse", "--absolute-git-dir"
         ).strip()
         os.chdir(work)
-        validate(report, findings, gaps)
+        verified = validate(report, findings, gaps)
 except ERRORS as error:
     gaps.append(str(error))
-print(json.dumps(outcome(findings, gaps)))
+result = outcome(findings, gaps)
+if sys.argv[1:] == ["facts"] and not result["exit"]:
+    result["attempts"] = stable(*verified)
+print(json.dumps(result))

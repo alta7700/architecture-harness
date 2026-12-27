@@ -1,3 +1,4 @@
+import { authority } from './authority.mjs';
 import { readFileSync } from 'node:fs';
 import { digest } from '../node_modules/architecture-harness/dist/core/public.js';
 
@@ -23,12 +24,14 @@ export function intent(base, head, adopted, service, findings, gaps) {
     if (adopted) findings.push({rule:'GOV-01',severity:'error',id:'intent',location:intentPath,
       reason:'Unapproved intent change'});
   }
-  // Only this exact pair, selected by the external controller, can exercise P2.
-  if (adopted && service && base.commit === transition.base &&
-      head.commit === transition.implementation && head.tree === transition.tree) {
+  if (adopted && service && base.commit === transition.base) {
     if (digest(base.json('.architecture/runner.json')) !== digest(transition.inherited) ||
         Object.hasOwn(inputs,'return')) throw Error('Wrong predecessor');
-    return { inputs:{...inputs,...transition.intent}, proposed, source:base.commit, adopted:false, transition };
+    const composed={...inputs,...transition.intent};
+    const grant=authority(transition,head,adopted.policy,composed);
+    if(grant || head.commit===transition.implementation && head.tree===transition.tree)
+      return { inputs:composed, proposed, source:base.commit, adopted:!!grant, transition,
+        ...(grant ? {grant} : {}) };
   }
   return { inputs, proposed, source:adopted ? base.commit : 'synthetic trial', adopted:!!adopted };
 }

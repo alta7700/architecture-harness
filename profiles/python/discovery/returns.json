@@ -6,9 +6,9 @@
     "checkpoint": "046b150f07d8f01203145cb9eb9a6929509c71c3",
     "review": "041bd044d2c89cc16d4b36a3b6eedd4f6c8d5a1a",
     "approval": "c11d6f4af648cf86831e7bb2752affde5acf9b7c",
-    "implementation": "4ff6d5946eb8d28ac5fefecd8c4e70f97a8b949e",
-    "tree": "5b6a354ef738ecf454253cc068ead51df73a0a6f",
-    "source": "4a2243ecba27a746da69940802a34f6085b504de",
+    "implementation": "26039a0a8bfcbfa451f6df2767bab52e260769d8",
+    "tree": "864e3a02d3ac4cab3ec25e0048351c067eebfa2e",
+    "source": "9edfb70050d93e0b4508af03364e978abde8717a",
     "intent": {
       "return": {
         "operation": "POST /loans/{loanId}/return",
@@ -222,8 +222,10 @@
                 "type": "string",
                 "maxLength": 19,
                 "pattern": "^[1-9][0-9]*$",
+                "description": "Exact positive decimal loan ID through 9223372036854775807",
                 "title": "Loanid"
-              }
+              },
+              "description": "Exact positive decimal loan ID through 9223372036854775807"
             },
             {
               "name": "idempotency-key",
@@ -528,15 +530,15 @@
             "operation": {
               "type": "string",
               "const": "return",
-              "title": "Operation",
-              "default": "return"
+              "title": "Operation"
             }
           },
           "type": "object",
           "required": [
             "reader",
             "loan_id",
-            "copy_id"
+            "copy_id",
+            "operation"
           ],
           "title": "ReturnReceipt"
         },
@@ -613,6 +615,6 @@
     "core/utils.gen.ts": "1b637c521d8136dfdbf8dfc4fcc8bb73e0c554466e4d2ca9c9086d4c712983c4",
     "index.ts": "aabc26e82cb15413ba9d2e335988e9e3d3b9f973b3c850808b06ffe0df488f88",
     "sdk.gen.ts": "1333cb58879f1b029f9f493bf7502df77e9c337673287c6d076597fcf2285eb1",
-    "types.gen.ts": "b7af07cdbecb6f52d4f1626957db64fbeb829b032bcf3e3ba0d7c3d1fcba7bc2"
+    "types.gen.ts": "689529a55862f582d2c31c6304e343c121c75ded93587e6cb49b61f894074434"
   }
 }

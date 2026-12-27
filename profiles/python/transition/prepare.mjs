@@ -13,7 +13,7 @@ const base = 'a86c8b0d30cea5c32fb3f8844fcd31b238781f27';
 const decision = '6452d3eba59a0516e8a51ac1b19998d3a968f8fd';
 const approval = 'c11d6f4af648cf86831e7bb2752affde5acf9b7c';
 const review = id(approval+'^'), checkpoint = id(review+'^'), design = id(checkpoint+'^');
-const implementation = '4ff6d5946eb8d28ac5fefecd8c4e70f97a8b949e';
+const implementation = '26039a0a8bfcbfa451f6df2767bab52e260769d8';
 assert.equal(id('HEAD'),implementation);
 assert.equal(run('status','--porcelain','--ignored').length,0);
 run('merge-base','--is-ancestor',base,approval);
