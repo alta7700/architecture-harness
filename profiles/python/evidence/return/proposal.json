@@ -1,0 +1,60 @@
+{
+  "base": "a86c8b0d30cea5c32fb3f8844fcd31b238781f27",
+  "head": "26039a0a8bfcbfa451f6df2767bab52e260769d8",
+  "tree": "864e3a02d3ac4cab3ec25e0048351c067eebfa2e",
+  "checkpoint": "046b150f07d8f01203145cb9eb9a6929509c71c3",
+  "approval": "c11d6f4af648cf86831e7bb2752affde5acf9b7c",
+  "producer": "7cfe968ec94eac9555ed00d8551f40a0cb5b5eb4",
+  "predecessor": "01661f3bde5bff9e37aba552f02132970d28ebdad47ed49786259fc6330548f9",
+  "project": "7fe4e3a0f8e5dc9e6099287d59ab9e23911118493a47e1d619399c087ef5f664",
+  "intent": "f26d4e1aa2af4c58764acdd1e7bb7329a25ba2e3a8730060ebe5e16cd177fea3",
+  "bindings": "285ef36222742cb7230985c714153ed1e78d2351e73bc6bb7a47fbe8b0f94499",
+  "runner": "3a6e7732c8d64c423a5f7e6f97740d326ff53cf62c718ad3a176fa20b8829a04",
+  "client": {
+    "returns.json": "87ea77dce9ecddf46e744b1130a6f76e4365740bec48ae93c1096a61daf5ad93",
+    "return.ts": "3bb60efa01db39392e700848d3842ba287a58cdcb6102e2d49bd2b01e67a2bb2",
+    "caller.ts": "94709ecf8d7269553558d7d3cf72b82c03eafa93d828657a9ad12f5b534acc43",
+    "list.ts": "4acea8c2304970b528aaeafaed4112ff6bba19b4586c9e7fed3cb73c96837fe1"
+  },
+  "schema": "5fc83fe38094727a0e2d079cb2d01db948534551cdb09d2f63483e444a019ad7",
+  "sdk": "819236e125589801c331a8ebbcdf49d0e7a1356ee0e785950f7f62443b969a8c",
+  "changedFiles": [
+    "src/library/modules/lending/application/returns.py",
+    "src/library/modules/lending/domain/returns.py",
+    "src/library/modules/lending/infrastructure/returns.py",
+    "src/library/modules/lending/presentation/returns.py",
+    "src/library/modules/lending/public.py"
+  ],
+  "settings": "00f5a889c7cbfe9ab51c6e6f466f3e9c7f601a2f",
+  "pin": "35cadb24832c3dfd57e8ab321ce106142d5f6be5",
+  "blobs": {
+    ".architecture/bindings.json": {
+      "blob": "75f7ad2a8e1209c2cc460dc285f134563dabc03a",
+      "sha256": "712ed747da9e3d6e1d8a0c87f179efe9fe1f9fc7cc3ce259e0e9e35c8efa07f9"
+    },
+    ".architecture/intent.json": {
+      "blob": "84a21e23097e36ecc450947f5aff6e0fed20edf9",
+      "sha256": "a662c54a7de52fa3aa7e1114750e685d7e7ca82348503d50db20a8f6f0fb1c4c"
+    },
+    ".architecture/project.json": {
+      "blob": "2e4dcb47a1f6dcb723d2164aa25fe00d52197486",
+      "sha256": "86bb4668f581b350608fefc4a5fb62d91dd5c6da8bd56153f89c5aeb714a8b7a"
+    },
+    ".architecture/runner.json": {
+      "blob": "7a431e9d52ea8704b59dd07489bcb2d4f7563a46",
+      "sha256": "d3464a1c1f2e1760cb7ec63b93b93f3fc14808a8ab3329f3def4ec7de73aaef2"
+    }
+  },
+  "authority": "pending independent review and decision",
+  "rejectedAsCandidate": [
+    "Candidate cannot authorize a changed protected input .architecture/project.json",
+    "Candidate cannot authorize a changed protected input .architecture/bindings.json",
+    "Candidate cannot authorize a changed protected input .architecture/intent.json",
+    "Candidate cannot authorize a changed protected input .architecture/runner.json",
+    "Unapproved intent change .architecture/intent.json"
+  ],
+  "rejectedAsBase": [
+    "Unresolved Python adoption: Invalid service, settings, pin or independent review chain",
+    "Project intent differs from trusted inputs"
+  ]
+}

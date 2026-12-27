@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Run only after both full trials. Retain raw jobs and failed controls.
+set -euo pipefail
+work=$1 old=$2 kit=$3 producer=$4 base=$5 harness=$6
+q="$harness/profiles/python/transition"
+py="$kit/python/.venv/bin/python"
+export NODE_BINARY=$(command -v node)
+node "$q/check.mjs" "$work" "$old" "$kit" "$producer"
+"$py" -IB "$kit/postgres/compare.py" "$work/one-pg.json" "$work/two-pg.json" > "$work/comparison.json"
+"$py" -IB "$q/compatibility.py" "$kit" "$work" "$base" > "$work/compatibility.json"
+"$py" -IB "$q/semantics_test.py" "$kit" "$work/one/architecture.json" > "$work/semantics.json"
+if [[ ! -f "$work/permission.json" ]]; then
+  "$py" -IB "$q/permission.py" "$kit" "$work/one/architecture.json" > "$work/permission.json"
+fi
+node "$q/controls.mjs" "$work" "$kit" > "$work/controls.json"
+node "$q/propose.mjs" "$work" "$kit"
+node "$q/plan.mjs" "$work" "$kit" "$harness" > "$work/plan.json"
+node - "$work" <<'JS'
+const assert=require('node:assert/strict');
+const read=name=>require(process.argv[2]+'/'+name+'.json');
+const trial=read('one/architecture').discovery,remote=read('remote');
+assert.deepEqual(remote.input,trial.input);
+assert.deepEqual(remote.verdict,trial.verdict);
+assert.deepEqual(remote.evidence.backend.contracts,trial.evidence.backend.contracts);
+assert.equal(remote.evidence.backend.links.length,24);
+assert.notEqual(remote.evidence.backend.plan.execution,trial.evidence.backend.plan.execution);
+assert.equal(read('comparison').verdict.exit,0);
+assert.equal(read('comparison').controls['swapped returns'].exit,1);
+assert.equal(read('comparison').controls['second return event'].exit,1);
+console.log('Trial evidence reconciled. Both successor jobs and join remain incomplete.');
+JS

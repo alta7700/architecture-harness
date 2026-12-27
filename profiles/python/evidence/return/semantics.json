@@ -1,0 +1,1 @@
+{"reordered conditions and binds": "matched", "lookup without reader": "ambiguous scope", "complete without request_key": "ambiguous scope", "close without returned_at": "return scope, binds or result: close", "current without issued_at": "ambiguous scope", "current without copy_id": "ambiguous scope"}

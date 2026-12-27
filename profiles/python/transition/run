@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Execute only the externally selected pair. Keep every verdict and raw envelope.
+set -euo pipefail
+work=$1 kit=$2 base=$3 head=$4
+ci="$kit/postgres/ci.mjs"
+for run in one two parent; do
+  out="$work/$run"
+  mkdir "$out"
+  if [[ $run == parent ]]; then head=$base; fi
+  node "$ci" pin > "$out/pin.json"
+  job() {
+    local code=0 name=$1
+    shift
+    node "$ci" "$name" "$base" "$head" "$@" > "$out/$name.json" || code=$?
+    echo "$code" > "$out/$name.exit"
+    test "$code" = 2
+  }
+  job application &
+  worker=$!
+  job architecture
+  wait "$worker"
+  job join "$out/architecture.json" "$out/application.json"
+  node - "$out/join.json" <<'JS'
+const result=require(process.argv[2]).verdict;
+console.log(result);
+require('node:assert/strict').deepEqual(result,{exit:2,blocking:[],incomplete:['Unadopted successor: independent transition review and decision required']});
+JS
+done
