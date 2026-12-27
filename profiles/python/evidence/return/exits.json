@@ -1,0 +1,22 @@
+{
+  "old": {
+    "architecture": 0,
+    "application": 0,
+    "join": 0
+  },
+  "parent": {
+    "architecture": 2,
+    "application": 2,
+    "join": 2
+  },
+  "one": {
+    "architecture": 2,
+    "application": 2,
+    "join": 2
+  },
+  "two": {
+    "architecture": 2,
+    "application": 2,
+    "join": 2
+  }
+}
