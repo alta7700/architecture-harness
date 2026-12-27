@@ -50,7 +50,7 @@ for (const [label,index,edit,reason] of [
   console.log('rehashed',label,2,joined.verdict.incomplete);
 }
 const test='tests/test_domain.py';
-appendFileSync(test,'\n# Synthetic test-only change.\n');
+appendFileSync(test,'\n\n# Synthetic test-only change.\n');
 const affected=commit();
 const app=run('application',base,affected);
 assert.deepEqual(app.plan,{changed:[test],mode:'affected',tests:[test]});
@@ -81,8 +81,10 @@ const isolated=intent(candidate,candidate,{policy:{intentSha256:digest(proposed)
 assert.deepEqual(isolated.inputs.extra,extra);
 console.log('project-only intent parsed with synthetic injected policy, untrusted proposal cannot grant access');
 for(const job of ['architecture','application']) {
-  const mutation=run(job,base,candidate);
+  const mutation=run(job,base,candidate.commit);
+  assert.equal(mutation.context.binding.headCommit,candidate.commit);
   assert(mutation.verdict.blocking.some(x=>x.includes(path)));
   assert(mutation.verdict.incomplete.some(x=>x.includes('Project intent differs')));
+  writeFileSync(join(work,'untrusted-'+job+'.json'),JSON.stringify(mutation));
   console.log('candidate change',job,'blocked');
 }

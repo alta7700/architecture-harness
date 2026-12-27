@@ -29,6 +29,7 @@ for name, index in (("page", 0), ("count", 1)):
                 "tests/integration/test_listing.py::test_pages",
             ],
             cwd=work,
+            check=False,
             text=True,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,

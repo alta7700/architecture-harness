@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Exercise the controller against disposable reports. Keep the received artifacts intact.
+set -euo pipefail
+runner=${1:?trusted runner directory}
+head=${2:?service commit}
+received=${3:?event reports directory}
+temp=$(mktemp -d /private/tmp/ah5-status.XXXXXXXX)
+dir="$temp/$head"
+expect_gap() {
+  local code=0
+  "$runner/status" "$head" "$head" "$temp" > "$temp/message" || code=$?
+  test "$code" = 2
+  printf '%s\n' "$1 blocked with status $code"
+}
+expect_gap absent
+mkdir "$dir"
+ln -s "$received/$head/checker" "$dir/checker"
+cp "$received/$head/"{application.exit,architecture.exit,join.exit,architecture.json,join.json,pin.json} "$dir"
+expect_gap missing-application
+cp "$received/$head/application.json" "$dir"
+printf '0\n' > "$dir/join.exit"
+expect_gap wrong-join-status
+cp "$received/$head/join.exit" "$dir"
+printf '0\n' > "$dir/application.exit"
+expect_gap wrong-application-status
+cp "$received/$head/application.exit" "$dir"
+expect_gap unadopted
+grep -F 'Missing independent review and maintainer adoption at base' "$temp/message"

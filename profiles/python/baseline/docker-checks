@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -euo pipefail
+project=${1:?service project}
+kit=${2:?installed checker}
+out=${3:?output}
+p=$(cd "$(dirname "$0")/.." && pwd)
+cd "$project"
+head=$(git rev-parse HEAD)
+code=0
+node "$kit/discovery/cli.mjs" check --profile greenfield-python@1 --base "$head" --head "$head" --format json > "$out/docker.json" || code=$?
+test "$code" = 2
+node -e 'const r=require(process.argv[1]),b=r.evidence.backend;
+if(r.verdict.blocking.length||r.verdict.incomplete.length!==2||b.links.length!==16||
+Object.values(b.contracts).some(c=>c.routes.length!==2||c.routes.some(x=>x.exercised!==2)))process.exit(1)' "$out/docker.json"
+node "$p/controls/onboard.mjs" "$kit"
+node "$p/controls/swapped.mjs" "$kit"
+node "$p/controls/contracts.mjs" "$kit" routes

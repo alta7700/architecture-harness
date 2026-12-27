@@ -1,5 +1,7 @@
 # Stage 2 · Python observation kit
 
+[Stage 5 installed application, architecture and Git CI checks](baseline/README.md) · [Evidence](evidence/baseline.md)
+
 [Approval and limits](../../openspec/changes/add-python-library-profile/approval.md) · [Attribution trial](observation.md) · [Payload and failure mapping](contract.md)
 
 This opt-in experiment installs alongside the historical 0.4.2 Node pair. It targets a full trusted Harness checkout with Git history and the native macOS arm64 [stage 1 tools](../../examples/python-library/tools.sha256), Node 24.18.0, npm 11.16.0 and sandbox-exec. Other builds are unqualified. Existing Node projects continue to use their existing installer. This is a local qualification kit, with no release, policy adoption or readiness claim.
