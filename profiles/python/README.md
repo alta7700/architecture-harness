@@ -10,7 +10,7 @@ The [stage 7 review guide](evidence/qualification.md) connects both Python runs 
 
 [Stage 5 installed application, architecture and Git CI checks](baseline/README.md) · [Evidence](evidence/baseline.md)
 
-[Approval and limits](../../openspec/changes/add-python-library-profile/approval.md) · [Attribution trial](observation.md) · [Payload and failure mapping](contract.md)
+[Approval and limits](../../openspec/changes/archive/2026-12-27-add-python-library-profile/approval.md) · [Attribution trial](observation.md) · [Payload and failure mapping](contract.md)
 
 This opt-in experiment installs alongside the historical 0.4.2 Node pair. It targets a full trusted Harness checkout with Git history and the native macOS arm64 [stage 1 tools](../../examples/python-library/tools.sha256), Node 24.18.0, npm 11.16.0 and sandbox-exec. Other builds are unqualified. Existing Node projects continue to use their existing installer. This is a local qualification kit, with no release, policy adoption or readiness claim.
 
@@ -67,7 +67,7 @@ escape 148
 
 ## Stage 2 handoff
 
-The implementation starts at face0eec4dd3edfbe62b6cdb6b7563f2198827a5. The common verification revision is 2d28cb0c47071b8f441666f15e7fd286d8d3ae9f. A clean clone at that revision passed the complete Python commands above including all 1,092 position checks, Ruff and OpenSpec strict validation. See [Node compatibility](compatibility.md) for the separate 68-test comparison per installation, remote prerequisites, transport limits and paths still unqualified. The [stage authorization](../../openspec/changes/add-python-library-profile/approval.md) reserves the next stage for a separate session after independent review.
+The implementation starts at face0eec4dd3edfbe62b6cdb6b7563f2198827a5. The common verification revision is 2d28cb0c47071b8f441666f15e7fd286d8d3ae9f. A clean clone at that revision passed the complete Python commands above including all 1,092 position checks, Ruff and OpenSpec strict validation. See [Node compatibility](compatibility.md) for the separate 68-test comparison per installation, remote prerequisites, transport limits and paths still unqualified. The [stage authorization](../../openspec/changes/archive/2026-12-27-add-python-library-profile/approval.md) reserves the next stage for a separate session after independent review.
 
 For one replay from the current revision, set DOCKER_CONTEXT and DOCKER_ENDPOINT for the authorized remote SSH engine before running these commands. The Node matrix reconstructs its two clean checkouts and checks the target before using Docker. Use a short temporary path.
 

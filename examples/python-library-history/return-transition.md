@@ -1,6 +1,6 @@
 # Return · implementation and pending protected transition
 
-Start at [APR-01](../../openspec/changes/add-python-library-profile/decisions/06-design.md). The owner's delegated representative authorized implementation and isolated trials at Harness `6452d3eba59a0516e8a51ac1b19998d3a968f8fd`. The [independent review](../../openspec/changes/add-python-library-profile/reviews/06-return-design.md) covered the design. It did not review this implementation. Keep the [adopted service and checker](adopted.md) in force. The controller has no authorization to activate the proposed inputs.
+Start at [APR-01](../../openspec/changes/archive/2026-12-27-add-python-library-profile/decisions/06-design.md). The owner's delegated representative authorized implementation and isolated trials at Harness `6452d3eba59a0516e8a51ac1b19998d3a968f8fd`. The [independent review](../../openspec/changes/archive/2026-12-27-add-python-library-profile/reviews/06-return-design.md) covered the design. It did not review this implementation. Keep the [adopted service and checker](adopted.md) in force. The controller has no authorization to activate the proposed inputs.
 
 ## Immutable review inputs
 
@@ -41,7 +41,7 @@ See [prerequisites, live replay and the later controller protocol](../../profile
 
 ## First review and correction T1
 
-The [independent review](../../openspec/changes/add-python-library-profile/reviews/06-transition-first.md) at Harness `966e721e4cfc8eba0980531e77881fff26711f3d` held the original protected proposal. Recover its [historical material](return-proposal.md) and exact first transition from Git with `git show dfc5ecd6515ec04af00bc77b66650677d0c35d6c:profiles/python/evidence/return/proposal.json` and `git show 7e75548dedb6759e2553558b095e7458a4f511c4:examples/python-library-history/return-transition.bundle` redirected to a separate file. The first pin `35cadb24832c3dfd57e8ab321ce106142d5f6be5` selected producer `7cfe968ec94eac9555ed00d8551f40a0cb5b5eb4`. Neither is an activation input for this correction.
+The [independent review](../../openspec/changes/archive/2026-12-27-add-python-library-profile/reviews/06-transition-first.md) at Harness `966e721e4cfc8eba0980531e77881fff26711f3d` held the original protected proposal. Recover its [historical material](return-proposal.md) and exact first transition from Git with `git show dfc5ecd6515ec04af00bc77b66650677d0c35d6c:profiles/python/evidence/return/proposal.json` and `git show 7e75548dedb6759e2553558b095e7458a4f511c4:examples/python-library-history/return-transition.bundle` redirected to a separate file. The first pin `35cadb24832c3dfd57e8ab321ce106142d5f6be5` selected producer `7cfe968ec94eac9555ed00d8551f40a0cb5b5eb4`. Neither is an activation input for this correction.
 
 The [clock regression](../../profiles/python/evidence/return/clock.json) replays the coordinated 2099 substitution on copies of the original captures. Both original evidence predicates accepted it. Both corrected predicates reject it with exit 1. The service, settings, client, P2, accepted inputs and all prior commitments are unchanged. Only the runner document differs between the two proposal tips. Review the replacement producer, runner and fresh evidence independently before any decision.
 

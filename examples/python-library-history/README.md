@@ -23,7 +23,7 @@ The [stage 1 implementation and independent review probe](first-loan.md) continu
 | `f998d538d4b6bce16e2757321a6e5d66aef246c8` | Independent review of L1–L5 v1 before any application code |
 | `5186c153806349233f79cbac690c088eea676589` | Delegated decision authorizing L1–L5 v1 before implementation |
 
-At this checkpoint the project has no application code, bindings or remote. The starter is pinned at Harness `1df40a3866d66108b397069d35350339a2fe2495`. The [Harness design](../../openspec/changes/add-python-library-profile/design.md) at `deba49d439b592a3b0f430fac6e9869105495e49` sets the exercise. Neither revision grants project authority.
+At this checkpoint the project has no application code, bindings or remote. The starter is pinned at Harness `1df40a3866d66108b397069d35350339a2fe2495`. The [Harness design](../../openspec/changes/archive/2026-12-27-add-python-library-profile/design.md) at `deba49d439b592a3b0f430fac6e9869105495e49` sets the exercise. Neither revision grants project authority.
 
 ## Replay the checkpoint
 
@@ -74,7 +74,7 @@ node -e 'require("node:assert/strict").deepEqual(require(process.argv[1]).gaps, 
 
 ## Questions for independent review
 
-Compare the project diff with [tasks 1.1–1.8](../../openspec/changes/add-python-library-profile/tasks.md), the [Python scenarios](../../openspec/changes/add-python-library-profile/specs/greenfield-python-profile/spec.md) and [PostgreSQL scenarios](../../openspec/changes/add-python-library-profile/specs/postgres-schema-transitions/spec.md).
+Compare the project diff with [tasks 1.1–1.8](../../openspec/changes/archive/2026-12-27-add-python-library-profile/tasks.md), the [Python scenarios](../../openspec/changes/archive/2026-12-27-add-python-library-profile/specs/greenfield-python-profile/spec.md) and [PostgreSQL scenarios](../../openspec/changes/archive/2026-12-27-add-python-library-profile/specs/postgres-schema-transitions/spec.md).
 
 - Do L1–L2 protect the actor, permission and last copy through the decision, with a precise commit point and zero effects on refusal?
 - Do L3–L4 distinguish all four failures, bind the original receipt to its reader and input, and prevent reissuance while an attempt is invisible?

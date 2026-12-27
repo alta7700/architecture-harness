@@ -1,6 +1,6 @@
 # Stage 3 · Python discovery
 
-[Authorization](../../../openspec/changes/add-python-library-profile/approval.md) · [Tasks](../../../openspec/changes/add-python-library-profile/tasks.md) · [Verification](../evidence/discovery.md)
+[Authorization](../../../openspec/changes/archive/2026-12-27-add-python-library-profile/approval.md) · [Tasks](../../../openspec/changes/archive/2026-12-27-add-python-library-profile/tasks.md) · [Verification](../evidence/discovery.md)
 
 The opt-in driver extends the [installed stage 2 pair](../README.md). Commands without an explicit profile go to its original driver. Install from a trusted full Harness clone on macOS arm64 with Bash, Git, Node 24.18.0, npm 11.16.0, OpenSpec 2.2.0, sandbox-exec and the [reference binaries](../../../examples/python-library/tools.sha256) first on PATH. The [installer](../install-discovery.mjs) copies the workers from the Harness commit, records file hashes, installs the [analyzer wheels](analyzers.txt) and rebuilds the consumer with its [separate npm lock](package-lock.json). Cold caches require npm and PyPI access. The checkout, installer, dependency installation and runner-selected Git base are trusted.
 

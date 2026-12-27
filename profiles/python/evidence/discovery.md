@@ -2,7 +2,7 @@
 
 [Reproduction instructions](../discovery/README.md) · [Replay script](../replay-discovery) · [Captured report](discovery.json) · [Report checks](../controls/reference.mjs)
 
-The [decision to start](../../../openspec/changes/add-python-library-profile/decisions/02-observation.md) is recorded at c4a25cdea574c2d62e6c3edd9bd360f37d90a6bf. The [approved design](../../../openspec/changes/add-python-library-profile/approval.md) is deba49d439b592a3b0f430fac6e9869105495e49. The implementation under test is 2bae24549c20ac59e34ee642ccbc7bc1f3386b92. Use the following commands from a full checkout for the implementation diff and the complete handoff diff.
+The [decision to start](../../../openspec/changes/archive/2026-12-27-add-python-library-profile/decisions/02-observation.md) is recorded at c4a25cdea574c2d62e6c3edd9bd360f37d90a6bf. The [approved design](../../../openspec/changes/archive/2026-12-27-add-python-library-profile/approval.md) is deba49d439b592a3b0f430fac6e9869105495e49. The implementation under test is 2bae24549c20ac59e34ee642ccbc7bc1f3386b92. Use the following commands from a full checkout for the implementation diff and the complete handoff diff.
 
 ```bash
 git diff c4a25cdea574c2d62e6c3edd9bd360f37d90a6bf 2bae24549c20ac59e34ee642ccbc7bc1f3386b92

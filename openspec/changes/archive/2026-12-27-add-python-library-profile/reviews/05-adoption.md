@@ -4,9 +4,9 @@
 
 ## Project and replay
 
-I restored the [adopted history](../../../../examples/python-library-history/adopted.md) in a separate directory, ran strict Git fsck, and compared the code, migrations, settings, intent, bindings and pin with their approved revisions. `a86c8b0d30cea5c32fb3f8844fcd31b238781f27` adds only the project adoption record to `24bc4313a6d895fd1e3d16bb93da0601b033fad2`. That record quotes the correct digests, separate roles and decision. Its hard limit list is empty. No return operation or approval is present.
+I restored the [adopted history](../../../../../examples/python-library-history/adopted.md) in a separate directory, ran strict Git fsck, and compared the code, migrations, settings, intent, bindings and pin with their approved revisions. `a86c8b0d30cea5c32fb3f8844fcd31b238781f27` adds only the project adoption record to `24bc4313a6d895fd1e3d16bb93da0601b033fad2`. That record quotes the correct digests, separate roles and decision. Its hard limit list is empty. No return operation or approval is present.
 
-In another clean clone of the final stage commit I ran `profiles/python/adoption/replay stored`. The [replay](../../../../profiles/python/adoption/replay) exited 0, checked the 14 recorded hashes and both bundles, restored the project inputs, installed `021c44eaeda768ea44242cc027516cf0379c2215` from offline caches and reproduced the joins, summary and comparison. All six execution IDs and six database cluster IDs were distinct. The [records](../../../../profiles/python/evidence/adopted.md) and installed verifier agree.
+In another clean clone of the final stage commit I ran `profiles/python/adoption/replay stored`. The [replay](../../../../../profiles/python/adoption/replay) exited 0, checked the 14 recorded hashes and both bundles, restored the project inputs, installed `021c44eaeda768ea44242cc027516cf0379c2215` from offline caches and reproduced the joins, summary and comparison. All six execution IDs and six database cluster IDs were distinct. The [records](../../../../../profiles/python/evidence/adopted.md) and installed verifier agree.
 
 - Local and Git receive on the adopted SHA both yielded architecture 0, application 0, join 0.
 - The synthetic child produced architecture 0, application 1, join 1. The separate status query for the base remained 0.

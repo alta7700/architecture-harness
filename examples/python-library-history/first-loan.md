@@ -1,6 +1,6 @@
 # Stage 1 · replay and review the first loan
 
-**[Independent review](../../openspec/changes/add-python-library-profile/reviews/01-first-loan.md) passed on Harness `e15b3fae34c208777a8df99fca30b81b8feb1038`.** [Readable source](../python-library/README.md) · [Full history](first-loan.bundle) · [Pre-code checkpoint](README.md) · [SQL control](probes/sql-decision.patch)
+**[Independent review](../../openspec/changes/archive/2026-12-27-add-python-library-profile/reviews/01-first-loan.md) passed on Harness `e15b3fae34c208777a8df99fca30b81b8feb1038`.** [Readable source](../python-library/README.md) · [Full history](first-loan.bundle) · [Pre-code checkpoint](README.md) · [SQL control](probes/sql-decision.patch)
 
 The original four-commit bundle is unchanged. The new bundle contains those commits and seven more on the example's `dev`. Compare the project from the delegated [decision](architecture/decisions/first-loan.md) at `5186c153806349233f79cbac690c088eea676589` through `03dbec6d50585a8bd01f811608983baa84efd5de` against [L1–L5 v1](architecture/brief.md). The tree is `f2e73585c55a6a5cea3bc763deda25ffcb088b32`. The Harness implementation base is `f9ed34ff26cb3885cae76ba12268f3e550f260e8` and the design is `deba49d439b592a3b0f430fac6e9869105495e49`.
 

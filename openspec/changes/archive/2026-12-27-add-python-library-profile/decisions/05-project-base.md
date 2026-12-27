@@ -1,6 +1,6 @@
 # Project adoption authorization · task 5.6
 
-The owner's delegated representative for the Python profile approved the protected baseline in the [reviewed bundle](../../../../examples/python-library-history/baseline-review.bundle). The decision applies to the [pre-adoption review](../reviews/05-pre-adoption.md) at `b56467e969c482ea0241df329da19ef9843d9dc1` on Harness `6623df3edf6f2cf79fe390c92e9d8a9050427e96`.
+The owner's delegated representative for the Python profile approved the protected baseline in the [reviewed bundle](../../../../../examples/python-library-history/baseline-review.bundle). The decision applies to the [pre-adoption review](../reviews/05-pre-adoption.md) at `b56467e969c482ea0241df329da19ef9843d9dc1` on Harness `6623df3edf6f2cf79fe390c92e9d8a9050427e96`.
 
 | Input | Revision |
 | --- | --- |

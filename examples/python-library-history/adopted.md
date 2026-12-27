@@ -1,6 +1,6 @@
 # Adopted library baseline · task 5.6
 
-The owner's delegated representative authorized the exact protected inputs in the [project decision](../../openspec/changes/add-python-library-profile/decisions/05-project-base.md) at Harness `a61c89957ea6a7d6044a600664e8bf7bf3d9dc7e`. The [coordinator's independent review](../../openspec/changes/add-python-library-profile/reviews/05-pre-adoption.md) at `b56467e969c482ea0241df329da19ef9843d9dc1` covered the corrected implementation through `6623df3edf6f2cf79fe390c92e9d8a9050427e96`. The [original design](../../openspec/changes/add-python-library-profile/design.md) is at `deba49d439b592a3b0f430fac6e9869105495e49`.
+The owner's delegated representative authorized the exact protected inputs in the [project decision](../../openspec/changes/archive/2026-12-27-add-python-library-profile/decisions/05-project-base.md) at Harness `a61c89957ea6a7d6044a600664e8bf7bf3d9dc7e`. The [coordinator's independent review](../../openspec/changes/archive/2026-12-27-add-python-library-profile/reviews/05-pre-adoption.md) at `b56467e969c482ea0241df329da19ef9843d9dc1` covered the corrected implementation through `6623df3edf6f2cf79fe390c92e9d8a9050427e96`. The [original design](../../openspec/changes/archive/2026-12-27-add-python-library-profile/design.md) is at `deba49d439b592a3b0f430fac6e9869105495e49`.
 
 ## Custody and scope
 

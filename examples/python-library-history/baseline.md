@@ -1,6 +1,6 @@
 # Active loans · independent review packet
 
-**Historical proposal.** See the [later review and adoption](adopted.md). This packet implements the display query described in [Later](architecture/brief.md) under the [approved design](../../openspec/changes/add-python-library-profile/design.md) at `deba49d439b592a3b0f430fac6e9869105495e49`. [The stage 4 decision](../../openspec/changes/add-python-library-profile/decisions/04-postgres.md) authorizes the exercise. No return operation, adoption, project OpenSpec initialization or deployment is included.
+**Historical proposal.** See the [later review and adoption](adopted.md). This packet implements the display query described in [Later](architecture/brief.md) under the [approved design](../../openspec/changes/archive/2026-12-27-add-python-library-profile/design.md) at `deba49d439b592a3b0f430fac6e9869105495e49`. [The stage 4 decision](../../openspec/changes/archive/2026-12-27-add-python-library-profile/decisions/04-postgres.md) authorizes the exercise. No return operation, adoption, project OpenSpec initialization or deployment is included.
 
 ## Corrected packet
 

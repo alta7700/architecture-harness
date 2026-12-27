@@ -6,7 +6,7 @@ The maintainer's delegated representative accepted stage 7, including 7.2, and t
 | --- | --- |
 | [Approved design](design.md) and all three specification deltas | `deba49d439b592a3b0f430fac6e9869105495e49` |
 | Executable candidate tested against Node 0.4.2 | `b0bf2d589c8029ada35acdfbcb769b0a4753bbb1` |
-| [Reviewed package](../../../profiles/python/evidence/qualification.md) including the checkout history clarification | `49aab2ccce56a29b3789b902a15cb9a4f4335044` |
+| [Reviewed package](../../../../profiles/python/evidence/qualification.md) including the checkout history clarification | `49aab2ccce56a29b3789b902a15cb9a4f4335044` |
 | [Independent conformance review](reviews/07-stage.md) | `2b4bf8fe049a7413931db590b8141da2271549ae` |
 
 ## Basis

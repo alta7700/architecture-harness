@@ -6,7 +6,7 @@ This is a proposal under [APR-01](../../docs/constitution/rules.json). Independe
 
 ## Review boundary
 
-Harness starts at `297f441b845693a4253cbcb2d8969c48e39a2f35` on `codex/python-06-return`. The [adoption authorization](../../openspec/changes/add-python-library-profile/decisions/05-project-base.md) and [stage decision](../../openspec/changes/add-python-library-profile/decisions/05-adoption.md) allow standalone initialization. The [approved Harness design](../../openspec/changes/add-python-library-profile/design.md) at `deba49d439b592a3b0f430fac6e9869105495e49` and [tasks 6.1–6.6](../../openspec/changes/add-python-library-profile/tasks.md) separate this decision from post-code checks. Harness commit `1537e5f2003dffc80cb236a60b03316bb6412a13` carries the bundle and patch.
+Harness starts at `297f441b845693a4253cbcb2d8969c48e39a2f35` on `codex/python-06-return`. The [adoption authorization](../../openspec/changes/archive/2026-12-27-add-python-library-profile/decisions/05-project-base.md) and [stage decision](../../openspec/changes/archive/2026-12-27-add-python-library-profile/decisions/05-adoption.md) allow standalone initialization. The [approved Harness design](../../openspec/changes/archive/2026-12-27-add-python-library-profile/design.md) at `deba49d439b592a3b0f430fac6e9869105495e49` and [tasks 6.1–6.6](../../openspec/changes/archive/2026-12-27-add-python-library-profile/tasks.md) separate this decision from post-code checks. Harness commit `1537e5f2003dffc80cb236a60b03316bb6412a13` carries the bundle and patch.
 
 | Library revision | Scope |
 | --- | --- |

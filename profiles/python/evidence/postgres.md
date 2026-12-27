@@ -1,6 +1,6 @@
 # Stage 4 · PostgreSQL evidence
 
-[Approval](../../../openspec/changes/add-python-library-profile/approval.md) · [Stage entry](../../../openspec/changes/add-python-library-profile/decisions/03-discovery.md) · [Criteria](../../../openspec/changes/add-python-library-profile/specs/postgres-schema-transitions/spec.md) · [Reproduction](../postgres/README.md#reproduce-stage-4)
+[Approval](../../../openspec/changes/archive/2026-12-27-add-python-library-profile/approval.md) · [Stage entry](../../../openspec/changes/archive/2026-12-27-add-python-library-profile/decisions/03-discovery.md) · [Criteria](../../../openspec/changes/archive/2026-12-27-add-python-library-profile/specs/postgres-schema-transitions/spec.md) · [Reproduction](../postgres/README.md#reproduce-stage-4)
 
 Start at Harness 44d30ed96860ef37d0586542d888231a28b198f7. The following synthetic captures were produced by 5450bfd6b49dba173fd9d3c0e1b772c1cd009594. The [checker](../controls/postgres.mjs) recalculates payload digests, verifies worker files against the producer, rechecks core verdicts and follows session links. The replay recreates fresh runs with new machine-local IDs, server times and generated values. The temporary transition commit can vary. Its tree must match. The committed [bundle](../../../examples/python-library-history/first-loan.bundle) supplies the independent project history.
 

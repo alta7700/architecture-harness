@@ -8,8 +8,8 @@ The [adoption packet](../../../examples/python-library-history/adopted.md) ident
 | --- | --- |
 | 5.1–5.2 | [Reader isolation and SQL projections](baseline.md#what-was-observed) cover 401, two readers, a concurrent committed update, typed page and count, bulk Catalog access after release and both filter-removal variants. |
 | 5.3–5.4 | [Database measurements](../postgres/README.md#read-and-cost-witnesses) cover 1 and 20 loans, waits and the controlled responder. The [comparison controls](../controls/comparison.py) distinguish contradictions from missing observations after per-attempt verification. |
-| 5.5 | [The pre-adoption checkpoint](baseline.md) preserves the incomplete outcome, affected selection, fallback and mandatory coverage controls. [Independent review](../../../openspec/changes/add-python-library-profile/reviews/05-pre-adoption.md) covers the corrected settings and pin. |
-| 5.6 | [Delegated decision](../../../openspec/changes/add-python-library-profile/decisions/05-project-base.md), [separate adoption commit](../../../examples/python-library-history/adopted.bundle) and the clean base runs below. |
+| 5.5 | [The pre-adoption checkpoint](baseline.md) preserves the incomplete outcome, affected selection, fallback and mandatory coverage controls. [Independent review](../../../openspec/changes/archive/2026-12-27-add-python-library-profile/reviews/05-pre-adoption.md) covers the corrected settings and pin. |
+| 5.6 | [Delegated decision](../../../openspec/changes/archive/2026-12-27-add-python-library-profile/decisions/05-project-base.md), [separate adoption commit](../../../examples/python-library-history/adopted.bundle) and the clean base runs below. |
 
 ## Observed results
 

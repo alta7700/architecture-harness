@@ -1,6 +1,6 @@
 # Stage 2.1 · independent observation
 
-[Approved design §5](../../openspec/changes/add-python-library-profile/design.md) · [L1–L5](../../examples/python-library/architecture/brief.md) · [Raw captures and results](evidence/observation)
+[Approved design §5](../../openspec/changes/archive/2026-12-27-add-python-library-profile/design.md) · [L1–L5](../../examples/python-library/architecture/brief.md) · [Raw captures and results](evidence/observation)
 
 The runner clones the SHA-256 pinned [first-loan bundle](../../examples/python-library-history/first-loan.bundle) and checks commit and tree. The baseline uses the exact application source. Three controls modify a private copy through [source()](worker/trial.py). File hashes identify each copy. No adopted settings, HTTP coverage or general static analysis are claimed here.
 

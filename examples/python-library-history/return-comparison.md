@@ -10,7 +10,7 @@
 | Independent direct child and tree | `ac9e7abcecf9ddf321a634f9a4add1524c690c94` · `9b0afefddde96261b4613b368340d6b9315849e7` |
 | Original local and receive evidence | Harness `3c78cd5817a80efe5293d2400597bdba3f5d9f6f` |
 | [Record-only selection](../../profiles/python/evidence/return/record.json) | Harness `58cdd5b546bf810fb815c3fe6b8ba5ee8da7725a` |
-| [Scoped decision](../../openspec/changes/add-python-library-profile/decisions/06-transition.md) | Harness `d4ccb0ce0348c05620cdbfcd4cf41aeca919b403` |
+| [Scoped decision](../../openspec/changes/archive/2026-12-27-add-python-library-profile/decisions/06-transition.md) | Harness `d4ccb0ce0348c05620cdbfcd4cf41aeca919b403` |
 | Immutable producer | Harness `b6f9ae55dbdcb8ae088b2a6b1b307b64ed46f751` |
 | Adopted base | `a86c8b0d30cea5c32fb3f8844fcd31b238781f27` |
 | Settings and pin | `00f5a889c7cbfe9ab51c6e6f466f3e9c7f601a2f` → `5aa04e14e1b82341efc7664125b934f7881d8621` |
