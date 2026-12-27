@@ -29,5 +29,5 @@
 ## 5. Verify the result independently
 
 - [x] 5.1 Obtain an independent review of the actual diff, pins, tests, adverse cases and clean installed replay on the precise candidate. Fix any findings and repeat affected qualification, pin generation and review.
-- [ ] 5.2 Collect the consumer operator's independent result on the project-approved binding. Require successful normal baseline, complete application receipt and matching join. Keep any project blocker separate from the synthetic result. Retain only publishable evidence in Harness.
-- [ ] 5.3 Run strict OpenSpec validation and report exact SHAs, checks, remaining limitations and the separate delivery follow-up for acceptance. Keep synchronization and archive pending acceptance.
+- [x] 5.2 Collect the consumer operator's independent result on the project-approved binding. Require successful normal baseline, complete application receipt and matching join. Keep any project blocker separate from the synthetic result. Retain only publishable evidence in Harness.
+- [x] 5.3 Run strict OpenSpec validation and report exact SHAs, checks, remaining limitations and the separate delivery follow-up for acceptance. Keep synchronization and archive pending acceptance.
