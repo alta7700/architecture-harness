@@ -9,7 +9,7 @@ root=$PWD
 q="$root/profiles/python/transition"
 saved="$root/profiles/python/evidence/return"
 history="$root/examples/python-library-history"
-producer=7cfe968ec94eac9555ed00d8551f40a0cb5b5eb4
+producer=b6f9ae55dbdcb8ae088b2a6b1b307b64ed46f751
 legacy=021c44eaeda768ea44242cc027516cf0379c2215
 work=$(mktemp -d /private/tmp/ah-return.XXXXXXXX)
 echo "Private review directory $work"
@@ -45,6 +45,10 @@ done
 test "$(git -C "$work/app" rev-parse HEAD)" = "$head"
 test "$(git -C "$work/records" rev-parse origin/dev)" = 7ec2b2f5a73e1012c53874cf19d51f04da07c6e1
 git -C "$work/records" diff --exit-code "$head" HEAD -- .architecture src tests scripts db
+first=$(git show dfc5ecd6515ec04af00bc77b66650677d0c35d6c:profiles/python/evidence/return/proposal.json | node -p 'JSON.parse(require("fs").readFileSync(0)).pin')
+test "$(git -C "$work/records" rev-parse origin/archive/return-transition-first)" = "$first"
+test "$(git -C "$work/records" rev-parse "$first^")" = "$(git -C "$work/records" rev-parse origin/proposal/return-transition^)"
+test "$(git -C "$work/records" diff --name-only "$first" origin/proposal/return-transition)" = .architecture/runner.json
 install_kit() (
   cd "$1"
   node profiles/python/install.mjs "$2"
@@ -81,7 +85,7 @@ fi
 cmp "$work/proposal.json" "$saved/proposal.json"
 test "$(git -C "$work/records" rev-parse origin/proposal/return-transition)" = "$(node -p 'require(process.argv[1]).pin' "$work/proposal.json")"
 if [[ "$mode" = stored ]]; then
-  for key in controls comparison compatibility summary semantics plan; do
+  for key in controls comparison compatibility summary semantics plan clock; do
     cmp "$work/$key.json" "$saved/$key.json"
   done
 fi

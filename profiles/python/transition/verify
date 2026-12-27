@@ -15,6 +15,7 @@ fi
 node "$q/controls.mjs" "$work" "$kit" > "$work/controls.json"
 node "$q/propose.mjs" "$work" "$kit"
 node "$q/plan.mjs" "$work" "$kit" "$harness" > "$work/plan.json"
+"$py" -IB "$q/clock_test.py" "$kit" "$work" "$harness" > "$work/clock.json"
 node - "$work" <<'JS'
 const assert=require('node:assert/strict');
 const read=name=>require(process.argv[2]+'/'+name+'.json');
