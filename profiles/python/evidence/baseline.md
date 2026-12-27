@@ -1,6 +1,6 @@
 # Stage 5 · service and proposed baseline
 
-**Admission remains incomplete (2).** The [decision packet](../../../examples/python-library-history/baseline.md) identifies the three project revisions. The [installation and controller procedure](../baseline/README.md) describes the local Git CI boundary. The approved Harness design is `deba49d439b592a3b0f430fac6e9869105495e49`. The stage starts at `b706a47c43a71f1529133c962c4105ffa8828ce7` and the installed producer is `8e1c83fc00c70b44779801ec9496f5d9bf57cdde`. The later review files, controls and captures do not change the installed kit.
+**Admission remains incomplete (2).** The [decision packet](../../../examples/python-library-history/baseline.md) identifies the three project revisions. The [installation and controller procedure](../baseline/README.md) describes the local Git CI boundary. The approved Harness design is `deba49d439b592a3b0f430fac6e9869105495e49`. The stage starts at `b706a47c43a71f1529133c962c4105ffa8828ce7` and the installed producer is `021c44eaeda768ea44242cc027516cf0379c2215`. The later review files, controls and captures do not change the installed kit.
 
 ## Preserved executions
 
@@ -13,6 +13,26 @@
 | Proposed pin, installed CLI | [report](baseline/pin-architecture.json.gz) | [report](baseline/pin-application.json.gz) | [pair](baseline/pin-join.json.gz) |
 
 For each architecture JSON follow postgres.evidence.backend.payload.checks to the original observer rows, HTTP exchanges, application traces, server logs and waits. The [audit command](../baseline/verify-stored) rechecks the stored envelopes with the installed join, recomputes each settings proposal from the service, reconstructs both PostgreSQL files in the original JSON encoding and checks the comparison byte for byte. Fresh runs have different execution IDs, cluster IDs, generated receipts, timestamps and file digests. Compare only after revalidating provenance. No clock tolerance or performance threshold is inferred.
+
+## Independent review correction · outbox access
+
+The coordinator found that the previous proposal allowed the issuance command to read the event table. That was an error in the synthetic intent. The command records an event once. The independent observer reads back the durable rows. Treating its SELECT as a command permission would allow an additional same-owner read without a business obligation. Neither L1–L5 nor the service needs it. The superseded packet remains available at Harness `5ee49e04d8b94d652a3b3cd31a395b39c492e024`. Do not use its settings or runner.
+
+The corrected producer checks exact agreement between proposed access and resolved SQL actions when exporting this baseline. It matches source path, line, operation and actor against independently exercised sites, excluding transaction control. It never infers new permissions from candidate SQL. [The audit](../baseline/inspect.mjs) also checks that restoring the extra READ or removing the required INSERT rejects export. The 11 source sites account for 10 distinct operation, table and action combinations. Page and count share one permission.
+
+| Operation | Owner of the SQL | Table | Observed actions |
+| --- | --- | --- | --- |
+| POST /loans | Lending | lending.permissions | READ |
+| POST /loans | Lending | lending.copies | READ |
+| POST /loans | Lending | lending.attempts | INSERT, READ, UPDATE |
+| POST /loans | Lending | lending.loans | READ, INSERT |
+| POST /loans | Lending | lending.outbox | INSERT |
+| GET /loans | Lending | lending.loans | READ (page and count) |
+| GET /loans | Catalog | catalog.titles | READ |
+
+[The one-line mutant](../controls/outbox-read.mjs) adds one parameterized SELECT in Repository.record_event. [Its captured effects-only report](baseline/outbox-read.json.gz) resolves the original INSERT and new READ to the same actor and owner. The only violation is `unpermitted access POST /loans lending READ lending.outbox` (exit 1, no gaps). This control checks the actual source against the migrated schema before executing the modified command. The offline audit rebuilds its tree, verifies the source blob and raw digest, then checks the recorded attribution and verdict.
+
+The service probes revoke SELECT and UPDATE on lending.outbox for the application login. The PostgreSQL proof records the measured role grants in effects.outboxPrivileges. It requires borrower INSERT, no borrower SELECT or UPDATE, and witness SELECT. In commands.raw.single inspect the server records matching lending.outbox. The borrower's one INSERT and the separate read-only witness sessions surround a change from zero events to one LoanIssued. Match before and after PIDs to the witnessed SELECT statements and compare the durable event to the receipt. These are probe roles in disposable databases. The policy matrix enforces operation scope independently of table ownership and database grants.
 
 ## What was observed
 
@@ -32,4 +52,4 @@ With Node 24.18.0 and npm 11.16.0 in the clean producer checkout, `npm ci --igno
 
 A second operator, independent environments and the full Node comparison remain for stage 7. The evidence provides no independent verdict, acceptance, production security claim, remote CI integration or release authorization.
 
-The combined live rehearsal also completed with exit 0 from clean bundle and producer checkouts. The added negative status queries were exercised separately on the received reports from that run and the retained pair. The offline audit passed with the stored reports, including the full-file comparison controls. The reviewer installation commands reproduced all four canonical settings and pin digests from a new clone. OpenSpec 2.2.0 strict validation passed all 13 items. These are author checks. Task 5.6 awaits an independent review, an explicit decision and a clean verification of the adopted base.
+The combined live rehearsal also completed with exit 0 from clean bundle and producer checkouts. The live rehearsal ran the negative status queries against copies of the received reports. The offline audit passed with the stored reports, including the full-file comparison controls. The reviewer installation commands reproduced all four canonical settings and pin digests from a new clone. OpenSpec 2.2.0 strict validation passed all 13 items. These are author checks. Task 5.6 awaits an independent review, an explicit decision and a clean verification of the adopted base.
