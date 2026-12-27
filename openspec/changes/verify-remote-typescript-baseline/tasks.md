@@ -2,7 +2,7 @@
 
 ## 1. Establish the baseline and guardrails
 
-- [ ] 1.1 Record the independent design review and explicit maintainer decision for the exact design revision before Apply. Preserve the existing manual approval boundary for project adoption.
+- [x] 1.1 Record the independent design review and explicit maintainer decision for the exact design revision before Apply. Preserve the existing manual approval boundary for project adoption.
 - [ ] 1.2 Convert the [0.4.2 observations](evidence/reproduction.md) into reproducible neutral tests. Include an actual typed client, a mounted server with the imported request schema, supported middleware and array bounds, a real caller and a disposable PostgreSQL consumer. Record failing controls on the historical installed pair.
 - [ ] 1.3 Confirm the authorized SSH context, daemon identity, available storage, Node, npm and PostgreSQL versions. Use simulated CLI cases for alternate or unavailable engines. Do not start a local engine or change the global context.
 
