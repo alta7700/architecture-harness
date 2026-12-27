@@ -1,5 +1,7 @@
 # Review the first loan · stage 1, task 1.1
 
+[Stage 6 independent verdict comparison and pending acceptance](return-comparison.md)
+
 [Stage 6 implementation evidence and independent review handoff](return-qualified.md)
 
 [Stage 6 return proposal and pre-Apply replay](return-proposal.md)
