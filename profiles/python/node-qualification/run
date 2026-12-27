@@ -1,0 +1,125 @@
+#!/usr/bin/env bash
+# One uninterrupted matrix and two checks of the frozen 0.4.2 consumer.
+set -euo pipefail
+umask 022
+unset DOCKER_HOST BUILDX_BUILDER NODE_OPTIONS NODE_PATH HARNESS_CHECKER HARNESS_GREENFIELD_TOOLS
+unset PYTHONHOME PYTHONPATH VIRTUAL_ENV HARNESS_TASK_UID BASH_ENV ENV
+export GIT_NO_REPLACE_OBJECTS=1 GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+export DOCKER_CONTEXT=${DOCKER_CONTEXT:?approved SSH context}
+export DOCKER_ENDPOINT=${DOCKER_ENDPOINT:?independently selected SSH URI}
+export npm_config_offline=true
+root=$(pwd -P)
+p="$root/profiles/python"
+q="$p/node-qualification"
+sha=${1:?full candidate SHA}
+old=9bb0ac35b50c1d6792b3b64b05e4d79e3b39f2a4
+[[ $# = 1 && "$sha" =~ ^[0-9a-f]{40}$ ]]
+test "$(git rev-parse HEAD)" = "$sha"
+test "$(git rev-parse --is-shallow-repository)" = false
+test -z "$(git status --porcelain --ignored)"
+test "$(node -v)" = v24.18.0
+test "$(npm -v)" = 11.16.0
+git diff --exit-code "$old" "$sha" -- src package.json npm-shrinkwrap.json tsconfig.json \
+  examples/library-history scripts/history.mjs profiles/greenfield/{start,test,toolchain,delivery/nx,astro,navigation,transitions/{join.mjs,shared-review-release.json,fixture}}
+source "$p/remote-context"
+require_remote_context "$DOCKER_CONTEXT" "$DOCKER_ENDPOINT"
+engine=$(docker --context "$DOCKER_CONTEXT" info --format '{{.Name}} {{.ID}} {{.ServerVersion}} {{.Architecture}}')
+echo "$engine"
+df -h /private/tmp
+work=$(mktemp -d /private/tmp/n7.XXXXXXXX)
+echo "Private directory $work"
+mkdir "$work/packet"
+out="$work/m"
+# The unchanged stage 2 runner creates its own restricted PATH and SSH connection.
+"$p/node-matrix" "$out" > "$work/matrix.log" 2>&1 || {
+  grep '^not ok ' "$work/matrix.log" || true
+  exit 2
+}
+grep -Fxq "$engine" "$work/matrix.log"
+grep -Fxq 'No remaining run containers or volumes' "$work/matrix.log"
+grep -Eq '^18\.[0-9]+' "$work/matrix.log"
+for side in historical candidate; do
+  cmp "$p/evidence/node.txt" "$out/$side.txt"
+  cp "$out/$side.txt" "$work/packet/$side.txt"
+done
+echo 'Reference summaries matched on both installations'
+df -h "$work"
+# Reuse the restricted path and its context file with a fresh control socket.
+# The matrix has already stopped its own resources and closed the first socket.
+socket="$out/mux"
+endpoint=${DOCKER_ENDPOINT#ssh://}
+label="ah.join=$(node -p 'require("node:crypto").randomUUID()')"
+remote() { "$cli" --context "$DOCKER_CONTEXT" "$@"; }
+cli=$(type -P docker)
+require_remote_context "$DOCKER_CONTEXT" "$DOCKER_ENDPOINT"
+test "$(remote info --format '{{.Name}} {{.ID}} {{.ServerVersion}} {{.Architecture}}')" = "$engine"
+ssh -M -S "$socket" -o BatchMode=yes -fN "$endpoint"
+cleanup() {
+  local ids
+  ids=$(remote ps -q --filter "label=$label")
+  if [[ -n "$ids" ]]; then remote stop -t 2 $ids >/dev/null; fi
+  ids=$(remote volume ls -q --filter "label=$label")
+  if [[ -n "$ids" ]]; then remote volume rm $ids >/dev/null; fi
+  test -z "$(remote ps -aq --filter "label=$label")"
+  test -z "$(remote volume ls -q --filter "label=$label")"
+  /usr/bin/ssh -S "$socket" -O exit "$endpoint"
+  echo 'Join resources cleared'
+}
+trap cleanup EXIT
+node - "$out/bin/context.json" "$label" "$cli" "$socket" <<'JS'
+const [file,label,cli,socket]=process.argv.slice(2), config=require(file);
+const assert=require('node:assert/strict');
+assert.deepEqual([config.context,'ssh://'+config.endpoint,config.cli,config.socket],
+  [process.env.DOCKER_CONTEXT,process.env.DOCKER_ENDPOINT,cli,socket]);
+require('node:fs').writeFileSync(file,JSON.stringify({...config,label}));
+JS
+mv "$out/bin/docker" "$out/bin/transport.mjs"
+for cmd in find wc awk xargs cut readlink which uname; do
+  if [[ ! -e "$out/bin/$cmd" ]]; then ln -s "$(type -P "$cmd")" "$out/bin/$cmd"; fi
+done
+export TMPDIR="$out/tmp" PATH="$out/bin"
+for name in python python3 python3.14 uv; do
+  if command -v "$name"; then exit 2; fi
+done
+# Keep the CLI credential and private endpoint out of the results.
+image=postgres@sha256:194e55feb2597b1465dbee81cc9fd8d204566cd2eb42c8d22fd6c931a38781b1
+for side in historical candidate; do
+  /bin/df -h "$work"
+  kit="$out/$side"
+  rev=$old
+  if [[ "$side" = candidate ]]; then rev=$sha; fi
+  test "$(git -C "$kit" rev-parse HEAD)" = "$rev"
+  test -z "$(git -C "$kit" status --porcelain --ignored)"
+  # The installed driver deliberately drops most environment variables. Restore
+  # only transport inputs at the docker executable boundary, even with env -i.
+  {
+    echo '#!/bin/bash'
+    printf 'export DOCKER_CONTEXT=%q DOCKER_ENDPOINT=%q HARNESS_GREENFIELD_TOOLS=%q\n' \
+      "$DOCKER_CONTEXT" "$DOCKER_ENDPOINT" "$work/$side-install/node_modules/architecture-harness-greenfield-tools"
+    printf 'exec node %q "$@"\n' "$out/bin/transport.mjs"
+  } > "$out/bin/docker"
+  chmod +x "$out/bin/docker"
+  test "$(env -i PATH="$PATH" HOME="$HOME" docker info --format '{{.Name}} {{.ID}} {{.ServerVersion}} {{.Architecture}}')" = "$engine"
+  echo "$side restored remote engine identity"
+  password=$(node -p 'require("node:crypto").randomBytes(24).toString("hex")')
+  db=$(docker run --rm -d -p 127.0.0.1::5432 --tmpfs /var/lib/postgresql:rw,size=512m \
+    -e "POSTGRES_PASSWORD=$password" -e POSTGRES_DB=architecture_test "$image")
+  address=$(docker port "$db" 5432/tcp)
+  export HARNESS_POSTGRES_URL="postgresql://postgres:$password@$address/architecture_test"
+  for ((i=0;i<60;i++)); do
+    if psql "$HARNESS_POSTGRES_URL" -XAtqw -c 'show server_version' 2>/dev/null; then break; fi
+    sleep 1
+  done
+  psql "$HARNESS_POSTGRES_URL" -Xqw -v ON_ERROR_STOP=1 -c 'CREATE DATABASE application_test TEMPLATE template0'
+  node "$q/side.mjs" "$work" "$side" "$rev" > "$work/$side.log" 2>&1
+  docker stop -t 2 "$db" >/dev/null
+  /usr/bin/ssh -S "$socket" -O cancel -L "$address:$address" "$endpoint"
+  test -z "$(git -C "$kit" status --porcelain --ignored)"
+  echo "$side application, architecture, join and adverse controls passed"
+done
+node "$q/compare.mjs" "$work" "$old" "$sha"
+cleanup
+trap - EXIT
+cd "$work/packet"
+/usr/bin/shasum -a 256 * > SHA256SUMS
+/usr/bin/shasum -a 256 -c SHA256SUMS
