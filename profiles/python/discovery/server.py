@@ -111,7 +111,8 @@ async def serve():
             print(
                 json.dumps(
                     {
-                        "operation": scope["method"] + " " + scope["path"],
+                        "operation": scope["method"] + " " + getattr(scope.get("route"), "path", scope["path"]),
+                        "wirePath": scope["path"],
                         "registrations": registrations(app),
                         "calls": list(calls.values()),
                     }

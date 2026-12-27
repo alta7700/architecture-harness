@@ -6,12 +6,13 @@ import { generateSdk, writeTree, differences, outputTree } from '../node_modules
 import { sha } from '../python/integrity.mjs';
 
 const root = import.meta.dirname;
-const profile = process.argv[3] === 'service' ? 'service' : 'consumer';
+const profile = ['service','returns'].includes(process.argv[3]) ? process.argv[3] : 'consumer';
 const pin = JSON.parse(readFileSync(join(root,profile+'.json')));
 const hash = tree => Object.fromEntries(Object.entries(tree).map(([path,body]) => [path,sha(body)]));
 const generate = schema => generateSdk(schema, createClient);
 const compile = dir => {
-  const files = profile === 'service' ? ['caller.ts','list.ts'] : ['caller.ts'];
+  const files = profile === 'consumer' ? ['caller.ts'] : ['caller.ts','list.ts'];
+  if (profile === 'returns') files.push('return.ts');
   for(const name of files) copyFileSync(join(root,name),join(dir,name));
   writeFileSync(join(dir,'tsconfig.json'), JSON.stringify({ compilerOptions: {
     target:'ES2022', module:'CommonJS', strict:true, types:[], outDir:'build', noEmitOnError:true

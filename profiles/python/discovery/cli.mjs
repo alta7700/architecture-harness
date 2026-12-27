@@ -108,7 +108,7 @@ function snapshot(tree, side, scratch, plan, gaps) {
         continue;
       }
       try {
-        const raw = worker('probe.py', { ...settings, SERVICE:plan.service?'1':'0', NODE_BINARY:process.execPath,
+        const raw = worker('probe.py', { ...settings, SERVICE:plan.service?'1':'0', RETURN_TRIAL:side==='head' && plan.intent.transition?'1':'0', NODE_BINARY:process.execPath,
           AH_DISCOVERY_USER:process.env.AH_DISCOVERY_USER, AH_DISCOVERY_PORT:process.env.AH_DISCOVERY_PORT, AH_DISCOVERY_PASSWORD:process.env.AH_DISCOVERY_PASSWORD });
         facts.observations[variant] = raw;
         if (raw.response.status !== 201 || !raw.traces[1].calls.length)
@@ -190,7 +190,7 @@ function discover() {
     scratch = mkdtempSync('/private/tmp/ah-discovery-');
     const before = backend.base = snapshot(base, 'base', scratch, plan, gaps);
     const after = backend.head = base.commit === head.commit ? before : snapshot(head, 'head', scratch, plan, gaps);
-    const checked = boundaries(before, after, adopted);
+    const checked = boundaries(before, after, adopted, plan.intent.transition);
     backend.dispatch = checked.dispatch;
     backend.proposed = bindings(after);
     backend.diff = diff(bindings(before), backend.proposed);

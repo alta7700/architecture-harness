@@ -7,13 +7,19 @@ import socket
 import subprocess
 import sys
 import time
+import tempfile
 from contextlib import contextmanager
 from http.client import HTTPConnection
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "python/worker"))
 from trial import command
+from precision import exercise
+
+RETURN = os.environ.get("RETURN_TRIAL") == "1"
+PLAN = json.loads((HERE / "returns.json").read_text())["transition"]
 
 INTENT = json.loads((HERE / "intent.json").read_text())
 SERVICE = os.environ.get("SERVICE") == "1"
@@ -63,7 +69,7 @@ GRANT SELECT, INSERT, UPDATE ON ALL TABLES IN SCHEMA lending TO {name};
 {f"GRANT USAGE ON SCHEMA catalog TO {name}; GRANT SELECT ON ALL TABLES IN SCHEMA catalog TO {name};" if SERVICE else ""}
 """,
         )
-        yield port, f"postgresql://{name}:{secret}@{address}"
+        yield port, f"postgresql://{name}:{secret}@{address}", env
     finally:
         command("dropdb", "--force", name, env=env)
 
@@ -89,7 +95,7 @@ def request(port, method, path):
         conn.close()
 
 
-def probe(db, dsn):
+def probe(db, dsn, env):
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
@@ -104,22 +110,28 @@ def probe(db, dsn):
 (deny process-fork)
 (deny signal)
 """
-        with subprocess.Popen(
-            [
-                "sandbox-exec",
-                "-p",
-                policy,
-                sys.executable,
-                "-IB",
-                HERE / "server.py",
-                str(sock.fileno()),
-                "library",
-            ],
-            cwd="src",
-            pass_fds=(sock.fileno(),),
-            stdout=subprocess.PIPE,
-            env={"DATABASE_URL": dsn, "LIBRARY_PREVIEW": os.environ["LIBRARY_PREVIEW"]},
-        ) as child:
+        with (
+            tempfile.TemporaryFile() as log,
+            subprocess.Popen(
+                [
+                    "sandbox-exec",
+                    "-p",
+                    policy,
+                    sys.executable,
+                    "-IB",
+                    HERE / "server.py",
+                    str(sock.fileno()),
+                    "library",
+                ],
+                cwd="src",
+                pass_fds=(sock.fileno(),),
+                stdout=log,
+                env={
+                    "DATABASE_URL": dsn,
+                    "LIBRARY_PREVIEW": os.environ["LIBRARY_PREVIEW"],
+                },
+            ) as child,
+        ):
             try:
                 for _ in range(200):
                     if child.poll() is not None:
@@ -146,16 +158,39 @@ def probe(db, dsn):
                             os.environ["NODE_BINARY"],
                             HERE / "invoke.cjs",
                             str(port),
-                            "service" if SERVICE else "consumer",
+                            "returns"
+                            if RETURN
+                            else "service"
+                            if SERVICE
+                            else "consumer",
                             env={"PATH": os.environ["PATH"]},
                         )
                     )
                 except (subprocess.SubprocessError, ValueError):
                     capture = {}
+                extra = {}
+                if RETURN:
+                    operation = PLAN["intent"]["return"]["operation"]
+                    direct = request(
+                        port,
+                        *operation.replace(
+                            "{loanId}", str(result["body"]["loan_id"])
+                        ).split(),
+                    )
+                    limit = os.fstat(log.fileno()).st_size
+                    extra = {
+                        "return": capture.get("return"),
+                        "direct": direct,
+                        "precision": exercise(port, env, log),
+                    }
+                else:
+                    limit = None
             finally:
                 child.terminate()
                 try:
-                    stdout, _ = child.communicate(timeout=5)
+                    child.communicate(timeout=5)
+                    log.seek(0)
+                    stdout = log.read(limit)
                 except subprocess.TimeoutExpired:
                     child.kill()
                     child.wait()
@@ -167,6 +202,7 @@ def probe(db, dsn):
     ]:
         raise ValueError("missing or ambiguous server trace")
     return {
+        **extra,
         "export": export,
         "response": result,
         **({"listing": listing, "list": capture.get("list")} if SERVICE else {}),
@@ -177,5 +213,5 @@ def probe(db, dsn):
 
 
 if __name__ == "__main__":
-    with database() as (port, url):
-        print(json.dumps(probe(port, url)))
+    with database() as (port, url, env):
+        print(json.dumps(probe(port, url, env)))

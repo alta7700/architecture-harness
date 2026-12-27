@@ -82,7 +82,7 @@ function inspect(body,base,head) {
     const replay=JSON.parse(verify.stdout);
     blocking.push(...replay.blocking);
     incomplete.push(...replay.incomplete);
-    if(binding.adopted) {
+    if(binding.adopted && !context.authority.transition) {
       const baseline=base.json('.architecture/bindings.json');
       if(digest(baseline)!==base.json('.architecture/project.json').bindingsSha256 ||
         !equal(bindings(pg,d),baseline)) incomplete.push('Unreviewed project binding change');

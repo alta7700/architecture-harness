@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { digest } from '../node_modules/architecture-harness/dist/core/public.js';
 
+import { precision } from './precision.mjs';
+const nextSchema = JSON.parse(readFileSync(new URL('returns.json',import.meta.url))).schema;
 const root = import.meta.dirname;
 const pin = JSON.parse(readFileSync(join(root,'consumer.json'))).schema;
 const service = JSON.parse(readFileSync(join(root,'service.json'))).schema;
@@ -166,13 +168,25 @@ export function contracts(plan, before, after) {
     compare(baseline,doc,fail);
     if (previous && supported(previous,baseline) && digest(previous) !== digest(pin)) compare(previous,doc,fail);
     if (!supported(previous,baseline)) gap('unsupported base OpenAPI shape');
-    if (!supported(doc,baseline)) {
+    const returning=!!plan.intent.transition;
+    if(returning) {
+      const receipt={operation:'return',loan_id:String(live.response.body.loan_id),reader:'ada',copy_id:'book'};
+      for (const result of [live.direct,live.return?.wire])
+        if(result?.status!==200 || digest(result.body)!==digest(receipt)) fail('Wrong return wire receipt');
+      if(live.return?.caller?.status!==200 || live.return.caller.id!==receipt.loan_id ||
+          digest(live.return.caller.receipt)!==digest(receipt)) fail('Wrong typed return');
+      const path=plan.intent.inputs.return.operation.split(' ')[1].replace('{loanId}',receipt.loan_id);
+      if(live.traces.filter(t=>t.wirePath===path).length!==2) gap('Missing exact return path');
+      if (!live.precision || live.precision.length!==16) gap('Missing exact ID observations');
+      else try { precision(live.precision,plan.intent.inputs); } catch { fail('Incorrect ID or adjacent loan effect'); }
+    }
+    if (returning ? digest(doc)!==digest(nextSchema) : !supported(doc,baseline)) {
       gap('unsupported OpenAPI shape');
       continue;
     }
     try {
       if (!generated.has(record.schemaSha256)) {
-        const result = JSON.parse(execFileSync(process.execPath,[join(root,'client.mjs'),'check',plan.service?'service':'consumer'],{
+        const result = JSON.parse(execFileSync(process.execPath,[join(root,'client.mjs'),'check',returning?'returns':plan.service?'service':'consumer'],{
           cwd:root, input:JSON.stringify(doc), timeout:45000, stdio:'pipe', env:{PATH:process.env.PATH}
         }));
         generated.set(record.schemaSha256,result);

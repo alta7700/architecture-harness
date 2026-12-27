@@ -23,5 +23,15 @@ export function intent(base, head, adopted, service, findings, gaps) {
     if (adopted) findings.push({rule:'GOV-01',severity:'error',id:'intent',location:intentPath,
       reason:'Unapproved intent change'});
   }
+  // Only this exact pair, selected by the external controller, can exercise P2.
+  if (adopted && service && base.commit === transition.base &&
+      head.commit === transition.implementation && head.tree === transition.tree) {
+    if (digest(base.json('.architecture/runner.json')) !== digest(transition.inherited) ||
+        Object.hasOwn(inputs,'return')) throw Error('Wrong predecessor');
+    return { inputs:{...inputs,...transition.intent}, proposed, source:base.commit, adopted:false, transition };
+  }
   return { inputs, proposed, source:adopted ? base.commit : 'synthetic trial', adopted:!!adopted };
 }
+
+export const {transition} = JSON.parse(readFileSync(new URL('returns.json',import.meta.url)));
+export const pending = 'Unadopted successor: independent transition review and decision required';

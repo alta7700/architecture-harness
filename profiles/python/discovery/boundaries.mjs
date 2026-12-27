@@ -1,7 +1,7 @@
 import { digest } from '../node_modules/architecture-harness/dist/core/public.js';
 
 const sameSite = (a, b) => a && b && a.path === b.path && a.name === b.name;
-export function boundaries(before, after, adopted) {
+export function boundaries(before, after, adopted, transition) {
   const graph = after.graph;
   const issues = [...(graph?.issues ?? [])], gaps = [...(graph?.gaps ?? [])];
   if (graph?.version !== 1) gaps.push('Missing Grimp and AST inventory');
@@ -18,7 +18,9 @@ export function boundaries(before, after, adopted) {
     for (const operation of operations) {
       const registered = raw.traces[0].registrations.filter(r => r.operation === operation);
       const source = graph?.routes.filter(r => r.operation === operation) ?? [];
-      const expected = before.observations[variant]?.traces[0].registrations.find(r => r.operation === operation);
+      const existing = before.observations[variant]?.traces[0].registrations.find(r => r.operation === operation);
+      const expected = existing ?? (transition?.intent.return.operation === operation ?
+        { bindings:{handle:transition.handler}, origin:transition.implementation } : null);
       const calls = raw.traces.find(t => t.operation === operation)?.calls ?? [];
       const active = registered[0];
       const location = variant + ' ' + operation;

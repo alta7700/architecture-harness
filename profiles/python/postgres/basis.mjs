@@ -5,7 +5,7 @@ import { digest } from '../node_modules/architecture-harness/dist/core/public.js
 import { verifyInstallation } from '../node_modules/architecture-harness/dist/driver/installation.js';
 import { verify,sha } from '../python/integrity.mjs';
 import { resolvePython, profile } from '../discovery/policy.mjs';
-import { intent } from '../discovery/intent.mjs';
+import { intent, pending, transition } from '../discovery/intent.mjs';
 import { guard,entry,initial } from '../discovery/migrations.mjs';
 
 export const root=join(import.meta.dirname,'..');
@@ -48,7 +48,11 @@ export function basis(job,base,head) {
       throw Error('Untrusted test setup '+file);
   }
   if(adopted) {
-    if (digest(base.json('.architecture/runner.json'))!==digest(runner)) gaps.push('Wrong installed producer or tools');
+    if (digest(base.json('.architecture/runner.json'))!==digest(runner)) {
+      if (base.commit===transition.base && digest(base.json('.architecture/runner.json'))===digest(transition.inherited))
+        gaps.push(pending);
+      else gaps.push('Wrong installed producer or tools');
+    }
     if (digest(history)!==digest(adopted.policy.migrations)) gaps.push('Wrong adopted migrations');
   }
   const binding={baseCommit:base.commit,baseTree:base.tree,headCommit:head.commit,headTree:head.tree,
