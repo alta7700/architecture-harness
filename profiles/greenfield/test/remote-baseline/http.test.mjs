@@ -291,3 +291,22 @@ test('asserted envelopes, property initializers and interface arrays preserve ha
   ])
     assert.ok((await inspect('declare const db:{query(s:string):void};' + body)).gaps.length, body);
 });
+test('stable sibling provenance is required beside an ordinary HTTP filter', async () => {
+  const header =
+    "import type {PoolClient} from 'pg'; declare const db: PoolClient; declare function send(v: unknown): void;";
+  for (const body of [
+    "const nested: object = db; const p = {nested}; send({query:{from:'ok'}, nested:p.nested});",
+    "let nested: object = {}; nested = db; send({query:{from:'ok'}, nested});",
+    "const nested: object = {}; Object.assign(nested, {db}); send({query:{from:'ok'}, nested});",
+    "const p: {n:object} = {n:{}}; p.n=db; send({query:{from:'ok'}, nested:p.n});",
+    "const {n} = {n:db as object}; send({query:{from:'ok'}, nested:n});"
+  ])
+    assert.ok(
+      (await inspect(header + body)).gaps.some((g) => g.reason.includes('Database handle')),
+      body
+    );
+  assert.deepEqual(
+    (await inspect(header + "const nested={from:'ok'}; send({query:{from:'ok'}, nested});")).gaps,
+    []
+  );
+});

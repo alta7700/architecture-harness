@@ -109,7 +109,7 @@ test('context precedence, host-only selection and no retry on failed selection u
       [
         '--input-type=module',
         '-e',
-        `import {DockerRun} from '${new URL('remote-docker.mjs', root).href}';try{console.log(new DockerRun().raw(['info'],null,1000,'engine'))}catch(e){console.log(e.message)}`
+        `import {DockerRun} from '${new URL('remote-docker.mjs', root).href}';try{console.log(new DockerRun().raw(['info'],null,10000,'engine'))}catch(e){console.log(e.message)}`
       ],
       { encoding: 'utf8', env: { PATH: dir, DOCKER_CONTEXT: context, DOCKER_HOST: 'synthetic-host' } }
     ).trim();

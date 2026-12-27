@@ -180,7 +180,7 @@ function schemaObject(checker, node) {
 // An annotation can erase the call signature of the value in its initializer.
 export function httpQuery(checker, prop) {
   const d = prop.valueDeclaration;
-  if (!d || !ts.isPropertyAssignment(d)) return false;
+  if (!d || !ts.isPropertyAssignment(d) || ts.isComputedPropertyName(d.name)) return false;
   // Do not infer immutability from const. An escape of the containing object
   // (including reflective mutation) invalidates its original initializer.
   let current = d.parent;
@@ -237,11 +237,32 @@ export function httpQuery(checker, prop) {
     })
   );
 }
+// A const binding is stable, but an object it names can still change
+// through a second use. Only reuse literal copies and request schemas.
+function stableSibling(checker, declaration, use) {
+  if (scalar(checker, declaration.initializer)) return true;
+  return safeReferences(checker, declaration.name, (ref) => {
+    if (ref === use) return true;
+    const p = ref.parent;
+    if (ts.isSpreadAssignment(p)) return true;
+    if (!ts.isPropertyAssignment(p) || p.initializer !== ref || p.name.getText() !== 'request')
+      return false;
+    const call = p.parent.parent;
+    return (
+      ts.isCallExpression(call) &&
+      call.arguments[0] === p.parent &&
+      directImport(checker, call.expression, '@hono/zod-openapi', 'createRoute')
+    );
+  });
+}
+
 // Virtual TS types can drop array elements, narrowed values and spreads.
 // Follow data expressions without treating a callback's body as its payload.
 export function argumentValues(checker, root) {
   const values = new Set();
-  let opaqueSpread = false,
+  const references = [],
+    receivers = new Set();
+  let uncertain = false,
     hasQuery = false;
   function collect(n) {
     if (!n || values.has(n)) return;
@@ -251,7 +272,12 @@ export function argumentValues(checker, root) {
         ? checker.getShorthandAssignmentValueSymbol(n.parent)
         : checker.getSymbolAtLocation(n);
       const d = symbol?.valueDeclaration;
-      if (d && ts.isVariableDeclaration(d)) collect(d.initializer);
+      if (d && ts.isVariableDeclaration(d)) {
+        const value = d.initializer;
+        if (!value || !(d.parent.flags & ts.NodeFlags.Const)) uncertain = true;
+        if (value) references.push(() => stableSibling(checker, d, n));
+        collect(value);
+      } else if (!(n.text === 'undefined' && !symbol?.declarations?.length)) uncertain = true;
       return;
     }
     if (ts.isPropertyAccessExpression(n) || ts.isElementAccessExpression(n)) {
@@ -259,7 +285,10 @@ export function argumentValues(checker, root) {
         ts.isPropertyAccessExpression(n) ? n.name : n.argumentExpression
       )?.valueDeclaration;
       if (field && ts.isPropertyAssignment(field)) collect(field.initializer);
-      else if (ts.isElementAccessExpression(n)) collect(n.expression);
+      else if (field && ts.isShorthandPropertyAssignment(field)) collect(field.name);
+      else if (!ts.isElementAccessExpression(n)) uncertain = true;
+      if (ts.isElementAccessExpression(n)) collect(n.expression);
+      else receivers.add(n.expression);
     }
     if (ts.isArrayLiteralExpression(n)) n.elements.forEach(collect);
     if (ts.isObjectLiteralExpression(n))
@@ -273,7 +302,7 @@ export function argumentValues(checker, root) {
       const v = n.expression;
       const init = ts.isIdentifier(v) ? constant(checker, v) : v;
       if (!init || !(ts.isObjectLiteralExpression(init) || ts.isArrayLiteralExpression(init)))
-        opaqueSpread = true;
+        uncertain = true;
       collect(v);
     }
     if (
@@ -284,11 +313,26 @@ export function argumentValues(checker, root) {
       ts.isNonNullExpression(n)
     )
       collect(n.expression);
+    if (
+      ts.isBinaryExpression(n) &&
+      [
+        ts.SyntaxKind.BarBarToken,
+        ts.SyntaxKind.QuestionQuestionToken,
+        ts.SyntaxKind.AmpersandAmpersandToken,
+        ts.SyntaxKind.CommaToken
+      ].includes(n.operatorToken.kind)
+    ) {
+      collect(n.left);
+      collect(n.right);
+    }
     if (ts.isConditionalExpression(n)) {
       collect(n.whenTrue);
       collect(n.whenFalse);
     }
   }
   collect(root);
-  return { values, ambiguous: opaqueSpread && hasQuery };
+  // Only the HTTP exemption needs stable provenance across sibling fields.
+  // Reading a property alone does not pass its entire receiver to the callee.
+  if (hasQuery) receivers.forEach(collect);
+  return { values, ambiguous: hasQuery && (uncertain || !references.every((check) => check())) };
 }
