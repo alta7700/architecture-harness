@@ -12,13 +12,13 @@ Start at [APR-01](../../openspec/changes/add-python-library-profile/decisions/06
 | Design D1 revision 2 | `267543fc08bf28bec72ac5c33c8fb756006cd487` |
 | P2, independent project review, project decision | `046b150f07d8f01203145cb9eb9a6929509c71c3` → `041bd044d2c89cc16d4b36a3b6eedd4f6c8d5a1a` → `c11d6f4af648cf86831e7bb2752affde5acf9b7c` |
 | Application under test | `26039a0a8bfcbfa451f6df2767bab52e260769d8`, tree `864e3a02d3ac4cab3ec25e0048351c067eebfa2e` |
-| Existing and proposed Harness producers | `021c44eaeda768ea44242cc027516cf0379c2215` → `7cfe968ec94eac9555ed00d8551f40a0cb5b5eb4` |
-| Isolated settings and runner pin | `00f5a889c7cbfe9ab51c6e6f466f3e9c7f601a2f` → `35cadb24832c3dfd57e8ab321ce106142d5f6be5` |
-| Project task record, separate from settings | `e57153e575c26d45315675982c59c44089d557e6` |
-| Harness controller and [proposal bytes](../../profiles/python/evidence/return/proposal.json) | `dfc5ecd6515ec04af00bc77b66650677d0c35d6c`, file SHA-256 `bd7de48da54509e426787bb4f011f3be6a318f5dc49ed15bc2404249b0168ee9` |
-| Full project transport in Harness | `7e75548dedb6759e2553558b095e7458a4f511c4` |
+| Existing and proposed Harness producers | `021c44eaeda768ea44242cc027516cf0379c2215` → `b6f9ae55dbdcb8ae088b2a6b1b307b64ed46f751` |
+| Isolated settings and runner pin | `00f5a889c7cbfe9ab51c6e6f466f3e9c7f601a2f` → `5aa04e14e1b82341efc7664125b934f7881d8621` |
+| Project task record, separate from settings | `e63efb2dec3bd7804cd5ee3055f95d3ed3e0be23` |
+| Harness controller and [proposal bytes](../../profiles/python/evidence/return/proposal.json) | `564ad057f2c86bb9d00018d0c2bf32198b8b85b0`, file SHA-256 `c4f714b9f56fcfe623901e2167225d72baf9b567aa78780b9a700b4b64565dd3` |
+| Current project transport | [Bundle digests](return-bundles.sha256) |
 
-The [implementation bundle](return-implementation.bundle) contains the service before settings. The [transition bundle](return-transition.bundle) adds two independent children of the implementation. The feature line records trials and checkboxes. The proposal line contains only three settings files followed by one pin. Its synthetic commit metadata uses fixed offsets from the service time for reproducible object IDs. Neither commit is a review or an adoption. [Bundle checksums](return-bundles.sha256) and [raw report checksums](../../profiles/python/evidence/return/SHA256SUMS) cover the inputs. The old adoption file has not changed on any line.
+The [implementation bundle](return-implementation.bundle) contains the service before settings. The [transition bundle](return-transition.bundle) retains independent project and proposal lines. Its fourth ref, archive/return-transition-first, preserves the held pin for comparison. The feature line records trials and checkboxes. The proposal line contains only three settings files followed by one pin. Its synthetic commit metadata uses fixed offsets from the service time for reproducible object IDs. Neither commit is a review or an adoption. [Bundle checksums](return-bundles.sha256) and [raw report checksums](../../profiles/python/evidence/return/SHA256SUMS) cover the inputs. The old adoption file has not changed on any line.
 
 From a clean full Harness checkout run the following in Bash.
 
@@ -26,17 +26,26 @@ From a clean full Harness checkout run the following in Bash.
 set -euo pipefail
 profiles/python/transition/replay stored
 git diff --check 6452d3eba59a0516e8a51ac1b19998d3a968f8fd HEAD
-git diff 021c44eaeda768ea44242cc027516cf0379c2215 7cfe968ec94eac9555ed00d8551f40a0cb5b5eb4 -- profiles/python
+git diff 021c44eaeda768ea44242cc027516cf0379c2215 b6f9ae55dbdcb8ae088b2a6b1b307b64ed46f751 -- profiles/python
 project=$(mktemp -d /private/tmp/return-review.XXXXXXXX)
 git clone -q -b feature/return-loan examples/python-library-history/return-transition.bundle "$project"
 git -C "$project" diff c11d6f4 26039a0
 git -C "$project" diff 26039a0 00f5a88
-git -C "$project" diff 00f5a88 35cadb2
+git -C "$project" diff 00f5a88 5aa04e1
+git -C "$project" diff origin/archive/return-transition-first origin/proposal/return-transition
 git -C "$project" diff 26039a0 HEAD
 git -C "$project" diff --exit-code a86c8b0 HEAD -- .architecture db scripts pyproject.toml uv.lock
 ```
 
 See [prerequisites, live replay and the later controller protocol](../../profiles/python/transition/README.md). The full producer is immutable. Use the full stage checkout for replay. The live command is `profiles/python/transition/replay live` after setting the two independently supplied and verified remote Docker selectors. No engine is needed in stored mode.
+
+## First review and correction T1
+
+The [independent review](../../openspec/changes/add-python-library-profile/reviews/06-transition-first.md) at Harness `966e721e4cfc8eba0980531e77881fff26711f3d` held the original protected proposal. Recover its [historical material](return-proposal.md) and exact first transition from Git with `git show dfc5ecd6515ec04af00bc77b66650677d0c35d6c:profiles/python/evidence/return/proposal.json` and `git show 7e75548dedb6759e2553558b095e7458a4f511c4:examples/python-library-history/return-transition.bundle` redirected to a separate file. The first pin `35cadb24832c3dfd57e8ab321ce106142d5f6be5` selected producer `7cfe968ec94eac9555ed00d8551f40a0cb5b5eb4`. Neither is an activation input for this correction.
+
+The [clock regression](../../profiles/python/evidence/return/clock.json) replays the coordinated 2099 substitution on copies of the original captures. Both original evidence predicates accepted it. Both corrected predicates reject it with exit 1. The service, settings, client, P2, accepted inputs and all prior commitments are unchanged. Only the runner document differs between the two proposal tips. Review the replacement producer, runner and fresh evidence independently before any decision.
+
+The [native witness](../../profiles/python/postgres/closure.py) binds every loan update to the preceding protected read and the update execution on its own PostgreSQL session and transaction. Each run includes 21 such updates, five rolled back. Log timestamps have millisecond resolution. The two endpoints admit the entire first and last millisecond, including submillisecond instants. A shift to one microsecond before the lower boundary after issuance, the first instant outside the upper millisecond, a coordinated 2099 shift or a shifted rolled-back write produces a violation. Missing, inverted or foreign-session evidence leaves the result incomplete. The mixed case retains the violation alongside a gap. Dynamic instants remain in the raw reports and index. Fixed business times still compare literally. See the [native single-clock limitation](../../profiles/python/transition/README.md#reproduce-the-clock-correction).
 
 ## Observations
 
@@ -59,5 +68,3 @@ PostgreSQL 18.3, Dbmate 2.32.0, Python 3.14.3, asyncpg 0.32.0, Ruff 0.17.8, Grim
 - The additional [remote trial](../../profiles/python/evidence/return/remote.json.gz) verified the explicitly selected SSH engine, version 29.10.2 on x86_64. PostgreSQL 18.7 ran in a labelled, temporary container with in-memory storage. The two configurations gave 24 links and matching contracts. Discovery alone returns 2 by design. The SSH tunnel closed and cleanup confirmed no remaining labelled container or volume. No local Docker engine was started or used.
 
 See the [authoring audit](return-audit.md). No cross-revision verdict, independent transition approval, accepted replacement baseline, feature acceptance, model synchronization, archive or next stage is claimed.
-
-The stored replay completed from an independent clean Harness clone at `7e75548dedb6759e2553558b095e7458a4f511c4`. It reconstructed both producer installations, checked all three project refs, reproduced the exact settings and pin objects, and compared regenerated summaries, controls and comparisons byte for byte. The later documentation and task commit does not change the controller, bundles or inputs.
