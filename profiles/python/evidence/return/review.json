@@ -1,0 +1,7 @@
+{
+  "proposal": "f25a6bc8fb8cdca85c2cf7786341c4477bbd8183",
+  "sha256": "c4f714b9f56fcfe623901e2167225d72baf9b567aa78780b9a700b4b64565dd3",
+  "actor": "Independent transition reviewer",
+  "verdict": "conforms",
+  "reason": "The replacement closed T1 on both historical and fresh evidence. The same-host clock and exact-ID checks, regenerated bindings, seven added access pairs and unchanged adoption chain support this scoped transition. See reviews/06-transition.md and reviews/06-transition-replay.md under add-python-library-profile. No feature acceptance or adoption is included."
+}
