@@ -1,6 +1,8 @@
 # Review the first loan · stage 1, task 1.1
 
-[Stage 6 independent verdict comparison and pending acceptance](return-comparison.md)
+[Stage 6 accepted example and archive verification](return-archive.md)
+
+[Stage 6 independent verdict comparison before acceptance](return-comparison.md)
 
 [Stage 6 implementation evidence and independent review handoff](return-qualified.md)
 

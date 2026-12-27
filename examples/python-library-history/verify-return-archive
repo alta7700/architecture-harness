@@ -1,0 +1,210 @@
+#!/usr/bin/env python3
+"""Verify the standalone archive without granting it an installed job selector."""
+
+import hashlib
+import json
+import os
+import re
+import subprocess
+import tempfile
+from pathlib import Path
+
+if not __debug__:
+    raise SystemExit("Run with Python assertions enabled")
+os.environ.update(GIT_NO_REPLACE_OBJECTS="1", OPENSPEC_TELEMETRY="0")
+history = Path(__file__).resolve().parent
+harness = history.parents[1]
+bundle = history / "return-archive.bundle"
+implementation = "26039a0a8bfcbfa451f6df2767bab52e260769d8"
+verdict = "ac9e7abcecf9ddf321a634f9a4add1524c690c94"
+accepted = "e961601a59fff395888b2563b6ad4dc17f186e08"
+decision = "f79be777e477eeb7d88b1f41a2980978bcd2edd8"
+sync = "4b936a33eacf6c07e9ec51daae098cacb9fc1fc7"
+archive = "45473179a4af87ce88e6b56723e67e76cde87080"
+approval = "6bf607c7bb8e1f613494b52c207870e87278e5fa"
+plan = "267543fc08bf28bec72ac5c33c8fb756006cd487"
+checkpoint = "046b150f07d8f01203145cb9eb9a6929509c71c3"
+old = "openspec/changes/return-loan/"
+new = "openspec/changes/archive/2026-12-27-return-loan/"
+
+
+def git(root, *args):
+    return subprocess.check_output(["git", "-C", root, *args])
+
+
+def verify_links(project):
+    tracked = set(git(project, "ls-files").decode().splitlines())
+    count = pinned = 0
+    objects = set()
+    for path in sorted(tracked):
+        if not path.endswith(".md"):
+            continue
+        source = project / path
+        text = source.read_text()
+        objects.update(re.findall(r"\b[0-9a-f]{40}\b", text))
+        for url in re.findall(r"\]\(([^)]+)\)", text):
+            if url.startswith("https://"):
+                prefix = "https://github.com/alta7700/architecture-harness/blob/"
+                assert url.startswith(prefix), url
+                sha, name = url[len(prefix) :].split("/", 1)
+                assert re.fullmatch("[0-9a-f]{40}", sha)
+                assert git(harness, "cat-file", "-t", sha + ":" + name) == b"blob\n"
+                pinned += 1
+                continue
+            name, _, fragment = url.partition("#")
+            target = (source.parent / name).resolve() if name else source
+            assert target.relative_to(project).as_posix() in tracked, (path, url)
+            if fragment:
+                headings = re.findall(r"^#+ (.+)$", target.read_text(), re.MULTILINE)
+                assert fragment in {
+                    re.sub("[^a-z0-9 -]", "", h.lower()).replace(" ", "-")
+                    for h in headings
+                }, (path, url)
+            count += 1
+    for sha in objects:
+        assert any(
+            subprocess.run(
+                ["git", "-C", root, "cat-file", "-e", sha],
+                stderr=subprocess.DEVNULL,
+                check=False,
+            ).returncode
+            == 0
+            for root in (project, harness)
+        ), sha
+    print(
+        f"{count} local links, {pinned} pinned Harness file, {len(objects)} Git objects"
+    )
+
+
+def verify(project):
+    def run(*args):
+        return git(project, *args)
+
+    def show(rev, path):
+        return run("show", rev + ":" + path)
+
+    run("fsck", "--full", "--strict")
+    run("diff", "--check", implementation, archive)
+    assert run("rev-parse", "HEAD").decode().strip() == archive
+    for child, parent in (
+        (archive, sync),
+        (sync, decision),
+        (decision, accepted),
+        (verdict, implementation),
+        (checkpoint, plan),
+    ):
+        assert run("show", "-s", "--format=%P", child).decode().strip() == parent
+    run("merge-base", "--is-ancestor", verdict, accepted)
+    run("merge-base", "--is-ancestor", checkpoint, implementation)
+    assert (
+        run(
+            "diff",
+            "--no-ext-diff",
+            "--no-textconv",
+            "--no-renames",
+            "--binary",
+            implementation,
+            verdict,
+        )
+        == (history / "return-verdict.diff").read_bytes()
+    )
+    key = "openspec/changes/add-python-library-profile/decisions/06-return.md"
+    authority = git(harness, "show", approval + ":" + key)
+    record = show(decision, "architecture/decisions/return-acceptance.md")
+    for sha in (implementation, verdict, accepted):
+        assert sha.encode() in authority and sha.encode() in record
+    assert approval.encode() in record
+    assert run("diff", "--name-only", accepted, decision).decode().splitlines() == [
+        "architecture/decisions/return-acceptance.md"
+    ]
+    # Compare every path and mode outside the explicit documentation delta.
+    paths = run("diff", "--no-renames", "--name-only", implementation, archive)
+    for path in paths.decode().splitlines():
+        assert path == "README.md" or (
+            path.startswith(("architecture/", "openspec/"))
+            and (
+                path.endswith(".md")
+                or path in (old + ".openspec.yaml", new + ".openspec.yaml")
+            )
+        ), path
+    run(
+        "diff",
+        "--exit-code",
+        implementation,
+        archive,
+        "--",
+        "src",
+        "tests",
+        "db",
+        "scripts",
+        ".architecture",
+        "pyproject.toml",
+        "uv.lock",
+        "tools.sha256",
+        ".python-version",
+    )
+    run("diff", "--exit-code", verdict, archive, "--", "architecture/reviews")
+    print("Executable inputs, migration history, fixtures and protected settings match")
+    assert not (project / old).exists()
+    previous = run("ls-tree", "-r", "--name-only", accepted, old).decode().splitlines()
+    relocated = run("ls-tree", "-r", "--name-only", archive, new).decode().splitlines()
+    assert len(previous) == 6 and [new + x[len(old) :] for x in previous] == relocated
+    for path in previous:
+        expected = show(accepted, path)
+        if path.endswith("/design.md"):
+            assert expected.count(b"](../../../") == 4
+            expected = expected.replace(b"](../../../", b"](../../../../")
+        assert show(archive, new + path[len(old) :]) == expected
+    selector = "architecture/proposals/return-loan/README.md"
+    original = show(checkpoint, selector)
+    assert original.count(b"](../../../" + old.encode()) == 5
+    assert show(archive, selector) == original.replace(
+        b"](../../../" + old.encode(), b"](../../../" + new.encode()
+    )
+    assert show(checkpoint, "architecture/proposals/return-loan/intent.json") == show(
+        archive, "architecture/proposals/return-loan/intent.json"
+    )
+    tasks = show(archive, new + "tasks.md").decode()
+    assert (
+        len(re.findall(r"^- \[x\] ", tasks, re.MULTILINE)) == 13
+        and "- [ ] " not in tasks
+    )
+    for name, code, count in (
+        ("loan-return", "R", 15),
+        ("return-verification", "V", 8),
+    ):
+        path = f"specs/{name}/spec.md"
+        delta = show(plan, old + path)
+        assert delta == show(archive, new + path)
+        main = show(archive, "openspec/" + path)
+        expected = f"# {name} Specification\n".encode() + delta.split(b"\n", 1)[1]
+        assert main == expected.replace(b"## ADDED Requirements", b"## Requirements")
+        assert main.count(b"## Purpose\n") == main.count(b"## Requirements\n") == 1
+        assert re.findall(r"^### Requirement: (\w+) ", main.decode(), re.MULTILINE) == [
+            code + str(i) for i in range(1, 5)
+        ]
+        assert main.count(b"#### Scenario: ") == count
+        print(f"{name} · 4 requirements, {count} scenarios and unchanged Purpose")
+    verify_links(project)
+    assert (
+        subprocess.check_output(["openspec", "--version"], cwd=project).strip()
+        == b"2.2.0"
+    )
+    active = json.loads(
+        subprocess.check_output(["openspec", "list", "--json"], cwd=project)
+    )
+    assert active["changes"] == []
+    subprocess.run(
+        ["openspec", "validate", "--all", "--strict"], cwd=project, check=True
+    )
+    assert not run("status", "--porcelain")
+    print("Archive integrity verified. No installed job targets this revision.")
+
+
+with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="return-archive.") as temp:
+    assert (history / "return-archive.sha256").read_text().split() == [
+        hashlib.sha256(bundle.read_bytes()).hexdigest(),
+        bundle.name,
+    ]
+    git(harness, "clone", "-q", "-b", "feature/return-loan", str(bundle), temp)
+    verify(Path(temp))
