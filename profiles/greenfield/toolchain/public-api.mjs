@@ -7,7 +7,8 @@ import { staticRoutes } from './storefront-routes.mjs';
 import { inspectStorefront } from './storefront-source.mjs';
 import { routeInventory } from './route-inventory.mjs';
 import { compareContracts } from './contracts.mjs';
-import { contractWorker, dependencyImage, materialize, nodeImage, scratch } from './container.mjs';
+import { DockerRun } from './remote-docker.mjs';
+import { contractWorker, contractInputs, dependencyImage, materialize, nodeImage, scratch } from './container.mjs';
 
 export function checkPublicApi({ files, sources, manifests, binding, baseline, feature, assets = [] }) {
   const sha = (text) => createHash('sha256').update(text).digest('hex');
@@ -30,10 +31,13 @@ export function checkPublicApi({ files, sources, manifests, binding, baseline, f
       location: binding.server.file,
       reason: 'Bound server entry no longer certifies this HTTP adapter'
     });
+  const run = new DockerRun();
   try {
-    const image = dependencyImage(manifests);
+    const image = dependencyImage(manifests, run);
     scratch('architecture-contract-', (dir) => {
       materialize(dir, files);
+      const mounts = contractInputs(run, files);
+      const invoke = (request) => contractWorker(image, dir, request, { run, mounts });
       if (site)
         observed.materialized = Object.fromEntries(
           Object.entries(files)
@@ -45,7 +49,7 @@ export function checkPublicApi({ files, sources, manifests, binding, baseline, f
               return [p, sha(contents)];
             })
         );
-      const rendered = contractWorker(image, dir, { mode: 'render', binding });
+      const rendered = invoke({ mode: 'render', binding });
       if (!rendered?.paths) throw Error('Missing isolated renderer result');
       const document = JSON.stringify(rendered, null, 2) + '\n';
       observed.documentSha256 = sha(document);
@@ -58,7 +62,7 @@ export function checkPublicApi({ files, sources, manifests, binding, baseline, f
         const routes = staticRoutes(site, files);
         observed.staticRoutes = routes.routes;
         gaps.push(...routes.gaps);
-        const { generated } = contractWorker(image, dir, {
+        const { generated } = invoke({
           mode: 'storefront-sdk',
           binding,
           document: rendered
@@ -112,7 +116,7 @@ export function checkPublicApi({ files, sources, manifests, binding, baseline, f
           if (witness.origin !== 'same-origin')
             gaps.push({ location: witness.file, reason: 'Unresolved browser SDK client origin' });
         }
-        const compile = contractWorker(image, dir, { mode: 'storefront-compile', binding, generated });
+        const compile = invoke({ mode: 'storefront-compile', binding, generated });
         observed.storefrontCompiler = compile;
         for (const path of new Set([
           ...checked.covered,
@@ -138,12 +142,12 @@ export function checkPublicApi({ files, sources, manifests, binding, baseline, f
           });
       }
       if (binding.clientTypes) {
-        const { types } = contractWorker(image, dir, { mode: 'types', binding, document: rendered });
+        const { types } = invoke({ mode: 'types', binding, document: rendered });
         if (typeof types !== 'string') throw Error('Missing generated TypeScript output');
         observed.clientSha256 = sha(types);
         if (files[binding.clientTypes] !== types)
           blocking.push({ location: binding.clientTypes, reason: 'Stale generated client' });
-        const compile = contractWorker(image, dir, { mode: 'compile', binding, types });
+        const compile = invoke({ mode: 'compile', binding, types });
         observed.compiler = compile;
         if (reactRoot)
           for (const path of Object.keys(sources).filter((p) => p.startsWith(reactRoot))) {
@@ -161,6 +165,8 @@ export function checkPublicApi({ files, sources, manifests, binding, baseline, f
     });
   } catch (error) {
     gaps.push({ location: 'isolated contract worker', reason: error.message });
+  } finally {
+    run.cleanup(gaps);
   }
   return {
     exit: gaps.length ? 2 : blocking.length ? 1 : 0,

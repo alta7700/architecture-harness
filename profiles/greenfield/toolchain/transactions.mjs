@@ -1,12 +1,8 @@
 import { receiptSnapshot } from './persisted-receipt.mjs';
 import { randomBytes, randomUUID } from 'node:crypto';
-import { spawnSync } from 'node:child_process';
 import { setTimeout } from 'node:timers/promises';
-import { fileURLToPath } from 'node:url';
-import { dependencyImage, materialize } from './container.mjs';
-import { mkdtempSync, realpathSync, rmSync, chmodSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dependencyImage } from './container.mjs';
+import { DockerRun, isolation, prepareInputs, readonly } from './remote-docker.mjs';
 import ts from 'typescript';
 import { programFor, virtual } from './typescript-project.mjs';
 import { captureParentLock } from './parent-lock-run.mjs';
@@ -14,18 +10,6 @@ import { resolveParentLock, reviewParentLocks } from './parent-lock.mjs';
 import { inspectCommand, verifyShared } from './shared-transactions.mjs';
 import { inspectFixture, verifyObservedPrivileges } from './transaction-fixtures.mjs';
 const postgresImage = 'postgres@sha256:194e55feb2597b1465dbee81cc9fd8d204566cd2eb42c8d22fd6c931a38781b1';
-function docker(args, input, timeout = 90000) {
-  const r = spawnSync('docker', args, {
-    input,
-    encoding: 'utf8',
-    timeout,
-    killSignal: 'SIGKILL',
-    maxBuffer: 16 * 1024 * 1024
-  });
-  if (r.error || r.status !== 0)
-    throw Error('Transaction worker unavailable: ' + (r.error?.message ?? r.stderr.slice(-500)));
-  return r.stdout.trim();
-}
 function split(selector) {
   if (typeof selector !== 'string' || !/^[\w./-]+#[A-Za-z_$][\w$]*$/.test(selector))
     throw Error('Invalid production selector');
@@ -116,6 +100,25 @@ function commandSites(command, files, ownership, program) {
   }
   return { gaps, sites };
 }
+export function verifySingleModes(commands, observed) {
+  const gaps = [];
+  for (const command of commands) {
+    if (command.participants !== undefined) continue;
+    const id = command.owner + '.' + command.operation;
+    const runs = observed.filter((row) => row.command === id);
+    for (const mode of ['success', 'rollback', 'late']) {
+      const match = runs.filter((row) => row.mode === mode);
+      if (
+        match.length !== 1 ||
+        !Array.isArray(match[0].trace?.statements) ||
+        !Number.isSafeInteger(match[0].before) ||
+        !Number.isSafeInteger(match[0].after)
+      )
+        gaps.push({ location: id, reason: 'Missing or ambiguous transaction observation for ' + mode });
+    }
+  }
+  return gaps;
+}
 export async function checkTransactions({
   files,
   sources,
@@ -134,15 +137,19 @@ export async function checkTransactions({
     verifiedParentLocks = [];
   const commands = inventory.commands ?? [];
   if (!commands.length) gaps.push({ location: 'UOW-01', reason: 'Empty transactional command inventory' });
-  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'harness-participation-')));
+  const execution = new DockerRun();
+  const docker = execution.docker.bind(execution);
   let db, volume, admin, image, fixtureEvidence;
   try {
-    chmodSync(dir, 0o755);
-    materialize(dir, files);
-    image = dependencyImage(manifests);
+    image = dependencyImage(manifests, execution);
+    const mounts = prepareInputs(execution, files, [
+      'transaction-worker.mjs',
+      'shared-transaction-worker.mjs',
+      'terminal-evidence.mjs'
+    ]);
     const name = 'harness-uow-' + randomUUID();
     admin = randomBytes(24).toString('hex');
-    volume = docker(['volume', 'create', name]);
+    volume = execution.volume();
     db = docker([
       'run',
       '--rm',
@@ -230,36 +237,19 @@ export async function checkTransactions({
         '-i',
         '--name',
         workerName,
-        '--network=none',
-        '--read-only',
-        '--cap-drop=ALL',
-        '--security-opt=no-new-privileges',
-        '--pids-limit=64',
-        '--memory=512m',
+        ...isolation('512m'),
         '--user=65534:65534',
         '--tmpfs',
         '/scratch:rw,nosuid,nodev,size=120m,mode=1777',
+        ...mounts,
         '--mount',
-        'type=bind,src=' + dir + ',dst=/source,readonly',
-        '--mount',
-        'type=volume,src=' + volume + ',dst=/db,readonly',
-        '--mount',
-        'type=bind,src=' + fileURLToPath(new URL(worker, import.meta.url)) + ',dst=/worker.mjs,readonly',
-        ...(worker === './shared-transaction-worker.mjs' ? ['--mount',
-          'type=bind,src=' + fileURLToPath(new URL('./terminal-evidence.mjs', import.meta.url)) + ',dst=/terminal-evidence.mjs,readonly'] : []),
+        readonly(volume, '/db'),
         image,
         'node',
         '--disable-warning=ExperimentalWarning',
-        '/worker.mjs'
+        '/workers/' + worker.slice(2)
       ];
-      try {
-        return JSON.parse(docker(args, JSON.stringify({ ...request, password })));
-      } catch (error) {
-        // A killed client may leave its daemon-side process running.
-        if (docker(['ps', '-aq', '--filter', 'name=^/' + workerName + '$']))
-          docker(['container', 'rm', '--force', workerName]);
-        throw error;
-      }
+      return JSON.parse(docker(args, JSON.stringify({ ...request, password })));
     }
     const coveredSites = new Set();
     const program = programFor(sources);
@@ -418,29 +408,9 @@ export async function checkTransactions({
   } catch (error) {
     gaps.push({ location: 'UOW-01', reason: error.message });
   } finally {
-    try {
-      if (db) docker(['container', 'stop', '-t', '1', db]);
-    } catch {
-      gaps.push({ location: 'UOW-01', reason: 'Database cleanup failed' });
-    }
-    try {
-      if (volume) {
-        // Docker may release the socket mount shortly after an auto-removed container exits.
-        for (let attempt = 0; ; attempt++) {
-          try {
-            docker(['volume', 'rm', volume]);
-            break;
-          } catch (error) {
-            if (attempt >= 15) throw error;
-            await setTimeout(200);
-          }
-        }
-      }
-    } catch {
-      gaps.push({ location: 'UOW-01', reason: 'Probe socket cleanup failed' });
-    }
-    rmSync(dir, { recursive: true, force: true });
+    execution.cleanup(gaps);
   }
+  gaps.push(...verifySingleModes(commands, observed));
   return {
     exit: gaps.length ? 2 : blocking.length ? 1 : 0,
     covered: Object.keys(sources),

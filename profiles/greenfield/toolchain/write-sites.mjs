@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import ts from 'typescript';
+import { httpQuery } from './http-values.mjs';
 import { sqlEffects } from './sql-effects.mjs';
 
 import { programFor, virtual } from './typescript-project.mjs';
@@ -35,7 +36,8 @@ function carriesHandle(checker, node) {
     const type = pending.pop();
     if (seen.has(type)) continue;
     seen.add(type);
-    if (checker.getPropertyOfType(type, 'query')) return true;
+    const query = checker.getPropertyOfType(type, 'query');
+    if (query && !httpQuery(checker, query)) return true;
     if (type.isUnionOrIntersection()) pending.push(...type.types);
     if (!(type.flags & ts.TypeFlags.Object)) continue;
     for (const prop of checker.getPropertiesOfType(type)) {

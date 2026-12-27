@@ -122,20 +122,26 @@ async function check() {
       } catch (error) {
         throw Error('PostgreSQL: ' + (error instanceof Error ? error.message : String(error)));
       }
-      record('contracts', () =>
-        projectContracts(base, head, effective.policy, identity, required, effective.overrides, feature)
-      );
-      record('transactions', () =>
-        projectTransactions(
-          head,
-          effective.policy,
-          identity,
-          required,
-          effective.overrides,
-          evidence.ownership,
-          schema
-        )
-      );
+      const workerState = mkdtempSync(join(tmpdir(), 'harness-workers-'));
+      try {
+        record('contracts', () =>
+          projectContracts(base, head, effective.policy, identity, required, effective.overrides, feature, workerState)
+        );
+        record('transactions', () =>
+          projectTransactions(
+            head,
+            effective.policy,
+            identity,
+            required,
+            effective.overrides,
+            evidence.ownership,
+            schema,
+            workerState
+          )
+        );
+      } finally {
+        rmSync(workerState, { recursive: true, force: true });
+      }
     }
     scratch = realpathSync(mkdtempSync(join(tmpdir(), 'architecture-check-')));
     const dir = join(scratch, 'snapshot');
