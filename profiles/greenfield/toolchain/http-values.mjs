@@ -188,6 +188,10 @@ export function httpQuery(checker, prop) {
     ts.isObjectLiteralExpression(current) ||
     ts.isArrayLiteralExpression(current) ||
     ts.isPropertyAssignment(current) ||
+    ts.isAsExpression(current) ||
+    ts.isSatisfiesExpression(current) ||
+    ts.isNonNullExpression(current) ||
+    ts.isTypeAssertionExpression(current) ||
     ts.isParenthesizedExpression(current)
   )
     current = current.parent;
@@ -249,6 +253,13 @@ export function argumentValues(checker, root) {
       const d = symbol?.valueDeclaration;
       if (d && ts.isVariableDeclaration(d)) collect(d.initializer);
       return;
+    }
+    if (ts.isPropertyAccessExpression(n) || ts.isElementAccessExpression(n)) {
+      const field = checker.getSymbolAtLocation(
+        ts.isPropertyAccessExpression(n) ? n.name : n.argumentExpression
+      )?.valueDeclaration;
+      if (field && ts.isPropertyAssignment(field)) collect(field.initializer);
+      else if (ts.isElementAccessExpression(n)) collect(n.expression);
     }
     if (ts.isArrayLiteralExpression(n)) n.elements.forEach(collect);
     if (ts.isObjectLiteralExpression(n))

@@ -281,3 +281,13 @@ test('unsupported items and unresolved path items remain gaps without false remo
   assert.ok(r.gaps.length);
   assert.deepEqual(r.blocking, []);
 });
+test('asserted envelopes, property initializers and interface arrays preserve handle evidence', async () => {
+  for (const body of [
+    "const p={query:{from:'ok'}} as const; Reflect.set(p,'query',()=>1); send(p);",
+    "const p={query:{from:'ok'}} satisfies object; Reflect.set(p,'query',()=>1); send(p);",
+    "const obj={nested:[db]}; send({query:{from:'ok'}, nested:obj.nested});",
+    "declare const nested:{query(s:string):void}[]; send({query:{from:'ok'},nested});",
+    "declare const nested:ReadonlyArray<{query(s:string):void}>; send({query:{from:'ok'},nested});"
+  ])
+    assert.ok((await inspect('declare const db:{query(s:string):void};' + body)).gaps.length, body);
+});

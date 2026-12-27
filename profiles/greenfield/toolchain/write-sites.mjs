@@ -57,7 +57,7 @@ function bodyOf(checker, node) {
 // A forwarding implementation belongs in the adopted inventory with its exact
 // bytes. Unknown callers cannot inherit another owner's reviewed capability.
 export async function inspectWriteSites(files, binding) {
-  const program = programFor(files),
+  const program = programFor(files, { arrayElements: true }),
     checker = program.getTypeChecker();
   const sites = [],
     gaps = [],
