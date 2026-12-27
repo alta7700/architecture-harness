@@ -1,5 +1,7 @@
 # Review the first loan · stage 1, task 1.1
 
+[Stage 6 return proposal and pre-Apply replay](return-proposal.md)
+
 [Adopted stage 5 baseline and verification](adopted.md)
 
 [Stage 5 service, proposed settings and pin](baseline.md) extend this independent history for review.

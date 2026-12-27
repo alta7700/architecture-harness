@@ -1,0 +1,118 @@
+#!/usr/bin/env bash
+# Review the planning checkpoint. No return code or Apply workflow runs here.
+set -euo pipefail
+export OPENSPEC_TELEMETRY=0
+mode=${1:-plan}
+case "$mode" in plan|stored|live) ;; *) echo 'Use plan, stored or live' >&2; exit 2 ;; esac
+root=$(git rev-parse --show-toplevel)
+history="$root/examples/python-library-history"
+saved="$history/return-evidence"
+p="$root/profiles/python"
+base=a86c8b0d30cea5c32fb3f8844fcd31b238781f27
+infra=7ec2b2f5a73e1012c53874cf19d51f04da07c6e1
+design=267543fc08bf28bec72ac5c33c8fb756006cd487
+head=046b150f07d8f01203145cb9eb9a6929509c71c3
+producer=021c44eaeda768ea44242cc027516cf0379c2215
+work=$(mktemp -d /private/tmp/library-plan.XXXXXXXX)
+echo "Review directory $work"
+test "$(openspec --version)" = 2.2.0
+cd "$history"
+echo '44d79cd73ae26d44423866dbcba227b9b0441c30a75f79b5463df8d646aa4567  adopted.bundle' | shasum -a 256 -c -
+echo '257f7d28368b7478a5fd62c516d778e7e24f1b3bcda3968c52123e23c1765c78  return-proposal.bundle' | shasum -a 256 -c -
+git bundle verify adopted.bundle
+git bundle verify return-proposal.bundle
+git clone -q -b dev "$history/adopted.bundle" "$work/base"
+git clone -q -b feature/return-loan "$history/return-proposal.bundle" "$work/library"
+test "$(git -C "$work/base" rev-parse HEAD)" = "$base"
+cd "$work/library"
+git fsck --full --strict
+test "$(git rev-parse HEAD)" = "$head"
+test "$(git rev-parse HEAD^)" = "$design"
+test "$(git rev-parse origin/dev)" = "$infra"
+test "$(git rev-parse origin/dev^)" = "$base"
+test "$(git merge-base HEAD origin/dev)" = "$infra"
+git diff --check "$base" "$head"
+git diff --no-color --no-ext-diff --full-index --unified=0 "$base" "$head" | cmp - "$history/return-proposal.patch"
+git diff --stat "$base" "$head"
+git log --oneline "$base..$head"
+for revision in $(git rev-list "$base..$head"); do
+  git diff --exit-code "$base" "$revision" -- . ':!AGENTS.md' ':!README.md' ':!openspec' ':!architecture/proposals/return-loan'
+done
+git diff --exit-code "$infra" "$head" -- . ':!openspec/changes/return-loan' ':!architecture/proposals/return-loan'
+git diff --exit-code "$design" "$head" -- . ':!architecture/proposals/return-loan/README.md'
+openspec list --json > "$work/list.json"
+openspec status --change return-loan
+openspec validate return-loan --strict
+openspec validate --all --strict
+node - "$work/list.json" <<'JS'
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const {root,changes} = require(process.argv[2]);
+assert.equal(root.path, process.cwd());
+assert.deepEqual(changes.map(c=>[c.name,c.completedTasks,c.totalTasks]), [['return-loan',0,13]]);
+const {return: intent} = require('./architecture/proposals/return-loan/intent.json');
+const inputs = require('./.architecture/intent.json');
+assert.deepEqual(Object.keys(inputs).sort(), ['issue','list']);
+assert(!Object.values(inputs).some(x=>x.operation===intent.operation));
+const specs = ['loan-return','return-verification'].map(id =>
+  fs.readFileSync('openspec/changes/return-loan/specs/'+id+'/spec.md','utf8')).join('\n');
+assert.deepEqual([...specs.matchAll(/^### Requirement: (\w+) /gm)].map(m=>m[1]),intent.obligations);
+assert(specs.includes(intent.operation));
+console.log('Scenarios',specs.match(/^#### Scenario: /gm).length,'Proposed intent only',intent);
+for(const s of ['9007199254740991','9007199254740992','9007199254740993'])
+  console.log(s, Number(s), Number.isSafeInteger(Number(s)));
+assert.equal(Number('9007199254740992'), Number('9007199254740993'));
+JS
+test -z "$(git status --porcelain)"
+if [[ "$mode" = plan ]]; then exit 0; fi
+
+export PATH="/opt/homebrew/bin:$PATH" UV_OFFLINE=1 npm_config_offline=true
+unset DOCKER_HOST BUILDX_BUILDER
+if [[ "$mode" = live ]]; then
+  source "$p/remote-context"
+  require_remote_context "${DOCKER_CONTEXT:-}" "${DOCKER_ENDPOINT:-}"
+  export DOCKER_CONTEXT DOCKER_ENDPOINT
+fi
+(cd "$saved" && shasum -a 256 -c SHA256SUMS)
+git clone -q --no-checkout --no-hardlinks "$root" "$work/producer"
+kit="$work/checker"
+(
+  cd "$work/producer"
+  git checkout -q --detach "$producer"
+  node profiles/python/install.mjs "$kit"
+  node profiles/python/install-discovery.mjs "$kit"
+  node profiles/python/install-postgres.mjs "$kit"
+)
+ci="$kit/postgres/ci.mjs"
+node "$ci" pin > "$work/pin.json"
+cmp "$work/pin.json" .architecture/runner.json
+for job in architecture application; do
+  if [[ "$mode" = live ]]; then
+    node "$ci" "$job" "$base" "$head" > "$work/$job.json"
+  else
+    gzip -dc "$saved/$job.json.gz" > "$work/$job.json"
+  fi
+done
+node "$ci" join "$base" "$head" "$work/architecture.json" "$work/application.json" > "$work/join.json"
+if [[ "$mode" = live ]]; then
+  "$p/with-discovery-db" "$p/adoption/discovery" "$work/base" "$kit" "$work/docker.json"
+else
+  cmp "$saved/join.json" "$work/join.json"
+  draft=c194a159889b01ae9326a940b7f80b6fabceb149
+  for job in architecture application; do
+    gzip -dc "$saved/draft-$job.json.gz" > "$work/draft-$job.json"
+  done
+  node "$ci" join "$base" "$draft" "$work/draft-architecture.json" "$work/draft-application.json" > "$work/draft-join.json"
+  cmp "$saved/draft-join.json" "$work/draft-join.json"
+  for prefix in draft- ''; do
+    node -e 'process.stdout.write(JSON.stringify(require(process.argv[1]).postgres))' \
+      "$work/${prefix}architecture.json" > "$work/${prefix}pg.json"
+  done
+  code=0
+  "$kit/python/.venv/bin/python" -IB "$kit/postgres/compare.py" "$work/draft-pg.json" "$work/pg.json" > "$work/comparison.json" || code=$?
+  test "$code" = 2
+  cmp "$saved/comparison.json" "$work/comparison.json"
+  echo "Expected cross-revision comparison exit $code"
+fi
+node -p 'require(process.argv[1]).verdict' "$work/join.json"
+echo 'Only the adopted operations were exercised.'
