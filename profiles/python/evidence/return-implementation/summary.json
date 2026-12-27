@@ -1,0 +1,378 @@
+{
+  "grant": {
+    "decision": "d4ccb0ce0348c05620cdbfcd4cf41aeca919b403",
+    "review": "19506482ae37430a9bf703a3a110edce43990278",
+    "proposal": "f25a6bc8fb8cdca85c2cf7786341c4477bbd8183",
+    "sha256": "c4f714b9f56fcfe623901e2167225d72baf9b567aa78780b9a700b4b64565dd3",
+    "runner": "bc3317a557e95240051101f02ff4238f67fd71da6c44f273c3996dc13eec3109",
+    "bindings": "285ef36222742cb7230985c714153ed1e78d2351e73bc6bb7a47fbe8b0f94499"
+  },
+  "implementation": "26039a0a8bfcbfa451f6df2767bab52e260769d8",
+  "tree": "864e3a02d3ac4cab3ec25e0048351c067eebfa2e",
+  "settings": "00f5a889c7cbfe9ab51c6e6f466f3e9c7f601a2f",
+  "pin": "5aa04e14e1b82341efc7664125b934f7881d8621",
+  "producer": "b6f9ae55dbdcb8ae088b2a6b1b307b64ed46f751",
+  "old": {
+    "hashes": {
+      "architecture": "f554bd8dea58cda0455d353ac918b519e25af9e55a548f13f422f7ef5b52db52",
+      "application": "4fb9b80f6941e85a584dda3ca5e5c08eec6b4c889b5f1550f869f03f200259f3",
+      "join": "1c5bc442424c117685f89afb368c17360d86b1e92b0b0417dbf0b27409f6366a",
+      "pin": "4dc9d552a12ee730d7ef262274bfa1ad7e832bc7018bb725133ea9853894f756"
+    },
+    "verdict": {
+      "exit": 0,
+      "blocking": [],
+      "incomplete": []
+    },
+    "warnings": [],
+    "executions": [
+      "88e489bc-1dcf-4c14-b134-13e6fd5a8540",
+      "04fc64a7-57fd-425f-baa1-3c1c599565dc",
+      "149e4b9b-0ae3-45f0-b918-fa3b8334c289",
+      "3f5a1e72-a8df-4171-ae70-1eb45a034fcc",
+      "75b73728-bd08-4282-ac77-8a7912a8715a"
+    ],
+    "cluster": "7723800588519776410",
+    "policy": "e614ec4cb2f30b5c41d6e73be50a71d3faa8fbcaf02d255bd70edf5f1603c944",
+    "raw": "8ce8476e2044df0c5fde9a34030d31efb15501fb7b53a70c96f7c2470b681fff",
+    "bindings": "bd95a29c383ef45ef35e02d0eb76df1a3fad9ac58ffadd27f0e1af1f1f438f28",
+    "discoveryLinks": 16,
+    "variants": {},
+    "access": {
+      "sites": 11,
+      "permissions": [
+        [
+          "GET /loans",
+          "catalog.titles",
+          "READ"
+        ],
+        [
+          "GET /loans",
+          "lending.loans",
+          "READ"
+        ],
+        [
+          "POST /loans",
+          "lending.attempts",
+          "INSERT"
+        ],
+        [
+          "POST /loans",
+          "lending.attempts",
+          "READ"
+        ],
+        [
+          "POST /loans",
+          "lending.attempts",
+          "UPDATE"
+        ],
+        [
+          "POST /loans",
+          "lending.copies",
+          "READ"
+        ],
+        [
+          "POST /loans",
+          "lending.loans",
+          "INSERT"
+        ],
+        [
+          "POST /loans",
+          "lending.loans",
+          "READ"
+        ],
+        [
+          "POST /loans",
+          "lending.outbox",
+          "INSERT"
+        ],
+        [
+          "POST /loans",
+          "lending.permissions",
+          "READ"
+        ]
+      ]
+    },
+    "trials": 22,
+    "calls": 36,
+    "returns": 0,
+    "commandLinks": 234,
+    "returnLinks": 0,
+    "closures": 0,
+    "reads": 13,
+    "readLinks": 33,
+    "tests": "27 passed in 12.20s"
+  },
+  "local": {
+    "hashes": {
+      "architecture": "13413e66806b4335c8c42e12df937e52234f7ba95b233e43c21b65f5ca429784",
+      "application": "4d66188a617d71581f227efb9deede1ad096a4ec06272285247b6c84d6d28df3",
+      "join": "f4e2135fd6a972136a3c88991403f528684623738371a4ffaf9e0314052646e9",
+      "pin": "becf2998b5e66274ea6b2abed79317d843522f866af73f6883ea3c9ce870f0f4"
+    },
+    "verdict": {
+      "exit": 0,
+      "blocking": [],
+      "incomplete": []
+    },
+    "warnings": [],
+    "executions": [
+      "fda31849-d976-4e49-8ec4-da9092057bce",
+      "4275cd59-c00a-4404-8034-10e8e3571a18",
+      "e5b11175-947f-4fff-a17b-29ce252436df",
+      "51848c9c-8b36-4a46-b870-449a5d6db6d5",
+      "3e9813ab-7491-4058-a917-fb1d64bb5451"
+    ],
+    "cluster": "7723800918603352893",
+    "policy": "af20fda4396f4d30f04ae21c4bfa8b311f59f5145450b2f649c2c2f54421c21d",
+    "raw": "58be466087352719f28d7977a22457cfb3a9fa8528e89e8d5dd3fc1daf77ff6c",
+    "postgres": "da86319bb13b543b66236469718e98322bc15e3f969dd39d26c7ecd2d0f3a341",
+    "bindings": "285ef36222742cb7230985c714153ed1e78d2351e73bc6bb7a47fbe8b0f94499",
+    "discoveryLinks": 24,
+    "variants": {
+      "normal": {
+        "precision": 16,
+        "sdkFiles": 16
+      },
+      "preview": {
+        "precision": 16,
+        "sdkFiles": 16
+      }
+    },
+    "access": {
+      "sites": 19,
+      "permissions": [
+        [
+          "GET /loans",
+          "catalog.titles",
+          "READ"
+        ],
+        [
+          "GET /loans",
+          "lending.loans",
+          "READ"
+        ],
+        [
+          "POST /loans",
+          "lending.attempts",
+          "INSERT"
+        ],
+        [
+          "POST /loans",
+          "lending.attempts",
+          "READ"
+        ],
+        [
+          "POST /loans",
+          "lending.attempts",
+          "UPDATE"
+        ],
+        [
+          "POST /loans",
+          "lending.copies",
+          "READ"
+        ],
+        [
+          "POST /loans",
+          "lending.loans",
+          "INSERT"
+        ],
+        [
+          "POST /loans",
+          "lending.loans",
+          "READ"
+        ],
+        [
+          "POST /loans",
+          "lending.outbox",
+          "INSERT"
+        ],
+        [
+          "POST /loans",
+          "lending.permissions",
+          "READ"
+        ],
+        [
+          "POST /loans/{loanId}/return",
+          "lending.attempts",
+          "INSERT"
+        ],
+        [
+          "POST /loans/{loanId}/return",
+          "lending.attempts",
+          "READ"
+        ],
+        [
+          "POST /loans/{loanId}/return",
+          "lending.attempts",
+          "UPDATE"
+        ],
+        [
+          "POST /loans/{loanId}/return",
+          "lending.copies",
+          "READ"
+        ],
+        [
+          "POST /loans/{loanId}/return",
+          "lending.loans",
+          "READ"
+        ],
+        [
+          "POST /loans/{loanId}/return",
+          "lending.loans",
+          "UPDATE"
+        ],
+        [
+          "POST /loans/{loanId}/return",
+          "lending.outbox",
+          "INSERT"
+        ]
+      ]
+    },
+    "trials": 38,
+    "calls": 90,
+    "returns": 38,
+    "commandLinks": 632,
+    "returnLinks": 254,
+    "closures": 21,
+    "reads": 13,
+    "readLinks": 33,
+    "tests": "49 passed in 33.58s"
+  },
+  "receive": {
+    "hashes": {
+      "architecture": "b75769d79283bdffbe88063a99c6e8272b2a0579b8a04fcb834210a4f0fc0ac8",
+      "application": "971b73bc93436ca615aca3f43027c4c6f2bfc37dcdfb6ebc1d57268e90220c0d",
+      "join": "9f928e7e3c69920f29d4a988f8cdf4f0245c093bf51ae7d7496600fa98f72917",
+      "pin": "becf2998b5e66274ea6b2abed79317d843522f866af73f6883ea3c9ce870f0f4"
+    },
+    "verdict": {
+      "exit": 0,
+      "blocking": [],
+      "incomplete": []
+    },
+    "warnings": [],
+    "executions": [
+      "3666313e-d3c6-4460-b30f-62703e3c1520",
+      "2c835e34-61f7-4da7-9122-a64d1dd20d8d",
+      "8a40808b-2f5b-4f1c-bdc8-29f01a1a2109",
+      "e4e741e7-438b-408b-b2fe-e42433a7f2bf",
+      "74c4b0be-87b3-4956-9466-4dbfbed34d97"
+    ],
+    "cluster": "7723801515495610839",
+    "policy": "af20fda4396f4d30f04ae21c4bfa8b311f59f5145450b2f649c2c2f54421c21d",
+    "raw": "999313345965c9f10ea1542c41ca25ff1e53d4d1f853419d696c826e08e6eb28",
+    "postgres": "b72e396a990db7ec280f0006f3a082df2788681002d880e5e1fe29dff7c8d828",
+    "bindings": "285ef36222742cb7230985c714153ed1e78d2351e73bc6bb7a47fbe8b0f94499",
+    "discoveryLinks": 24,
+    "variants": {
+      "normal": {
+        "precision": 16,
+        "sdkFiles": 16
+      },
+      "preview": {
+        "precision": 16,
+        "sdkFiles": 16
+      }
+    },
+    "access": {
+      "sites": 19,
+      "permissions": [
+        [
+          "GET /loans",
+          "catalog.titles",
+          "READ"
+        ],
+        [
+          "GET /loans",
+          "lending.loans",
+          "READ"
+        ],
+        [
+          "POST /loans",
+          "lending.attempts",
+          "INSERT"
+        ],
+        [
+          "POST /loans",
+          "lending.attempts",
+          "READ"
+        ],
+        [
+          "POST /loans",
+          "lending.attempts",
+          "UPDATE"
+        ],
+        [
+          "POST /loans",
+          "lending.copies",
+          "READ"
+        ],
+        [
+          "POST /loans",
+          "lending.loans",
+          "INSERT"
+        ],
+        [
+          "POST /loans",
+          "lending.loans",
+          "READ"
+        ],
+        [
+          "POST /loans",
+          "lending.outbox",
+          "INSERT"
+        ],
+        [
+          "POST /loans",
+          "lending.permissions",
+          "READ"
+        ],
+        [
+          "POST /loans/{loanId}/return",
+          "lending.attempts",
+          "INSERT"
+        ],
+        [
+          "POST /loans/{loanId}/return",
+          "lending.attempts",
+          "READ"
+        ],
+        [
+          "POST /loans/{loanId}/return",
+          "lending.attempts",
+          "UPDATE"
+        ],
+        [
+          "POST /loans/{loanId}/return",
+          "lending.copies",
+          "READ"
+        ],
+        [
+          "POST /loans/{loanId}/return",
+          "lending.loans",
+          "READ"
+        ],
+        [
+          "POST /loans/{loanId}/return",
+          "lending.loans",
+          "UPDATE"
+        ],
+        [
+          "POST /loans/{loanId}/return",
+          "lending.outbox",
+          "INSERT"
+        ]
+      ]
+    },
+    "trials": 38,
+    "calls": 90,
+    "returns": 38,
+    "commandLinks": 632,
+    "returnLinks": 254,
+    "closures": 21,
+    "reads": 13,
+    "readLinks": 33,
+    "tests": "49 passed in 33.66s"
+  }
+}

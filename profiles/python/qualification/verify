@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# Same positive checks on preserved reports and fresh installations.
+set -euo pipefail
+root=$1 work=$2
+q="$root/profiles/python/qualification"
+source "$q/select"
+rejoin() (
+  cd "$1"
+  out=$2 rev=$3 kit=$4
+  for job in architecture application join; do
+    test "$(cat "$out/$job.exit")" = 0
+  done
+  node "$kit/postgres/ci.mjs" pin > "$work/pin-check.json"
+  cmp "$work/pin-check.json" "$out/pin.json"
+  node "$kit/postgres/ci.mjs" join "$base" "$rev" "$out/architecture.json" "$out/application.json" > "$work/join-check.json"
+  cmp "$work/join-check.json" "$out/join.json"
+)
+rejoin "$work/base" "$work/old" "$base" "$work/old/checker"
+activate_selection
+cd "$work/app"
+kit="$work/local/checker"
+receive="$work/event/reports/$head"
+rejoin "$PWD" "$work/local" "$head" "$kit"
+rejoin "$PWD" "$receive" "$head" "$kit"
+node "$q/inspect.mjs" "$work" "$base" "$head" "$review" "$package" > "$work/summary.json"
+py="$kit/python/.venv/bin/python"
+for id in local receive; do
+  "$py" -IB "$kit/postgres/recheck.py" facts < "$work/$id-pg.json" > "$work/$id-facts.json"
+done
+"$py" -IB "$kit/postgres/compare.py" "$work/local-pg.json" "$work/receive-pg.json" > "$work/comparison.json"
+node - "$work" <<'JS'
+const assert=require('node:assert/strict');
+const read=id=>require(process.argv[2]+'/'+id+'.json');
+const result=read('comparison'), audit=read('summary');
+assert.deepEqual(result.verdict,{exit:0,blocking:[],incomplete:[]});
+for (const [i,id] of ['local','receive'].entries()) {
+  const facts=read(id+'-facts');
+  assert.equal(facts.exit,0);
+  assert.deepEqual(facts.attempts,result.attempts);
+  assert.equal(audit[id].postgres,result.runs[i].file);
+  assert.equal(audit[id].raw,result.runs[i].raw);
+}
+for(const name of ['second return event','exchanged receipts','swapped returns','participant',
+  'business clock','clock future','changed closure','wrong return key'])
+  assert.equal(result.controls[name].exit,1);
+for(const name of ['missing observation','return combined','missing return order','clock missing'])
+  assert.equal(result.controls[name].exit,2);
+console.log('Three exact joins verified. Both independent implementation rechecks match all attempts.');
+JS

@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# Start in a complete trusted Harness checkout, never in a candidate checkout.
+set -euo pipefail
+root=$PWD
+q="$root/profiles/python/qualification"
+saved="$root/profiles/python/evidence/return-implementation"
+mode=${1:?stored or live}
+[[ "$mode" = stored || "$mode" = live ]]
+work=$(mktemp -d /private/tmp/ah6-post.XXXXXXXX)
+echo "Private review directory $work"
+source "$q/select"
+test "$(uname -sm)" = 'Darwin arm64'
+test "$(node -v)" = v24.18.0
+test "$(npm -v)" = 11.16.0
+test "$(openspec --version)" = 2.2.0
+git merge-base --is-ancestor "$decision" HEAD
+for pair in "next $producer" "legacy $legacy"; do
+  read -r name rev <<< "$pair"
+  git clone --no-hardlinks --no-checkout -q . "$work/$name"
+  git -C "$work/$name" checkout -q --detach "$rev"
+  test -z "$(git -C "$work/$name" status --porcelain)"
+done
+history=examples/python-library-history
+for name in adopted return-implementation return-transition; do
+  git show "$package:$history/$name.bundle" > "$work/$name.bundle"
+done
+git clone -q -b dev "$work/adopted.bundle" "$work/base"
+git clone -q -b feature/return-loan "$work/return-implementation.bundle" "$work/app"
+git clone -q -b feature/return-loan "$work/return-transition.bundle" "$work/records"
+for repo in base app records; do git -C "$work/$repo" fsck --strict --full; done
+test "$(git -C "$work/base" rev-parse HEAD)" = "$base"
+test "$(git -C "$work/app" rev-parse HEAD)" = "$head"
+git -C "$work/app" diff --exit-code "$base" "$head" -- .architecture db scripts uv.lock pyproject.toml
+(cd "$work/app" && openspec validate return-loan --strict)
+install_kit() (
+  cd "$1"
+  node profiles/python/install.mjs "$2"
+  node profiles/python/install-discovery.mjs "$2"
+  node profiles/python/install-postgres.mjs "$2"
+)
+if [[ "$mode" = live ]]; then
+  PRODUCER=$legacy "$work/legacy/profiles/python/baseline/run" "$work/base" "$base" "$base" "$work/old"
+  "$q/jobs" "$root" "$work"
+else
+  (cd "$saved" && shasum -a 256 -c SHA256SUMS)
+  for id in old local receive; do
+    out="$work/$id"
+    if [[ "$id" = receive ]]; then out="$work/event/reports/$head"; fi
+    mkdir -p "$out"
+    for job in architecture application join pin; do
+      gzip -dc "$saved/$id-$job.json.gz" > "$out/$job.json"
+    done
+    for job in architecture application join; do cp "$saved/$id-$job.exit" "$out/$job.exit"; done
+  done
+  install_kit "$work/legacy" "$work/old/checker"
+  install_kit "$work/next" "$work/local/checker"
+fi
+"$q/verify" "$root" "$work"
+if [[ "$mode" = stored ]]; then
+  for item in summary comparison; do cmp "$work/$item.json" "$saved/$item.json"; done
+fi
+echo 'Implementation evidence verified. No record comparison or acceptance.'
