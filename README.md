@@ -6,6 +6,8 @@ Starting with an idea and an empty Git repository? The TypeScript starter suppor
 
 For the [accepted Python lending example](docs/adr/0007-python-lending-qualification.md), follow the [service history](examples/python-library-history/README.md) or [reproduce the local Git CI checks](profiles/python/integrated/README.md). The [Python and Node review guide](profiles/python/evidence/qualification.md) records the tested scope. This opt-in profile has no published release.
 
+For a TypeScript project using a remote Docker engine, [install the accepted 0.4.3 pair and verify the baseline](profiles/greenfield/transitions/remote-baseline.md).
+
 For an existing mixed Astro/React project on Harness 0.2.1, [prepare a project-root upgrade to 0.3.1](profiles/greenfield/upgrade/README.md).
 
 The maintainer has [accepted the Research results and set the scope for a Constitution proposal](docs/adr/0002-research-acceptance.md). The [research evidence](docs/research/phase-1/README.md) and [archived change](openspec/changes/archive/2026-12-01-research-engineering-harness/proposal.md) preserve the findings and their protocol.

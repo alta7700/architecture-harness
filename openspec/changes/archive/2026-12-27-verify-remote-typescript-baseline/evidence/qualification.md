@@ -8,7 +8,7 @@ The stock `transitions/rehearse.mjs --prepare-only` produced a disposable Postgr
 
 ## Reviewed pair
 
-The [operator guide](../../../../profiles/greenfield/transitions/remote-baseline.md) gives the clean checkout, setup, schema, application, baseline, join and audit commands. The [manifest](../../../../profiles/greenfield/transitions/remote-baseline-release.json) records the exact archive hashes. Both clean production runs were byte-identical. The [initial code review](producer-review.md) and [second review](producer-rereview.md) explain why the intermediate kits are superseded. Their findings led to corrections in image and container identity, SQL observations, narrowed capabilities, router aliases and schema completeness.
+The [operator guide](../../../../../profiles/greenfield/transitions/remote-baseline.md) gives the clean checkout, setup, schema, application, baseline, join and audit commands. The [manifest](../../../../../profiles/greenfield/transitions/remote-baseline-release.json) records the exact archive hashes. Both clean production runs were byte-identical. The [initial code review](producer-review.md) and [second review](producer-rereview.md) explain why the intermediate kits are superseded. Their findings led to corrections in image and container identity, SQL observations, narrowed capabilities, router aliases and schema completeness.
 
 | Step | Evidence |
 | --- | --- |
@@ -98,7 +98,7 @@ The first application attempt lacked the pinned Chromium headless shell and repo
 | Public operations | Five mounted operations matched the document. OpenAPI `4aca44db7cdf9c0cceb095ac97dd144a58192381818547213b50d5a7d63d11cb` and generated client `78ba9ac4d5dbfcdcd784d3c22ffbf6df4b2a4fca75736837060d7d912189772c` matched Git, compiler exit 0 |
 | Storage.acceptCopy and Storage.moveCopy | Each observed one commit (0 → 1), one forced rollback (0 → 0) and one late-use check (0 → 0, both attempts refused) |
 | Join | Exit 0, identical bytes on independent replay |
-| [Independent checks of the inputs](../../../../profiles/greenfield/test/remote-baseline/audit.mjs) | Rejected a different revision, missing application task, missing application database, missing architecture schema and changed tools pin |
+| [Independent checks of the inputs](../../../../../profiles/greenfield/test/remote-baseline/audit.mjs) | Rejected a different revision, missing application task, missing application database, missing architecture schema and changed tools pin |
 
 The work uses a single remote Docker daemon with ordinary layer caching and pre-existing local npm caches. The forced timeout and changed-engine controls are simulations. The qualification does not cover every possible registry delay, hosted CI, delivery or a general TypeScript provenance proof. The verified delivery template still refuses to promote after join. Track its PostgreSQL verifier separately under `qualify-postgres-delivery-verifier`.
 
