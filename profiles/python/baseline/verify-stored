@@ -9,8 +9,8 @@ stored="$p/evidence/baseline"
 work=$(mktemp -d /private/tmp/ah5-audit.XXXXXXXX)
 echo "Offline review directory $work"
 cd "$project"
-pin=44ffc8931dbc43a02947bb46c8e1250d5a532d19
-settings=44e907cb640a7643f601af28d9247167235958ce
+pin=934e44b7a3a0662711f992338af2370523b45e39
+settings=40f285335f84ec6e33e17b297b846477616f116b
 service=f8dfb70accd1dc90708470db7a7e7e224ac5ab92
 test "$(git rev-parse HEAD)" = "$pin"
 test -z "$(git status --porcelain)"

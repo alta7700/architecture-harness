@@ -28,7 +28,7 @@ Use a fresh absolute project checkout and clean producer directory as in the [pa
 ```bash
 set -euo pipefail
 export PATH="/opt/homebrew/bin:$PATH" UV_OFFLINE=1 npm_config_offline=true
-export PRODUCER=8e1c83fc00c70b44779801ec9496f5d9bf57cdde
+export PRODUCER=021c44eaeda768ea44242cc027516cf0379c2215
 runner="$root/producer/profiles/python/baseline"
 base=$service
 head=$service

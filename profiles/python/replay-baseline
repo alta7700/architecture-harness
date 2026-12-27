@@ -8,10 +8,10 @@ history="$PWD/examples/python-library-history"
 source "$p/remote-context"
 require_remote_context "${DOCKER_CONTEXT:-}" "${DOCKER_ENDPOINT:-}"
 export DOCKER_CONTEXT DOCKER_ENDPOINT
-export PRODUCER=8e1c83fc00c70b44779801ec9496f5d9bf57cdde
+export PRODUCER=021c44eaeda768ea44242cc027516cf0379c2215
 service=f8dfb70accd1dc90708470db7a7e7e224ac5ab92
-origin=44e907cb640a7643f601af28d9247167235958ce
-pin=44ffc8931dbc43a02947bb46c8e1250d5a532d19
+origin=40f285335f84ec6e33e17b297b846477616f116b
+pin=934e44b7a3a0662711f992338af2370523b45e39
 work=$(mktemp -d /private/tmp/ah5.XXXXXXXX)
 echo "Review directory $work"
 git clone -q --no-hardlinks --no-checkout . "$work/producer"
@@ -31,8 +31,12 @@ expect_incomplete() {
   "$@" || code=$?
   test "$code" = 2
 }
-expect_incomplete "$runner/run" "$work/service" "$service" "$service" "$work/local"
+# Run independent installations concurrently. Always drain child jobs on exit.
+trap 'wait' EXIT
+expect_incomplete "$runner/run" "$work/service" "$service" "$service" "$work/local" &
+local_run=$!
 expect_incomplete "$runner/event" "$work/service" "$service" "$service" "$work/event"
+wait "$local_run"
 event="$work/event/reports/$service"
 kit="$work/local/checker"
 python="$kit/python/.venv/bin/python"
@@ -46,24 +50,28 @@ node "$p/baseline/inspect.mjs" "$work/baseline" "$work/local" "$event" "$service
   uv sync --python "$(command -v python3.14)" --locked
   .venv/bin/python "$p/controls/listing.py"
 )
-node "$p/controls/growth.mjs" "$kit" "$history/service.bundle" "$work"
-node "$p/controls/route-source.mjs" "$kit" "$history/service.bundle" "$work"
-node "$p/controls/interrupted.mjs" "$kit"
-node "$p/controls/graph.mjs" "$kit"
-node "$p/controls/migrations.mjs" "$kit"
-"$p/with-discovery-db" "$p/baseline/docker-checks" "$work/service" "$kit" "$work"
 (
   cd "$work/baseline"
   mkdir "$work/pin"
   ci="$kit/postgres/ci.mjs"
   node "$ci" pin > "$work/pin/pin.json"
   cmp .architecture/runner.json "$work/pin/pin.json"
-  for job in architecture application; do
-    expect_incomplete node "$ci" "$job" "$pin" "$pin" > "$work/pin/$job.json"
-  done
+  expect_incomplete node "$ci" architecture "$pin" "$pin" > "$work/pin/architecture.json" &
+  architecture=$!
+  expect_incomplete node "$ci" application "$pin" "$pin" > "$work/pin/application.json"
+  wait "$architecture"
   expect_incomplete node "$ci" join "$pin" "$pin" "$work/pin/architecture.json" "$work/pin/application.json" > "$work/pin/join.json"
   test -z "$(git status --porcelain)"
-)
-node "$p/controls/jobs.mjs" "$kit" "$history/baseline.bundle" "$work/pin" "$work"
+  node "$p/controls/jobs.mjs" "$kit" "$history/baseline.bundle" "$work/pin" "$work"
+) &
+pin_checks=$!
+node "$p/controls/growth.mjs" "$kit" "$history/service.bundle" "$work"
+node "$p/controls/outbox-read.mjs" "$kit" "$history/service.bundle" "$work"
+node "$p/controls/route-source.mjs" "$kit" "$history/service.bundle" "$work"
+node "$p/controls/interrupted.mjs" "$kit"
+node "$p/controls/graph.mjs" "$kit"
+node "$p/controls/migrations.mjs" "$kit"
+"$p/with-discovery-db" "$p/baseline/docker-checks" "$work/service" "$kit" "$work"
+wait "$pin_checks"
 openspec validate --all --strict
 echo 'Rehearsal complete. Project admission remains incomplete.'

@@ -12,15 +12,15 @@ harness=$PWD
 history="$PWD/examples/python-library-history"
 first=03dbec6d50585a8bd01f811608983baa84efd5de
 service=f8dfb70accd1dc90708470db7a7e7e224ac5ab92
-settings=44e907cb640a7643f601af28d9247167235958ce
-pin=44ffc8931dbc43a02947bb46c8e1250d5a532d19
-export PRODUCER=8e1c83fc00c70b44779801ec9496f5d9bf57cdde
+settings=40f285335f84ec6e33e17b297b846477616f116b
+pin=934e44b7a3a0662711f992338af2370523b45e39
+export PRODUCER=021c44eaeda768ea44242cc027516cf0379c2215
 root=$(mktemp -d /private/tmp/ah5-review.XXXXXXXX)
 project="$root/project"
 (
   cd "$history"
   echo '060490ad0a5c9bf0193a9d1fdb7f0905e69ff0c7b683e0668b1fa05d5f8f5c12  service.bundle' | shasum -a 256 -c -
-  echo '85209d13b53f09ba6dc9d89ea1d7293ac3026f89a3b499ca5dfced7c9bdb9e58  baseline.bundle' | shasum -a 256 -c -
+  echo '956fe63268519413a7c3164aac475c603c5789673dd8131790127f9c298064ef  baseline.bundle' | shasum -a 256 -c -
   for name in first-loan service baseline; do git bundle verify "$name.bundle"; done
   test "$(git bundle list-heads first-loan.bundle)" = "$first refs/heads/dev"
   test "$(git bundle list-heads service.bundle)" = "$service refs/heads/dev"
@@ -76,10 +76,10 @@ Expected canonical JSON digests from the installed core follow. The bundle hashe
 
 | Document | SHA-256 |
 | --- | --- |
-| project | `012330a61fd704f4cfa8e323c5cc4ac614ec77c0b0e4b2e42926320ff43e2a67` |
-| intent | `29044d83da4ac1caad4ac82827b02e73c2bf94728656f29d5d435fd4925b262d` |
+| project | `01661f3bde5bff9e37aba552f02132970d28ebdad47ed49786259fc6330548f9` |
+| intent | `4eb891d4249579f19d84a54aad147f1253695c47a70da1c72cc11eb549ce864c` |
 | bindings | `bd95a29c383ef45ef35e02d0eb76df1a3fad9ac58ffadd27f0e1af1f1f438f28` |
-| runner | `cfbebbaf7bb7faab2ce69fecc690f597d7551a8cc0ebf147d21fd83c5dea9661` |
+| runner | `bd6ded9082001213b41abc45b2b256b3c0ec21898be17f3f473a8d3a0fc4708e` |
 
 ## Decision boundary
 

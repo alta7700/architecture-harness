@@ -32,6 +32,36 @@ for (const dir of new Set([local,event])) {
   assert.deepEqual(read('application').plan,{changed:[],mode:'full',tests:['tests']});
   assert(read('application').results.at(-1).stdout.includes('27 passed'));
   const arch=read('architecture');
+  const checks=arch.postgres.evidence.backend.payload.checks;
+  const {reviewAccess}=await import(join(dir,'checker/postgres/proposal.mjs'));
+  const intent=reviewed(settings,'intent');
+  const matrix=reviewAccess(checks,intent);
+  assert.equal(matrix.sites,11);
+  assert.equal(matrix.permissions.length,10);
+  const overbroad=structuredClone(intent);
+  overbroad.issue.access['lending.outbox'].push('READ');
+  assert.throws(()=>reviewAccess(checks,overbroad),/Proposed access differs/);
+  const missing=structuredClone(intent);
+  delete missing.issue.access['lending.outbox'];
+  assert.throws(()=>reviewAccess(checks,missing),/Proposed access differs/);
+  const trial=checks.commands.raw.single;
+  const rights=checks.effects.outboxPrivileges;
+  assert.deepEqual(rights,{can_read:false,can_insert:true,can_update:false,witness_read:true});
+  const records=trial.server.filter(r=>r.message.includes('lending.outbox'));
+  const borrower=records.filter(r=>r.user==='borrower');
+  assert.equal(borrower.length,1);
+  assert(borrower[0].message.includes('INSERT INTO lending.outbox'));
+  for(const [count,snapshot] of [trial.before,trial.after].entries()) {
+    assert.equal(snapshot.role,'witness');
+    assert.equal(snapshot.readonly,'on');
+    assert.notEqual(snapshot.pid,borrower[0].pid);
+    assert.equal(snapshot.rows.outbox.length,count);
+    assert(records.some(r=>r.user==='witness' && r.pid===snapshot.pid &&
+      r.message.includes('FROM lending.outbox')));
+  }
+  assert.equal(trial.after.rows.outbox[0].kind,'LoanIssued');
+  console.log('access',matrix.sites,JSON.stringify(matrix.permissions),
+    'borrower INSERT',borrower[0].pid,'witness SELECT',trial.before.pid,trial.after.pid);
   if (mode==='proposal') {
     const candidate=JSON.parse(execFileSync(process.execPath,[realpathSync(join(dir,'checker/postgres/proposal.mjs')),file('architecture')],{cwd:project}));
     for (const key of ['intent','project','bindings']) assert.deepEqual(candidate[key],reviewed(settings,key));
