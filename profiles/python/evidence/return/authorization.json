@@ -1,0 +1,9 @@
+{
+  "proposal": "f25a6bc8fb8cdca85c2cf7786341c4477bbd8183",
+  "sha256": "c4f714b9f56fcfe623901e2167225d72baf9b567aa78780b9a700b4b64565dd3",
+  "review": "19506482ae37430a9bf703a3a110edce43990278",
+  "actor": "Owner's delegated representative",
+  "scope": "return-loan/transition",
+  "action": "authorize",
+  "reason": "Authorize only the return transition in the full package f25a6bc8fb8cdca85c2cf7786341c4477bbd8183 for the exact proposal first recorded at 564ad057f2c86bb9d00018d0c2bf32198b8b85b0. Independent review resolved T1 on the same host and common clock. The representative verified the custody chain, 17 access pairs at 19 sites, preserved constraints, 64 precision cases and eight separate jobs. The earlier pin is rejected. Retain every original trial and start fresh jobs. No adoption, feature acceptance or stage acceptance."
+}
