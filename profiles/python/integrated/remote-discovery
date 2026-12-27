@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Separate discovery regression only. No authority selection or application job.
+set -euo pipefail
+root=$(pwd -P)
+work=$(mktemp -d /private/tmp/ah7-db.XXXXXXXX)
+echo "Private directory $work"
+source "$root/profiles/python/qualification/select"
+source "$root/profiles/python/remote-context"
+unset DOCKER_HOST BUILDX_BUILDER
+require_remote_context "${DOCKER_CONTEXT:-}" "${DOCKER_ENDPOINT:-}"
+export DOCKER_CONTEXT DOCKER_ENDPOINT
+df -h "$work"
+git clone -q --no-local --no-checkout . "$work/producer"
+git -C "$work/producer" checkout -q --detach "$producer"
+git show "$package:examples/python-library-history/return-implementation.bundle" > "$work/library.bundle"
+git clone -q -b feature/return-loan "$work/library.bundle" "$work/project"
+test "$(git -C "$work/project" rev-parse HEAD)" = "$head"
+kit="$work/checker"
+umask 022
+cd "$work/producer"
+for installer in install install-discovery install-postgres; do
+  node "profiles/python/$installer.mjs" "$kit" >> "$work/install.log" 2>&1
+done
+node "$kit/postgres/ci.mjs" pin > "$work/pin.json"
+export NODE_BINARY=$(command -v node)
+df -h "$work"
+p="$root/profiles/python"
+"$p/with-discovery-db" "$p/transition/remote" "$work/project" "$kit" "$work/discovery.json" "$base" "$head"
+gzip -nc "$work/discovery.json" > "$work/discovery.json.gz"
+rm -rf "$kit"

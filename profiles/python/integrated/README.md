@@ -78,3 +78,19 @@ Keep the original compressed bytes, pin, exits, SHA status, summaries, compariso
 2. Inspect the **separate** [ownership controls](ownership.mjs) on deterministic children of the installed first-loan fixture. The installed PostgreSQL job checks migrations and possible effects on real migrated databases. A dormant owned update exits 0, a foreign Catalog update 1, an unknown owner 2 and the combined case 2 with the foreign finding retained. Check the links, actor, targets, gaps and findings. These limited probes do not qualify a service. Discovery alone stays incomplete even on the approved implementation.
 3. Inspect both full architecture reports under discovery and postgres. Expect 28 source files per discovery and budget scope, both normal and preview contracts, 16 precision examples each, 19 SQL sites, 17 access pairs, 38 command trials, 632 command links and 13 read trials. Trace waits, late commit, rollback, lost confirmation and return receipts through the server records and fresh rows. Both application reports require migration and effect checks, full selection and seven successful tasks including strict typing of 48 files, three isolated domain tests, runtime and 49 suite tests.
 4. [Compare](compare.mjs) requires separate executions and clusters, identical policy and stable outcomes, independent rechecks and the installed [per-attempt comparison](../postgres/compare.py). Inspect comparison.json for both input hashes, 39 stable entries and 26 adverse controls. File hashes, times and execution identities vary across runs. A difference in a verified business outcome or any missing observation blocks qualification.
+
+## Check retained packets offline
+
+From the Harness root run the following with one or more absolute packet directories. Use the second directory only when a separately executed run is available.
+
+```bash
+node profiles/python/integrated/check-packets.mjs "$RUN/packet"
+# After independent reproduction
+node profiles/python/integrated/check-packets.mjs "$RUN/packet" "$INDEPENDENT/packet"
+```
+
+[The offline check](check-packets.mjs) verifies the file inventory and digests, compares report envelopes and stable results and rejects reused execution or PostgreSQL cluster IDs. Compare its manifest hashes with the independently recorded hashes. This detects a copied packet. It cannot establish the identity or independence of the operator. Use clean for fresh installation and semantic rechecks.
+
+## Optional remote discovery regression
+
+Run separately after clean, with [the authorized SSH context and expected URI](../baseline/README.md#preconditions) already exported. Run `df -h /private/tmp` and `profiles/python/integrated/remote-discovery` from the trusted Harness checkout. The [wrapper](remote-discovery) reconstructs the same producer and implementation and repeats [the earlier discovery control](../transition/remote) without granting a transition. The disposable PostgreSQL 18 container receives synthetic data through a loopback SSH tunnel. Check the printed engine, PostgreSQL version and label cleanup. Require discovery exit 2 with only the discovery scope gap, 24 links, both precision matrices and no blocking findings. Keep the compressed report and compare pin.json with the installed pin from clean. The wrapper exits 0 only when the expected control succeeds. This result supplies no clock, transaction or adoption proof.
