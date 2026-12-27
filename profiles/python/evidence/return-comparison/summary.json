@@ -1,0 +1,173 @@
+{
+  "decision": "d4ccb0ce0348c05620cdbfcd4cf41aeca919b403",
+  "record": "58cdd5b546bf810fb815c3fe6b8ba5ee8da7725a",
+  "comparison": {
+    "implementation": "26039a0a8bfcbfa451f6df2767bab52e260769d8",
+    "verdict": "ac9e7abcecf9ddf321a634f9a4add1524c690c94",
+    "tree": "9b0afefddde96261b4613b368340d6b9315849e7",
+    "paths": [
+      "architecture/reviews/return-conformance.md"
+    ],
+    "diffSha256": "d1d22a8a5d698fe635367f657c5b8b978ff4b3900a4e8bfeb032881b2361b423"
+  },
+  "local": {
+    "comparisonSha256": "57d9eb07d76b9f605456a2910e14ba781bd6ebf0401c581ca9ae7f431f026068",
+    "first": {
+      "commit": "26039a0a8bfcbfa451f6df2767bab52e260769d8",
+      "tree": "864e3a02d3ac4cab3ec25e0048351c067eebfa2e",
+      "hashes": {
+        "architecture": "13413e66806b4335c8c42e12df937e52234f7ba95b233e43c21b65f5ca429784",
+        "application": "4d66188a617d71581f227efb9deede1ad096a4ec06272285247b6c84d6d28df3",
+        "join": "f4e2135fd6a972136a3c88991403f528684623738371a4ffaf9e0314052646e9",
+        "pin": "becf2998b5e66274ea6b2abed79317d843522f866af73f6883ea3c9ce870f0f4"
+      },
+      "raw": "58be466087352719f28d7977a22457cfb3a9fa8528e89e8d5dd3fc1daf77ff6c",
+      "cluster": "7723800918603352893",
+      "executions": [
+        "fda31849-d976-4e49-8ec4-da9092057bce",
+        "4275cd59-c00a-4404-8034-10e8e3571a18",
+        "e5b11175-947f-4fff-a17b-29ce252436df",
+        "51848c9c-8b36-4a46-b870-449a5d6db6d5",
+        "3e9813ab-7491-4058-a917-fb1d64bb5451"
+      ],
+      "policy": "3f2b25e3c4bfb217439a00e7268cb2f0d0381ce3c26f9403a22fea65cde1ba1a",
+      "verdict": {
+        "exit": 0,
+        "blocking": [],
+        "incomplete": []
+      },
+      "warnings": [],
+      "tests": "49 passed in 33.58s"
+    },
+    "second": {
+      "commit": "ac9e7abcecf9ddf321a634f9a4add1524c690c94",
+      "tree": "9b0afefddde96261b4613b368340d6b9315849e7",
+      "hashes": {
+        "architecture": "059f6f33c6a6276b4e866b3308102a00c4164b4ca8fb6d0b72a386e48471ae28",
+        "application": "35541cbc9aefbf28aebae9845f5962452b94bfddef32cfdeb4187f7a44f5077f",
+        "join": "0272fcd3d82ebbba32f2921c0d06d0e981df055587fd44bbac80d38b06f58c12",
+        "pin": "becf2998b5e66274ea6b2abed79317d843522f866af73f6883ea3c9ce870f0f4"
+      },
+      "raw": "9acef5f480e24b666194462422d621b74a5ccb140f6f4ffcea519369187badb5",
+      "cluster": "7723804777547293438",
+      "executions": [
+        "9476a498-75d1-4db7-8e2e-261018f00bb9",
+        "c6c17321-aafa-4a7f-88f0-5f3590d41404",
+        "4a1e652a-e70e-42c3-893e-aa1e97557061",
+        "5da4bec3-d75c-4d35-9401-2ad13038618e",
+        "f0e32a41-7c7b-48e5-8917-af7a9156689e"
+      ],
+      "policy": "9c2f0bc8d78ce26f085b9ac02d023c993f68c2504637c93e1a14a610e7025949",
+      "verdict": {
+        "exit": 0,
+        "blocking": [],
+        "incomplete": []
+      },
+      "warnings": [],
+      "tests": "49 passed in 33.84s"
+    },
+    "changedFields": {
+      "plan": [
+        "authority",
+        "execution",
+        "input",
+        "manifest"
+      ],
+      "input": [
+        "effectivePolicySha256",
+        "headCommit",
+        "headTree"
+      ],
+      "manifest": [
+        "head"
+      ],
+      "authority": [
+        "grant"
+      ],
+      "grant": [
+        "comparison",
+        "record"
+      ]
+    }
+  },
+  "receive": {
+    "comparisonSha256": "06a5263b244507f1ad2b435420140e170a0ddb176909ede9e297587d52a38b73",
+    "first": {
+      "commit": "26039a0a8bfcbfa451f6df2767bab52e260769d8",
+      "tree": "864e3a02d3ac4cab3ec25e0048351c067eebfa2e",
+      "hashes": {
+        "architecture": "b75769d79283bdffbe88063a99c6e8272b2a0579b8a04fcb834210a4f0fc0ac8",
+        "application": "971b73bc93436ca615aca3f43027c4c6f2bfc37dcdfb6ebc1d57268e90220c0d",
+        "join": "9f928e7e3c69920f29d4a988f8cdf4f0245c093bf51ae7d7496600fa98f72917",
+        "pin": "becf2998b5e66274ea6b2abed79317d843522f866af73f6883ea3c9ce870f0f4"
+      },
+      "raw": "999313345965c9f10ea1542c41ca25ff1e53d4d1f853419d696c826e08e6eb28",
+      "cluster": "7723801515495610839",
+      "executions": [
+        "3666313e-d3c6-4460-b30f-62703e3c1520",
+        "2c835e34-61f7-4da7-9122-a64d1dd20d8d",
+        "8a40808b-2f5b-4f1c-bdc8-29f01a1a2109",
+        "e4e741e7-438b-408b-b2fe-e42433a7f2bf",
+        "74c4b0be-87b3-4956-9466-4dbfbed34d97"
+      ],
+      "policy": "3f2b25e3c4bfb217439a00e7268cb2f0d0381ce3c26f9403a22fea65cde1ba1a",
+      "verdict": {
+        "exit": 0,
+        "blocking": [],
+        "incomplete": []
+      },
+      "warnings": [],
+      "tests": "49 passed in 33.66s"
+    },
+    "second": {
+      "commit": "ac9e7abcecf9ddf321a634f9a4add1524c690c94",
+      "tree": "9b0afefddde96261b4613b368340d6b9315849e7",
+      "hashes": {
+        "architecture": "1626084feada5593f01f7f88a203437e3f861dba01c4ab9e3bc85988f051d5d3",
+        "application": "118cf8c3aaded2173b477442cbede9ce54029c8932e160483535f440555fda72",
+        "join": "504f694b227e51c7f4db521c72d95cf1a630e3a3a5a9d1ce4a4fb17c1c16af39",
+        "pin": "becf2998b5e66274ea6b2abed79317d843522f866af73f6883ea3c9ce870f0f4"
+      },
+      "raw": "51ecd2491a15f1359791212a678a16056e463801a72b93f3e0f8d00d9b097609",
+      "cluster": "7723805345985341518",
+      "executions": [
+        "ad6f7a94-f1b0-4bf0-95b9-b4122df0a9bf",
+        "9b0fbc6d-dbcf-4477-a40f-7302c6bc4c76",
+        "b6cd01a0-d7f9-45de-8aed-242caf5d026b",
+        "d8e82b80-c908-443d-a590-a8a039a92055",
+        "ff6dccc4-523f-4495-8fae-3d6ddb97e2a6"
+      ],
+      "policy": "9c2f0bc8d78ce26f085b9ac02d023c993f68c2504637c93e1a14a610e7025949",
+      "verdict": {
+        "exit": 0,
+        "blocking": [],
+        "incomplete": []
+      },
+      "warnings": [],
+      "tests": "49 passed in 33.15s"
+    },
+    "changedFields": {
+      "plan": [
+        "authority",
+        "execution",
+        "input",
+        "manifest"
+      ],
+      "input": [
+        "effectivePolicySha256",
+        "headCommit",
+        "headTree"
+      ],
+      "manifest": [
+        "head"
+      ],
+      "authority": [
+        "grant"
+      ],
+      "grant": [
+        "comparison",
+        "record"
+      ]
+    }
+  }
+}

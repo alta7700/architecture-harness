@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+# A trusted full Harness checkout chooses the inputs. Use no working project files.
+set -euo pipefail
+mode=${1:?stored or live}
+[[ "$mode" = stored || "$mode" = live ]]
+root=$PWD
+work=$(mktemp -d /private/tmp/ah6-compare.XXXXXXXX)
+echo "Private review directory $work"
+q="$root/profiles/python/comparison"
+saved="$root/profiles/python/evidence/return-comparison"
+source "$root/profiles/python/qualification/select"
+test "$(uname -sm)" = 'Darwin arm64'
+test "$(node -v)" = v24.18.0
+test "$(npm -v)" = 11.16.0
+test "$(openspec --version)" = 2.2.0
+original=3c78cd5817a80efe5293d2400597bdba3f5d9f6f
+selection=58cdd5b546bf810fb815c3fe6b8ba5ee8da7725a
+verdict=ac9e7abcecf9ddf321a634f9a4add1524c690c94
+history=examples/python-library-history
+git merge-base --is-ancestor "$original" "$selection"
+git merge-base --is-ancestor "$selection" HEAD
+git archive "$selection" "$history/return-verdict.bundle" "$history/return-verdict.diff" "$history/return-verdict.sha256" | tar -xf - -C "$work"
+(cd "$work/$history" && shasum -a 256 -c return-verdict.sha256)
+git clone -q -b review/return-loan "$work/$history/return-verdict.bundle" "$work/verdict"
+git clone -q -n --no-hardlinks . "$work/next"
+git -C "$work/next" checkout -q --detach "$producer"
+test -z "$(git -C "$work/next" status --porcelain)"
+git archive "$original" profiles/python/evidence/return-implementation | tar -xf - -C "$work"
+prior="$work/profiles/python/evidence/return-implementation"
+(cd "$prior" && shasum -a 256 -c SHA256SUMS)
+restore() {
+  local from=$1 id=$2 dest=$3 job
+  mkdir -p "$dest"
+  for job in architecture application join pin; do
+    gzip -dc "$from/$id-$job.json.gz" > "$dest/$job.json"
+  done
+  for job in architecture application join; do cp "$from/$id-$job.exit" "$dest/$job.exit"; done
+}
+for id in local receive; do restore "$prior" "$id" "$work/original-$id"; done
+activate_selection
+export AH_RETURN_LIBRARY="$work/verdict" AH_RETURN_RECORD="$selection"
+cd "$work/verdict"
+git fsck --full --strict
+test "$(git rev-parse HEAD)" = "$verdict"
+test "$(git show -s --format=%P HEAD)" = "$head"
+git diff --check "$head" "$verdict"
+git diff --no-ext-diff --no-textconv --no-renames --binary "$head" "$verdict" > "$work/current.diff"
+cmp "$work/current.diff" "$work/$history/return-verdict.diff"
+openspec validate --all --strict
+b="$work/next/profiles/python/baseline"
+if [[ "$mode" = live ]]; then
+  "$b/run" "$PWD" "$base" "$verdict" "$work/local"
+  "$b/event" "$PWD" "$base" "$verdict" "$work/event"
+  test "$(git -C "$work/event/receive.git" rev-parse refs/ci/candidate)" = "$verdict"
+  "$b/status" "$base" "$verdict" "$work/event/reports"
+else
+  (cd "$saved" && shasum -a 256 -c SHA256SUMS)
+  restore "$saved" local "$work/local"
+  restore "$saved" receive "$work/event/reports/$verdict"
+  (
+    cd "$work/next"
+    for cmd in install install-discovery install-postgres; do
+      node "profiles/python/$cmd.mjs" "$work/local/checker"
+    done
+  )
+  # The separate, unsuccessful local invocation contributes no positive evidence.
+  restore "$saved" failed "$work/failed"
+  failed="$work/failed"
+  cmp "$work/local/pin.json" "$failed/pin.json"
+  code=0
+  node "$work/local/checker/postgres/ci.mjs" join "$base" "$verdict" "$failed/architecture.json" "$failed/application.json" > "$work/failed-rejoined.json" || code=$?
+  test "$code" = 2
+  cmp "$failed/join.json" "$work/failed-rejoined.json"
+  node - "$failed" <<'JS'
+const assert=require('node:assert/strict'), fs=require('node:fs');
+const read=name=>fs.readFileSync(process.argv[2]+'/'+name,'utf8');
+for(const [job,code] of Object.entries({architecture:2,application:1,join:2})) {
+  assert.equal(read(job+'.exit'),code+'\n');
+  assert.equal(JSON.parse(read(job+'.json')).verdict.exit,code);
+}
+const tests=JSON.parse(read('application.json')).results.find(item=>item.name==='tests');
+assert.equal(tests.stdout.split('\n').filter(line=>line.startsWith('E   asyncpg.exceptions.DiskFullError:')).length,42);
+assert.deepEqual(JSON.parse(read('join.json')).verdict,
+  {exit:2,blocking:['Failed tests'],incomplete:['Missing required coverage reads']});
+JS
+fi
+"$q/verify" "$work" "$head" "$verdict" "$base"
+if [[ "$mode" = stored ]]; then
+  for name in local-record receive-record controls comparison summary; do
+    cmp "$work/$name.json" "$saved/$name.json"
+  done
+fi
+echo 'Both comparisons and controls verified. Acceptance remains separate.'

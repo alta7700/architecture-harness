@@ -1,0 +1,64 @@
+{
+  "checks": {
+    "implementationWithVerdict": {
+      "exit": 2,
+      "blocking": [],
+      "incomplete": [
+        "Conflicting revision, policy or shared execution"
+      ]
+    },
+    "verdictWithImplementation": {
+      "exit": 2,
+      "blocking": [],
+      "incomplete": [
+        "Conflicting revision, policy or shared execution"
+      ]
+    },
+    "missingArchitecture": {
+      "exit": 2,
+      "incomplete": [
+        "Missing authority, evidence or record equivalence"
+      ]
+    },
+    "substitutedPair": {
+      "exit": 2,
+      "incomplete": [
+        "Missing authority, evidence or record equivalence"
+      ]
+    },
+    "missingRecordSelection": {
+      "exit": 2,
+      "incomplete": [
+        "Missing authority, evidence or record equivalence"
+      ]
+    }
+  },
+  "withinRevision": {
+    "second return event": 1,
+    "swapped returns": 1,
+    "missing return order": 2,
+    "unrelated return wait": 2,
+    "wrong return key": 1,
+    "changed closure": 1,
+    "return combined": 2,
+    "clock before": 1,
+    "clock after": 1,
+    "clock future": 1,
+    "clock rollback": 1,
+    "clock missing": 2,
+    "clock inverted": 2,
+    "clock other session": 2,
+    "clock combined": 2,
+    "exchanged receipts": 1,
+    "business clock": 1,
+    "generated time": 1,
+    "reassigned snapshots": 2,
+    "SQL": 2,
+    "participant": 1,
+    "operation": 2,
+    "wrong actors": 1,
+    "missing observation": 2,
+    "combined": 2,
+    "stable difference": 1
+  }
+}
