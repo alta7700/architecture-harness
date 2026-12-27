@@ -48,7 +48,7 @@ This proposal awaits independent design review and explicit maintainer approval 
 
 ## 6. Measure a return under existing ownership
 
-- [ ] 6.1 Open the return change. Before Apply, verify the APR-01 checkpoint covers the versioned intent, owner, operation, permitted access, public outcomes, verification obligations and any required protected transition. Confirm independent review and maintainer approval without requiring future code or observations.
+- [x] 6.1 Open the return change. Before Apply, verify the APR-01 checkpoint covers the versioned intent, owner, operation, permitted access, public outcomes, verification obligations and any required protected transition. Confirm independent review and maintainer approval without requiring future code or observations.
 - [ ] 6.2 Implement and document return under the existing owner and UoW. Extract paths, SQL and execution facts from the implementation and compare with the authorized plan. Show an extra observed access cannot authorize itself. Verify 401, matching foreign and missing 404s, 200 replay and 409 for changed loan ID or another key after closure. Verify no receipt leakage or refusal effects.
 - [ ] 6.3 Prove overlapping returns in both orders with identical keys (200 twice, same receipt) and different keys (200 and 409). Verify one closure, one successful return attempt and one return event. Exercise rollback, both receipts after restart and the paging race over HTTP.
 - [ ] 6.4 Repeat the stable return scenario before a changed variant. Compare distinct implementation and verdict revisions, retaining the original evidence. Reject a second event and a receipt assigned to the wrong attempt.
