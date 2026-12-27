@@ -1,6 +1,6 @@
 # Tasks
 
-This proposal awaits independent design review and explicit maintainer approval of the revision and its obligations. Start Apply only after that decision. Keep Harness authorization separate from approvals in the example project.
+The [approved design](approval.md) authorizes staged implementation. Keep Harness authorization separate from approvals in the example project.
 
 ## 1. Run the first loan from an empty repository
 
@@ -57,7 +57,7 @@ This proposal awaits independent design review and explicit maintainer approval 
 
 ## 7. Qualify the integrated release candidate
 
-- [ ] 7.1 Have an independent operator reproduce the documented path in a clean checkout and CI with installed artifacts. Compare reports, coverage, ownership exits 0/1/2, application results and join across both environments.
+- [x] 7.1 Have an independent operator reproduce the documented path in a clean checkout and CI with installed artifacts. Compare reports, coverage, ownership exits 0/1/2, application results and join across both environments.
 - [ ] 7.2 Repeat the Node compatibility matrix on the exact candidate. Provide pin reconstruction, unchanged project controls and separate Python evidence to independent conformance review. Resolve findings and present the reviewed revision for maintainer acceptance.
 
 ## Workflow follow-up

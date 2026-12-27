@@ -1,0 +1,518 @@
+{
+  "stable": {
+    "binding": {
+      "baseCommit": "a86c8b0d30cea5c32fb3f8844fcd31b238781f27",
+      "baseTree": "af3022b8199a710bb99170ebc76c0f32a47f1569",
+      "headCommit": "26039a0a8bfcbfa451f6df2767bab52e260769d8",
+      "headTree": "864e3a02d3ac4cab3ec25e0048351c067eebfa2e",
+      "profile": "greenfield-python@1",
+      "runner": {
+        "producer": "b6f9ae55dbdcb8ae088b2a6b1b307b64ed46f751",
+        "driver": "44cfc88304a0c57f88802653b7d14048ac2d24c9c645cfce2f6906e1d54c15ff",
+        "worker": "ed2487af486621929cf57a9e6e70a6aa582fcae896aec74489166230f45cebed",
+        "tools": {
+          "python3.14": "cbf84109626aa1013bbe408fbb9590bd0f1c1548f038b2221c6b8b87de26ca43",
+          "uv": "cd2ccfd2f8600a4701a0ad2529940fac79b4cd7cdda492caf047b50f8e1805db",
+          "dbmate": "860aebb82ff73f47e042f7912c001f963b258f34c4dfb19fe345c1a6c9c8527b",
+          "postgres": "4b3b88e3e5c841e578ea338ba47e1d107bf82052990067da57f49153605b2abd",
+          "initdb": "93a27bd73b2a9de83ba9dbec2296f33345bca6e65b9fcd3472a9442d12b24605",
+          "pg_ctl": "693b8a24fa8d934fbeb8b8dffd4a2213ecb23b76adf9141cb081ad955cb5afda",
+          "psql": "39b056bee3aa2439d379afa5fdb52c30fa20f849631d67af33598412d069cfd4",
+          "createdb": "896d4212ea67c32518fa820e03b956df869af888a643a6c486558887925af92c"
+        },
+        "node": "v24.18.0",
+        "postgres": "2829304ffa45593e74d9082e06ab2941009a142ca8009e05060216c4af16adff",
+        "discovery": "c3b97bc7fda18a5b9cf33834fdbbc316685a806b8f566041ec5f394d1b30795d"
+      },
+      "adopted": true,
+      "effectivePolicySha256": "af20fda4396f4d30f04ae21c4bfa8b311f59f5145450b2f649c2c2f54421c21d"
+    },
+    "grant": {
+      "decision": "d4ccb0ce0348c05620cdbfcd4cf41aeca919b403",
+      "review": "19506482ae37430a9bf703a3a110edce43990278",
+      "proposal": "f25a6bc8fb8cdca85c2cf7786341c4477bbd8183",
+      "sha256": "c4f714b9f56fcfe623901e2167225d72baf9b567aa78780b9a700b4b64565dd3",
+      "runner": "bc3317a557e95240051101f02ff4238f67fd71da6c44f273c3996dc13eec3109",
+      "bindings": "285ef36222742cb7230985c714153ed1e78d2351e73bc6bb7a47fbe8b0f94499"
+    },
+    "covered": {
+      "discovery": [
+        [
+          "python-discovery",
+          28,
+          "1033414453b95ad8381ee7535009c63e6a5e6f44c61fb7b2adf2196efb81cff6"
+        ],
+        [
+          "module-budgets",
+          28,
+          "1033414453b95ad8381ee7535009c63e6a5e6f44c61fb7b2adf2196efb81cff6"
+        ],
+        [
+          "public-contracts",
+          2,
+          "1bdad823e49287bde1cb29ae957a137029993f585dcf773a952e4498d61c8003"
+        ]
+      ],
+      "architecture": [
+        [
+          "migrations",
+          1,
+          "0bf833819d46747f58eda088ee51f01e0ca55a91c328dc05b3c80db9d37da7b5"
+        ],
+        [
+          "effects",
+          1,
+          "0db4ac1f42dfbf77bee192a7f401c97f2a617b709a6f40aa68853fb563b5569e"
+        ],
+        [
+          "commands",
+          1,
+          "8dcd72ff942bf1623df250dbcd87d59792e5d8eb09220a4d3860d813aa880b35"
+        ],
+        [
+          "reads",
+          1,
+          "99d383929d5c547ebfcfe0121580fe612fe85fb1391f66ab005bb63a421c9db7"
+        ]
+      ],
+      "application": [
+        [
+          "migrations",
+          1,
+          "0bf833819d46747f58eda088ee51f01e0ca55a91c328dc05b3c80db9d37da7b5"
+        ],
+        [
+          "effects",
+          1,
+          "0db4ac1f42dfbf77bee192a7f401c97f2a617b709a6f40aa68853fb563b5569e"
+        ]
+      ]
+    },
+    "access": {
+      "sites": 19,
+      "permissions": [
+        [
+          "GET /loans",
+          "catalog.titles",
+          "READ"
+        ],
+        [
+          "GET /loans",
+          "lending.loans",
+          "READ"
+        ],
+        [
+          "POST /loans",
+          "lending.attempts",
+          "INSERT"
+        ],
+        [
+          "POST /loans",
+          "lending.attempts",
+          "READ"
+        ],
+        [
+          "POST /loans",
+          "lending.attempts",
+          "UPDATE"
+        ],
+        [
+          "POST /loans",
+          "lending.copies",
+          "READ"
+        ],
+        [
+          "POST /loans",
+          "lending.loans",
+          "INSERT"
+        ],
+        [
+          "POST /loans",
+          "lending.loans",
+          "READ"
+        ],
+        [
+          "POST /loans",
+          "lending.outbox",
+          "INSERT"
+        ],
+        [
+          "POST /loans",
+          "lending.permissions",
+          "READ"
+        ],
+        [
+          "POST /loans/{loanId}/return",
+          "lending.attempts",
+          "INSERT"
+        ],
+        [
+          "POST /loans/{loanId}/return",
+          "lending.attempts",
+          "READ"
+        ],
+        [
+          "POST /loans/{loanId}/return",
+          "lending.attempts",
+          "UPDATE"
+        ],
+        [
+          "POST /loans/{loanId}/return",
+          "lending.copies",
+          "READ"
+        ],
+        [
+          "POST /loans/{loanId}/return",
+          "lending.loans",
+          "READ"
+        ],
+        [
+          "POST /loans/{loanId}/return",
+          "lending.loans",
+          "UPDATE"
+        ],
+        [
+          "POST /loans/{loanId}/return",
+          "lending.outbox",
+          "INSERT"
+        ]
+      ]
+    },
+    "trials": [
+      "abort",
+      "ack",
+      "cancel",
+      "claim",
+      "complete",
+      "copy-0",
+      "copy-1",
+      "event",
+      "http",
+      "ineligible",
+      "key-0",
+      "key-1",
+      "late",
+      "loan",
+      "missing",
+      "permission-0",
+      "permission-1",
+      "policy",
+      "return-abort",
+      "return-ack",
+      "return-basic",
+      "return-cancel",
+      "return-claim",
+      "return-complete",
+      "return-copy-0",
+      "return-copy-1",
+      "return-event",
+      "return-http",
+      "return-key-0",
+      "return-key-1",
+      "return-late",
+      "return-loan",
+      "return-other",
+      "return-policy",
+      "reuse",
+      "single",
+      "success",
+      "unauthenticated"
+    ],
+    "reads": [
+      "ada-0",
+      "ada-3",
+      "ada-6",
+      "ada-9",
+      "anonymous",
+      "ben-0",
+      "ben-3",
+      "ben-6",
+      "ben-9",
+      "closed",
+      "one",
+      "responder",
+      "twenty"
+    ],
+    "ownership": {
+      "own": {
+        "input": {
+          "baseCommit": "03dbec6d50585a8bd01f811608983baa84efd5de",
+          "baseTree": "f2e73585c55a6a5cea3bc763deda25ffcb088b32",
+          "headCommit": "6950098817d39e168b19e3225ede126e7b4e2dba",
+          "headTree": "8a8e5afe6edb3f02a0ba7d10159edbad0f651f7d",
+          "profile": "greenfield-python@1",
+          "effectivePolicySha256": "f943ae7fa4778dc479ce30f5a80be68543934b5c6a0718b7f20a8684435bdb56"
+        },
+        "exit": 0,
+        "violations": [],
+        "gaps": []
+      },
+      "foreign": {
+        "input": {
+          "baseCommit": "03dbec6d50585a8bd01f811608983baa84efd5de",
+          "baseTree": "f2e73585c55a6a5cea3bc763deda25ffcb088b32",
+          "headCommit": "6c5e208843539da4a5cdc267644510b99efaf61d",
+          "headTree": "ffcdf20159311afbe5e30f4a92b909b2b9b904ef",
+          "profile": "greenfield-python@1",
+          "effectivePolicySha256": "f943ae7fa4778dc479ce30f5a80be68543934b5c6a0718b7f20a8684435bdb56"
+        },
+        "exit": 1,
+        "violations": [
+          "POST /loans lending src/library/modules/lending/infrastructure/postgres.py:55 foreign UPDATE catalog.titles"
+        ],
+        "gaps": []
+      },
+      "unknown": {
+        "input": {
+          "baseCommit": "03dbec6d50585a8bd01f811608983baa84efd5de",
+          "baseTree": "f2e73585c55a6a5cea3bc763deda25ffcb088b32",
+          "headCommit": "063759998c76190baf76c1bf4ffd97c44e938664",
+          "headTree": "b4cac4d9bb0da6814337ed8d8521d5deac3bc6d3",
+          "profile": "greenfield-python@1",
+          "effectivePolicySha256": "f943ae7fa4778dc479ce30f5a80be68543934b5c6a0718b7f20a8684435bdb56"
+        },
+        "exit": 2,
+        "violations": [],
+        "gaps": [
+          "POST /loans lending src/library/modules/lending/infrastructure/postgres.py:55 unknown owner public.schema_migrations"
+        ]
+      },
+      "mixed": {
+        "input": {
+          "baseCommit": "03dbec6d50585a8bd01f811608983baa84efd5de",
+          "baseTree": "f2e73585c55a6a5cea3bc763deda25ffcb088b32",
+          "headCommit": "d5db3f4e1c512d4c8f93b4c7a8f4592896ac3553",
+          "headTree": "7fa3612329f3285911f22ec5d9c7a1de2634655a",
+          "profile": "greenfield-python@1",
+          "effectivePolicySha256": "f943ae7fa4778dc479ce30f5a80be68543934b5c6a0718b7f20a8684435bdb56"
+        },
+        "exit": 2,
+        "violations": [
+          "POST /loans lending src/library/modules/lending/infrastructure/postgres.py:55 foreign UPDATE catalog.titles"
+        ],
+        "gaps": [
+          "POST /loans lending src/library/modules/lending/infrastructure/postgres.py:56 unknown owner public.schema_migrations"
+        ]
+      }
+    },
+    "negatives": {
+      "unknown profile": {
+        "exit": 2,
+        "status": "incomplete",
+        "blocking": [],
+        "warnings": [],
+        "incomplete": [
+          "Expected onboard or check with explicit Python profile and JSON",
+          "Required verification inputs are unavailable"
+        ]
+      },
+      "coverage": {
+        "exit": 2,
+        "blocking": [],
+        "incomplete": [
+          "Missing required coverage python-discovery",
+          "Wrong job verdict"
+        ]
+      },
+      "task": {
+        "exit": 2,
+        "blocking": [],
+        "incomplete": [
+          "Missing application task",
+          "Wrong job verdict"
+        ]
+      },
+      "policy": {
+        "exit": 2,
+        "blocking": [],
+        "incomplete": [
+          "Conflicting revision, policy or shared execution"
+        ]
+      },
+      "revision": {
+        "exit": 2,
+        "blocking": [],
+        "incomplete": [
+          "Conflicting revision, policy or shared execution"
+        ]
+      }
+    },
+    "jobs": [
+      [
+        "architecture",
+        0
+      ],
+      [
+        "application",
+        0
+      ],
+      [
+        "join",
+        0
+      ]
+    ],
+    "plan": {
+      "changed": [
+        "AGENTS.md",
+        "README.md",
+        "architecture/decisions/return-design.md",
+        "architecture/proposals/return-loan/README.md",
+        "architecture/proposals/return-loan/intent.json",
+        "architecture/reviews/return-design.md",
+        "openspec/changes/archive/.gitkeep",
+        "openspec/changes/return-loan/.openspec.yaml",
+        "openspec/changes/return-loan/design.md",
+        "openspec/changes/return-loan/proposal.md",
+        "openspec/changes/return-loan/specs/loan-return/spec.md",
+        "openspec/changes/return-loan/specs/return-verification/spec.md",
+        "openspec/changes/return-loan/tasks.md",
+        "openspec/config.yaml",
+        "openspec/specs/.gitkeep",
+        "src/library/modules/lending/application/returns.py",
+        "src/library/modules/lending/domain/returns.py",
+        "src/library/modules/lending/infrastructure/returns.py",
+        "src/library/modules/lending/presentation/returns.py",
+        "src/library/modules/lending/public.py",
+        "tests/integration/return_witness.py",
+        "tests/integration/test_return_faults.py",
+        "tests/integration/test_return_races.py",
+        "tests/integration/test_returns.py",
+        "tests/integration/wire.py",
+        "tests/test_domain.py",
+        "tests/test_returns.py"
+      ],
+      "mode": "full",
+      "tests": [
+        "tests"
+      ]
+    },
+    "tasks": [
+      {
+        "name": "locked-install",
+        "command": [
+          "uv",
+          "sync",
+          "--locked",
+          "--no-build",
+          "--no-python-downloads",
+          "--python",
+          "/opt/homebrew/bin/python3.14"
+        ],
+        "exit": 0
+      },
+      {
+        "name": "lint",
+        "command": [
+          "ruff",
+          "check",
+          "src",
+          "tests"
+        ],
+        "exit": 0
+      },
+      {
+        "name": "format",
+        "command": [
+          "ruff",
+          "format",
+          "--check",
+          "src",
+          "tests"
+        ],
+        "exit": 0
+      },
+      {
+        "name": "types",
+        "command": [
+          "mypy",
+          "--strict",
+          "src",
+          "tests"
+        ],
+        "exit": 0
+      },
+      {
+        "name": "domain",
+        "command": [
+          "python",
+          "-S",
+          "-m",
+          "unittest",
+          "tests.test_domain"
+        ],
+        "exit": 0
+      },
+      {
+        "name": "runtime",
+        "command": [
+          "pytest",
+          "-q",
+          "tests/test_runtime.py"
+        ],
+        "exit": 0
+      },
+      {
+        "name": "tests",
+        "command": [
+          "scripts/check",
+          "tests"
+        ],
+        "exit": 0
+      }
+    ],
+    "tests": 49,
+    "discovery": {
+      "exit": 2,
+      "status": "incomplete",
+      "blocking": [],
+      "warnings": [],
+      "incomplete": [
+        "Discovery only: full Python readiness is not qualified"
+      ]
+    },
+    "join": {
+      "exit": 0,
+      "blocking": [],
+      "incomplete": []
+    },
+    "attempts": "acd6c46fd6f9643f3f6ce6f1b049bf3abac89219a998db17d8c3e6dd32c96880"
+  },
+  "hashes": {
+    "architecture": "43dfa2dc63abecb041bc4c6fcd7195c18ab90a6c3b342b66c0484986590554dc",
+    "application": "61af6074c51b9af9c599edbd9c386be9aa3050813b55b4d3d378e6de4443f99d",
+    "join": "2397f4f8fe81bfceea6c8d707e338d650836ef032870ae38ff0a237b9037680f",
+    "own": "e49ae52037f79128a6c58692aeb33041506ef58a3ef8780143ea77c73e5a2553",
+    "foreign": "ad8fa491de812c4add3b8c4a14e0525f79fe2dc42a211b1a907f36d2b04430df",
+    "unknown": "22f33bf5f41c6eb76eeabe62dc9283c2b33f8a519a99b1ae5af604f333b929b9",
+    "mixed": "fcc3a5391ca5ab073c9b23bc6723b63e2393376b9e7ed46acc4bacb47948a591"
+  },
+  "executions": [
+    "2a35a9a6-1b40-4320-8ca2-b70acda20258",
+    "5dcfc9b4-fe21-4e95-9589-9a87910d305e",
+    "4505a60d-333d-4350-b379-41f9fb517291",
+    "60e956fe-9459-4d4a-82fe-79a3ba334af2",
+    "6a52a010-b8cb-4111-a5ab-957273011c65",
+    "0ef58b2f-a339-48c6-b3e3-99d9485a3881",
+    "c83a4585-63fb-4f7c-8a52-c52fda3d9e92",
+    "d8b53d08-5bbd-4738-8d92-3363925d95fb",
+    "bd15d9f3-720d-4975-ac48-b5b2e502bb13"
+  ],
+  "clusters": [
+    "7723816955529529701",
+    "7723817433614667637",
+    "7723817621257037064",
+    "7723817640006891101",
+    "7723817657591543668",
+    "7723817675220150427"
+  ],
+  "raw": {
+    "discovery": "a1282e181b19cfb0e1a7b38cc9b07f17298e90ef9874eb9af3a64a2d0fab809c",
+    "architecture": "82b0f33a149008e38999833283589f659227f529f557af28df176bf9c0118291",
+    "application": "60d7fd1fd4880957c5f06a1e3cec239e8c39e4678296de28beab8fefee0eadf0",
+    "own": "b16c0e9d30cd067558bf8b3ac364e4309c7cf0da76f670242e67c9b7581120be",
+    "foreign": "b0cb18012e6f80d528ca2822e755279d978d83c36fdc411d0598aeaf485da40d",
+    "unknown": "23d7017a074797fd4cd847b485d6bcc028bd2ec8711ce61db82f7e8adca94981",
+    "mixed": "0f22c10f3e173e99f6cc4cda1176687f2e77c9014eda0517f509ed703a651c48"
+  },
+  "postgres": "253005a7c45c75ded4ef0b39a0d56ff10e87dcbd7ef16438aa36a3031deb71f2"
+}

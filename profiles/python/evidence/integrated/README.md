@@ -1,4 +1,17 @@
-# Integrated qualification · primary Python run
+# Integrated qualification · Python runs
+
+## Independent reproduction
+
+The [independent operator](../../../../openspec/changes/add-python-library-profile/reviews/07-operator.md) checked out `d7e8cecaf104eb4c688629fd4885a00fe4119152` whose tree contains no primary packet. The separate [packet](independent/result.json) has [manifest](independent/SHA256SUMS) SHA-256 `6b572f8a7f0e9ba942d57d4ba29fc51ee41055ecbfd28a08f86e58eed56a7ec9`. Both receive and local jobs passed with the outcomes below. Each pair ran on one provisioned macOS arm64 account. The checkout, installed dependencies, project inputs and clusters were fresh. Account disposability, separate machines and hosted CI isolation were not verified.
+
+The coordinator compared the independently retained copy with the run output and reviewed the uncompressed contents before preserving the original bytes locally. The temporary paths in both packets refer to synthetic PostgreSQL cluster configuration files. Each of the 78 manifest entries matched. The coordinator also checked the joined job identities and matched receipts to loan, reader, key and outbox rows across 12 cases per report, including both lock orders and retries after uncertain outcomes. All four stable reports agreed across 36 distinct executions and 24 clusters.
+
+```bash
+d=profiles/python/evidence/integrated
+node profiles/python/integrated/check-packets.mjs "$d/primary" "$d/independent"
+```
+
+## Primary run
 
 The implementing operator ran the [clean procedure](../../integrated/README.md) at Harness `20461711d71b641778469d93b769f6df3bf48618` from stage base `698fe2cff69240ab47bf71a944c80ac5795a7a23`. The [review checkout](../../integrated/clean) at `d7e8cecaf104eb4c688629fd4885a00fe4119152` adds instructions, an offline audit and a separate remote regression. Its six live controller files are identical to those executed. No task completion or independent operator finding follows from this primary run.
 

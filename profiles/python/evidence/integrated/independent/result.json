@@ -1,0 +1,29 @@
+{
+  "head": "26039a0a8bfcbfa451f6df2767bab52e260769d8",
+  "policy": "af20fda4396f4d30f04ae21c4bfa8b311f59f5145450b2f649c2c2f54421c21d",
+  "distinctExecutions": 18,
+  "distinctClusters": 12,
+  "matchedAttemptsAndReads": 39,
+  "controls": 26,
+  "jobs": [
+    [
+      "architecture",
+      0
+    ],
+    [
+      "application",
+      0
+    ],
+    [
+      "join",
+      0
+    ]
+  ],
+  "ownership": {
+    "own": 0,
+    "foreign": 1,
+    "unknown": 2,
+    "mixed": 2
+  },
+  "tests": 49
+}
