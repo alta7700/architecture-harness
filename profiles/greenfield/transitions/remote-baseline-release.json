@@ -1,8 +1,8 @@
 {
-  "producer": "1f6256ac9f0e9e51a971bfadf76acebb12e6674b",
+  "producer": "35e2250800b29df7859bc8a773c1cdd6632ae3ed",
   "version": "0.4.3",
   "archives": {
     "architecture-harness-0.4.3.tgz": "dbd923d454277566047bca9ca039a67795d0c69f2db35d0a8d8878602f96ffd0",
-    "architecture-harness-greenfield-tools-0.4.3.tgz": "2947bb62584f929d98d0242d9c83d9ef71968ace7f7ff48b372d1198b42d34d7"
+    "architecture-harness-greenfield-tools-0.4.3.tgz": "e740265b91a15867918bbe31c1f25caaa01a6359846ea3f26ea93861af5f86b2"
   }
 }
