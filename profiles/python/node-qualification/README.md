@@ -10,6 +10,7 @@ The [additional check](side.mjs) exercises an unchanged project and a real job j
 
 | Selector | Value |
 | --- | --- |
+| Accepted executable candidate for replay (`SHA`) | `b0bf2d589c8029ada35acdfbcb769b0a4753bbb1` |
 | Historical Harness kit | `9bb0ac35b50c1d6792b3b64b05e4d79e3b39f2a4` |
 | Release producer | `3d5f59fa27e9fe187edb179f1b20211323046a28` |
 | Library before the historical fixture | `dee9f806b678cadf68465ccc08edc81aa3ab995a` |

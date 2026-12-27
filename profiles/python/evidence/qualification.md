@@ -1,6 +1,6 @@
 # Stage 7 · review guide
 
-This packet covers the synthetic lending example and the accepted Node 0.4.2 path. Start with [the profile boundaries and clean Python procedure](../integrated/README.md) or [the two-sided Node procedure](../node-qualification/README.md). Neither procedure authorizes a rollout. Independent conformance review and a separate decision on this Harness change remain outstanding.
+This packet covers the synthetic lending example and the accepted Node 0.4.2 path. Start with [the profile boundaries and clean Python procedure](../integrated/README.md) or [the two-sided Node procedure](../node-qualification/README.md). The [independent review](../../../openspec/changes/add-python-library-profile/reviews/07-stage.md) covers package `49aab2ccce56a29b3789b902a15cb9a4f4335044`. The [acceptance decision](../../../openspec/changes/add-python-library-profile/acceptance.md) records the exact scope. Neither procedure authorizes a rollout.
 
 ## Revisions and authority
 
@@ -8,7 +8,7 @@ This packet covers the synthetic lending example and the accepted Node 0.4.2 pat
 - [Stage 6 decision](../../../openspec/changes/add-python-library-profile/decisions/06-stage.md) and stage 7 starting point `698fe2cff69240ab47bf71a944c80ac5795a7a23`.
 - Node comparison candidate `b0bf2d589c8029ada35acdfbcb769b0a4753bbb1`. This includes both Python packets. The evidence added after the run can be reviewed separately from the executable changes.
 
-From the full checkout at the review packet, inspect both ranges before rerunning. Set the approved SSH context and independently provided endpoint as described in the Node procedure. Keep them private.
+Use a fresh full clone detached at `49aab2ccce56a29b3789b902a15cb9a4f4335044` for the review ranges below. For the offline packet checks alone, the archived checkout also works. Set the approved SSH context and independently provided endpoint as described in the Node procedure. Keep them private.
 
 ```bash
 set -euo pipefail

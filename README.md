@@ -4,7 +4,7 @@ Architecture Harness helps a maintainer direct AI-assisted software development 
 
 Starting with an idea and an empty Git repository? The TypeScript starter supports a React application, a public Astro storefront, or both. [Start a new project](profiles/greenfield/start/README.md).
 
-For the opt-in Python lending candidate, see [profile boundaries and independent replay](profiles/python/integrated/README.md) and [the Python and Node review guide](profiles/python/evidence/qualification.md). Qualification and release decisions are separate.
+For the [accepted Python lending example](docs/adr/0007-python-lending-qualification.md), follow the [service history](examples/python-library-history/README.md) or [reproduce the local Git CI checks](profiles/python/integrated/README.md). The [Python and Node review guide](profiles/python/evidence/qualification.md) records the tested scope. This opt-in profile has no published release.
 
 For an existing mixed Astro/React project on Harness 0.2.1, [prepare a project-root upgrade to 0.3.1](profiles/greenfield/upgrade/README.md).
 

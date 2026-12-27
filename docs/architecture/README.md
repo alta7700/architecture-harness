@@ -8,13 +8,27 @@ A maintainer approves the owner, operation and public guarantees for a feature. 
 | --- | --- | --- |
 | CLI driver | Resolve Git objects, verify pins, stage read-only inputs, invoke adapters and emit the JSON report. | Calls core and profile adapters. Supplies Git, filesystem and process access. |
 | Core | Resolve approved rule bindings, inventory expected checks independently of adapter output, compare evidence and decide a check or gate. | Consumes versioned values. Its interfaces have no knowledge of a particular analyzer, OpenSpec directory, coding agent or CI provider. |
-| Reference profile | Recognize workspace evidence, map TS modules and public entries, enumerate write-capable paths, derive contracts and invoke pinned tools. | Implements the core's input/result contracts. Project-specific owners and allowed operations come from reviewed project bindings. |
+| TypeScript reference profile | Recognize workspace evidence, map TS modules and public entries, enumerate write-capable paths, derive contracts and invoke pinned tools. | Implements the core's input/result contracts. Project-specific owners and allowed operations come from reviewed project bindings. |
+| Python lending profile | Link Python source, registered and exercised endpoints, contract variants, PostgreSQL effects and command outcomes. | Installed separately. The Node driver evaluates required coverage against externally approved inputs. |
 | OpenSpec integration | Map one functional change, its design, decisions and architecture delta to a change ID and transition request. | Calls the same driver and core. Native OpenSpec owns artifact preparation, spec sync and archival. |
 | Project and reviewers | Own domain bindings, policy amendments, approval, warning dispositions and conformance. | Supply Git records. The implementing agent may propose or run a check. Only the maintainer adopts policy or accepts a feature. |
 
 The accepted greenfield profile (`greenfield-typescript@0.1.0`) ships as two npm archives from Harness producer `7cf05a2`. The driver supplies the CLI, core and graph/budget analysis. The separate toolchain supplies PostgreSQL ownership and transaction probes and HTTP contract checks. A project pins both archives and their inputs because the candidate under review can edit its own package and scripts. [Phase 5 acceptance](../adr/0005-greenfield-profile-acceptance.md) · [Library distribution pins](../../examples/library/.architecture/runner.json)
 
 During onboarding the driver identifies the backend and frontend workspaces at a committed revision. The project records its module boundaries, data owners, public operations, transactional commands and migration tools. Each PostgreSQL or SQLite store has a versioned migration binding. Independent review and maintainer adoption establish the baseline for feature verification. [Profile guide](../../profiles/greenfield/README.md)
+
+## Python lending service
+
+The [opt-in profile](../../openspec/specs/greenfield-python-profile/spec.md) starts with a reviewed business outcome. The example uses Python 3.14, FastAPI and Pydantic at the boundary. Explicit composition passes narrow ports to application handlers. Lending decides eligibility and availability. One asyncpg unit of work commits a loan, attempt and outbox row together. The active-loans query returns typed projections and uses one snapshot for the reader's count and page. The [second command](../../examples/python-library-history/return-proposal.md) preserves the original issue time and binds retries to the reader, operation and key.
+
+| Stage | Input and evidence | Authority |
+| --- | --- | --- |
+| Plan | Intended operation, owner, allowed accesses, public outcomes and failure cases | Independent review and explicit approval precede application code. |
+| Discover | Source and imports, actual dispatch, OpenAPI and executed requests in each configuration | Discovery proposes bindings and reports missing facts. Discovery alone exits 2. |
+| Verify | Protected migration history, possible SQL effects including dormant alternatives, observed sessions, server records, blocking order and fresh reads | Compare with the selected external decision. A proved violation exits 1 with full coverage. Missing evidence exits 2 and retains known violations. |
+| Join | Separate architecture and application reports with the same project revisions, policy and installed pin | Verify coverage and original report identities before accepting the pair. A successful Git push supplies no job verdict. |
+
+The [local Git CI rehearsal](../../profiles/python/integrated/README.md) runs receive before local in separate checkouts on one macOS arm64 host. The [qualification decision](../adr/0007-python-lending-qualification.md) defines the single-host clock assumption, the exact grant and the limits of the [Node compatibility comparison](../../profiles/python/node-qualification/README.md). The accepted project archive has its own integrity check.
 
 ## Routed React admin
 

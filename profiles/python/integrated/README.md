@@ -1,6 +1,6 @@
 # Independently reproduce the Python lending profile
 
-This is the stage 7.1 operator procedure for a **synthetic project**. Start from a trusted, complete Harness history and the exact controller commit selected for review. The independent library lives in Git bundles. Its application, approvals and pin remain separate from Harness. Do not apply its authority to another service.
+This is the stage 7.1 operator procedure for a **synthetic project**. Start from a trusted, complete Harness history. Use `SHA=d7e8cecaf104eb4c688629fd4885a00fe4119152` for the independent replay. The procedure validates the active change at that revision before running the controller. The independent library lives in Git bundles. Its application, approvals and pin remain separate from Harness. Do not apply its authority to another service.
 
 ## What can be tested
 
