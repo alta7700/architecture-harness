@@ -1,0 +1,15 @@
+{
+  "decision": "d4ccb0ce0348c05620cdbfcd4cf41aeca919b403",
+  "actor": "Coordinating reviewer",
+  "verdict": "record-only",
+  "reason": "I restored the standalone verdict from its own bundle, verified its only parent and compared the complete binary Git diff and added file byte for byte with the independent review. The only addition is a regular Markdown file under architecture/reviews. There are no application, specification, tool, policy, fixture or other changes. This selects a record for separate verification and comparison only.",
+  "comparison": {
+    "implementation": "26039a0a8bfcbfa451f6df2767bab52e260769d8",
+    "verdict": "ac9e7abcecf9ddf321a634f9a4add1524c690c94",
+    "tree": "9b0afefddde96261b4613b368340d6b9315849e7",
+    "paths": [
+      "architecture/reviews/return-conformance.md"
+    ],
+    "diffSha256": "d1d22a8a5d698fe635367f657c5b8b978ff4b3900a4e8bfeb032881b2361b423"
+  }
+}

@@ -1,0 +1,620 @@
+{
+  "transition": {
+    "base": "a86c8b0d30cea5c32fb3f8844fcd31b238781f27",
+    "decision": "6452d3eba59a0516e8a51ac1b19998d3a968f8fd",
+    "design": "267543fc08bf28bec72ac5c33c8fb756006cd487",
+    "checkpoint": "046b150f07d8f01203145cb9eb9a6929509c71c3",
+    "review": "041bd044d2c89cc16d4b36a3b6eedd4f6c8d5a1a",
+    "approval": "c11d6f4af648cf86831e7bb2752affde5acf9b7c",
+    "implementation": "26039a0a8bfcbfa451f6df2767bab52e260769d8",
+    "tree": "864e3a02d3ac4cab3ec25e0048351c067eebfa2e",
+    "source": "9edfb70050d93e0b4508af03364e978abde8717a",
+    "intent": {
+      "return": {
+        "operation": "POST /loans/{loanId}/return",
+        "owner": "lending",
+        "access": {
+          "lending.attempts": [
+            "INSERT",
+            "READ",
+            "UPDATE"
+          ],
+          "lending.loans": [
+            "READ",
+            "UPDATE"
+          ],
+          "lending.copies": [
+            "READ"
+          ],
+          "lending.outbox": [
+            "INSERT"
+          ]
+        },
+        "obligations": [
+          "R1",
+          "R2",
+          "R3",
+          "R4",
+          "V1",
+          "V2",
+          "V3",
+          "V4"
+        ]
+      }
+    },
+    "bindings": {
+      "handle": {
+        "path": "library/modules/lending/application/returns.py",
+        "line": 67,
+        "name": "return_handler.<locals>.handle"
+      }
+    },
+    "inherited": {
+      "producer": "021c44eaeda768ea44242cc027516cf0379c2215",
+      "driver": "44cfc88304a0c57f88802653b7d14048ac2d24c9c645cfce2f6906e1d54c15ff",
+      "worker": "ed2487af486621929cf57a9e6e70a6aa582fcae896aec74489166230f45cebed",
+      "tools": {
+        "python3.14": "cbf84109626aa1013bbe408fbb9590bd0f1c1548f038b2221c6b8b87de26ca43",
+        "uv": "cd2ccfd2f8600a4701a0ad2529940fac79b4cd7cdda492caf047b50f8e1805db",
+        "dbmate": "860aebb82ff73f47e042f7912c001f963b258f34c4dfb19fe345c1a6c9c8527b",
+        "postgres": "4b3b88e3e5c841e578ea338ba47e1d107bf82052990067da57f49153605b2abd",
+        "initdb": "93a27bd73b2a9de83ba9dbec2296f33345bca6e65b9fcd3472a9442d12b24605",
+        "pg_ctl": "693b8a24fa8d934fbeb8b8dffd4a2213ecb23b76adf9141cb081ad955cb5afda",
+        "psql": "39b056bee3aa2439d379afa5fdb52c30fa20f849631d67af33598412d069cfd4",
+        "createdb": "896d4212ea67c32518fa820e03b956df869af888a643a6c486558887925af92c"
+      },
+      "node": "v24.18.0",
+      "postgres": "bfd312947d5dcce31cd75e3c8026339c5f95e40651979c67f171400f5d6fedf3",
+      "discovery": "c681985020da36c634315bede4cb008e8bed105c33d4f3fcf55378b6475db4bb"
+    }
+  },
+  "schema": {
+    "openapi": "3.1.0",
+    "info": {
+      "title": "FastAPI",
+      "version": "0.1.0"
+    },
+    "paths": {
+      "/loans": {
+        "post": {
+          "summary": "Issue",
+          "operationId": "issue_loans_post",
+          "parameters": [
+            {
+              "name": "idempotency-key",
+              "in": "header",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "title": "Idempotency-Key"
+              }
+            },
+            {
+              "name": "authorization",
+              "in": "header",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Authorization"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Body"
+                }
+              }
+            }
+          },
+          "responses": {
+            "201": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Receipt"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "get": {
+          "summary": "Active",
+          "operationId": "active_loans_get",
+          "parameters": [
+            {
+              "name": "offset",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "type": "integer",
+                "minimum": 0,
+                "default": 0,
+                "title": "Offset"
+              }
+            },
+            {
+              "name": "limit",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "type": "integer",
+                "maximum": 100,
+                "minimum": 1,
+                "default": 20,
+                "title": "Limit"
+              }
+            },
+            {
+              "name": "authorization",
+              "in": "header",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Authorization"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Page"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/loans/{loanId}/return": {
+        "post": {
+          "summary": "Return Loan",
+          "operationId": "returnLoan",
+          "parameters": [
+            {
+              "name": "loanId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "maxLength": 19,
+                "pattern": "^[1-9][0-9]*$",
+                "description": "Exact positive decimal loan ID through 9223372036854775807",
+                "title": "Loanid"
+              },
+              "description": "Exact positive decimal loan ID through 9223372036854775807"
+            },
+            {
+              "name": "idempotency-key",
+              "in": "header",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "title": "Idempotency-Key"
+              }
+            },
+            {
+              "name": "authorization",
+              "in": "header",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Authorization"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ReturnReceipt"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Anonymous"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Missing"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "409": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Conflict"
+                  }
+                }
+              },
+              "description": "Conflict"
+            },
+            "422": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Invalid"
+                  }
+                }
+              },
+              "description": "Unprocessable Content"
+            },
+            "503": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Unknown"
+                  }
+                }
+              },
+              "description": "Service Unavailable"
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "Anonymous": {
+          "properties": {
+            "detail": {
+              "type": "string",
+              "const": "unauthenticated",
+              "title": "Detail"
+            }
+          },
+          "type": "object",
+          "required": [
+            "detail"
+          ],
+          "title": "Anonymous"
+        },
+        "Body": {
+          "properties": {
+            "copy_id": {
+              "type": "string",
+              "maxLength": 100,
+              "minLength": 1,
+              "title": "Copy Id"
+            }
+          },
+          "type": "object",
+          "required": [
+            "copy_id"
+          ],
+          "title": "Body"
+        },
+        "Conflict": {
+          "properties": {
+            "detail": {
+              "type": "string",
+              "enum": [
+                "already_returned",
+                "key_conflict"
+              ],
+              "title": "Detail"
+            }
+          },
+          "type": "object",
+          "required": [
+            "detail"
+          ],
+          "title": "Conflict"
+        },
+        "HTTPValidationError": {
+          "properties": {
+            "detail": {
+              "items": {
+                "$ref": "#/components/schemas/ValidationError"
+              },
+              "type": "array",
+              "title": "Detail"
+            }
+          },
+          "type": "object",
+          "title": "HTTPValidationError"
+        },
+        "Invalid": {
+          "properties": {
+            "detail": {
+              "type": "string",
+              "const": "invalid_request",
+              "title": "Detail"
+            }
+          },
+          "type": "object",
+          "required": [
+            "detail"
+          ],
+          "title": "Invalid"
+        },
+        "Item": {
+          "properties": {
+            "loan_id": {
+              "type": "integer",
+              "title": "Loan Id"
+            },
+            "reader": {
+              "type": "string",
+              "title": "Reader"
+            },
+            "copy_id": {
+              "type": "string",
+              "title": "Copy Id"
+            },
+            "issued_at": {
+              "type": "string",
+              "format": "date-time",
+              "title": "Issued At"
+            },
+            "returned_at": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Returned At"
+            },
+            "title": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Title"
+            }
+          },
+          "type": "object",
+          "required": [
+            "loan_id",
+            "reader",
+            "copy_id",
+            "issued_at",
+            "returned_at",
+            "title"
+          ],
+          "title": "Item"
+        },
+        "Missing": {
+          "properties": {
+            "detail": {
+              "type": "string",
+              "const": "missing",
+              "title": "Detail"
+            }
+          },
+          "type": "object",
+          "required": [
+            "detail"
+          ],
+          "title": "Missing"
+        },
+        "Page": {
+          "properties": {
+            "items": {
+              "items": {
+                "$ref": "#/components/schemas/Item"
+              },
+              "type": "array",
+              "title": "Items"
+            },
+            "total": {
+              "type": "integer",
+              "title": "Total"
+            }
+          },
+          "type": "object",
+          "required": [
+            "items",
+            "total"
+          ],
+          "title": "Page"
+        },
+        "Receipt": {
+          "properties": {
+            "loan_id": {
+              "type": "integer",
+              "title": "Loan Id"
+            },
+            "reader": {
+              "type": "string",
+              "title": "Reader"
+            },
+            "copy_id": {
+              "type": "string",
+              "title": "Copy Id"
+            },
+            "issued_at": {
+              "type": "string",
+              "format": "date-time",
+              "title": "Issued At"
+            }
+          },
+          "type": "object",
+          "required": [
+            "loan_id",
+            "reader",
+            "copy_id",
+            "issued_at"
+          ],
+          "title": "Receipt"
+        },
+        "ReturnReceipt": {
+          "properties": {
+            "reader": {
+              "type": "string",
+              "title": "Reader"
+            },
+            "loan_id": {
+              "type": "string",
+              "title": "Loan Id"
+            },
+            "copy_id": {
+              "type": "string",
+              "title": "Copy Id"
+            },
+            "operation": {
+              "type": "string",
+              "const": "return",
+              "title": "Operation"
+            }
+          },
+          "type": "object",
+          "required": [
+            "reader",
+            "loan_id",
+            "copy_id",
+            "operation"
+          ],
+          "title": "ReturnReceipt"
+        },
+        "Unknown": {
+          "properties": {
+            "detail": {
+              "type": "string",
+              "const": "unconfirmed",
+              "title": "Detail"
+            }
+          },
+          "type": "object",
+          "required": [
+            "detail"
+          ],
+          "title": "Unknown"
+        },
+        "ValidationError": {
+          "properties": {
+            "loc": {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ]
+              },
+              "type": "array",
+              "title": "Location"
+            },
+            "msg": {
+              "type": "string",
+              "title": "Message"
+            },
+            "type": {
+              "type": "string",
+              "title": "Error Type"
+            },
+            "input": {
+              "title": "Input"
+            },
+            "ctx": {
+              "type": "object",
+              "title": "Context"
+            }
+          },
+          "type": "object",
+          "required": [
+            "loc",
+            "msg",
+            "type"
+          ],
+          "title": "ValidationError"
+        }
+      }
+    }
+  },
+  "hashes": {
+    "client/client.gen.ts": "8a17b0bf1540258734a128f176f6cb915c849b97d8064a613dba5ef8390e58d9",
+    "client/index.ts": "949cc7333527c91928c32410c4a4a2dd2b90b99fe080eb8ce4505647852fbe1b",
+    "client/types.gen.ts": "1a182888235bc21fa2efeb0409589ddf833317b8dd7db4855f198dfc1c47bb4a",
+    "client/utils.gen.ts": "dce96188f7dfd8e9e5543199a42a5117e23042a7dd48e1ceaff9bb20898f8522",
+    "client.gen.ts": "b325822184abc7aed91c42bb1ea0697bb8ae178833c3fca97f6ec498398c1377",
+    "core/auth.gen.ts": "4b4aca5bd9b2c43a112bb74617295278d84f86360ada71a8db57f09cd0c254f4",
+    "core/bodySerializer.gen.ts": "a74163de6731f06f185948895cc4b5f8900e7d30ce76b9588717bad99ab165a7",
+    "core/params.gen.ts": "097c75f6e269c6c8680641091832a69b38e8828e8ee8465318d32a177593330f",
+    "core/pathSerializer.gen.ts": "6e80a19627d36fd2a9e8daee113713b2e047d107d42ead9b4a9ab344690b998c",
+    "core/queryKeySerializer.gen.ts": "adc570c9357a08624cce81dc503abd8d8ff60a76d25bd4d3a4afbe349d82d1f0",
+    "core/serverSentEvents.gen.ts": "df993567abbe3e5b477d81517fb967cf63cf40b7866957d5dc6cc03238cb1426",
+    "core/types.gen.ts": "0c33c5e096608fc1f859d89bc17ce428e306c7aa3c2c30acd8affa5a734370af",
+    "core/utils.gen.ts": "1b637c521d8136dfdbf8dfc4fcc8bb73e0c554466e4d2ca9c9086d4c712983c4",
+    "index.ts": "aabc26e82cb15413ba9d2e335988e9e3d3b9f973b3c850808b06ffe0df488f88",
+    "sdk.gen.ts": "1333cb58879f1b029f9f493bf7502df77e9c337673287c6d076597fcf2285eb1",
+    "types.gen.ts": "689529a55862f582d2c31c6304e343c121c75ded93587e6cb49b61f894074434"
+  }
+}

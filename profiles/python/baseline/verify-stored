@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Offline verification of the two service runs and the separate pin rehearsal.
+set -euo pipefail
+export PATH="/opt/homebrew/bin:$PATH"
+kit=${1:?absolute path to the trusted installed checker}
+project=${2:?absolute path to the clean baseline bundle clone}
+p=$(cd "$(dirname "$0")/.." && pwd)
+stored="$p/evidence/baseline"
+work=$(mktemp -d /private/tmp/ah5-audit.XXXXXXXX)
+echo "Offline review directory $work"
+cd "$project"
+pin=934e44b7a3a0662711f992338af2370523b45e39
+settings=40f285335f84ec6e33e17b297b846477616f116b
+service=f8dfb70accd1dc90708470db7a7e7e224ac5ab92
+test "$(git rev-parse HEAD)" = "$pin"
+test -z "$(git status --porcelain)"
+(cd "$stored" && shasum -a 256 -c SHA256SUMS)
+node "$kit/postgres/ci.mjs" pin > "$work/pin.json"
+cmp .architecture/runner.json "$work/pin.json"
+gzip -dc "$stored/outbox-read.json.gz" > "$work/denied.json"
+node "$p/controls/outbox-read.mjs" "$kit" "$p/../../examples/python-library-history/service.bundle" "$work" "$work/denied.json"
+for label in local event pin; do
+  dir="$work/$label"
+  mkdir "$dir"
+  ln -s "$kit" "$dir/checker"
+  cp "$work/pin.json" "$dir/pin.json"
+  for job in application architecture join; do
+    gzip -dc "$stored/$label-$job.json.gz" > "$dir/$job.json"
+  done
+  revision=$service
+  if [[ "$label" == pin ]]; then revision=$pin; fi
+  code=0
+  node "$kit/postgres/ci.mjs" join "$revision" "$revision" "$dir/architecture.json" "$dir/application.json" > "$dir/recomputed.json" || code=$?
+  test "$code" = 2
+  cmp "$dir/join.json" "$dir/recomputed.json"
+done
+node "$p/baseline/inspect.mjs" "$project" "$work/local" "$work/event" "$service" "$settings" "$pin"
+node "$p/baseline/inspect.mjs" "$project" "$work/pin" "$work/pin" "$service" "$settings" "$pin" pin
+"$kit/python/.venv/bin/python" -IB "$kit/postgres/compare.py" "$work/local/pg.json" "$work/event/pg.json" > "$work/comparison.json"
+cmp "$work/comparison.json" "$stored/comparison.json"
+"$kit/python/.venv/bin/python" -IB "$p/controls/comparison.py" "$kit" "$work/local/pg.json" "$work/event/pg.json"
+echo 'Both service captures agree. All three joins remain incomplete.'

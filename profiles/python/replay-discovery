@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Run in a trusted Harness checkout. All mutations happen in fresh temporary directories.
+set -euo pipefail
+: "${DOCKER_CONTEXT:?authorized remote Docker context}" "${DOCKER_ENDPOINT:?expected SSH endpoint}"
+export DOCKER_CONTEXT DOCKER_ENDPOINT
+[[ "$DOCKER_ENDPOINT" == ssh://* ]]
+work=$(mktemp -d /private/tmp/ah3.XXXXXXXX)
+echo "Review directory $work"
+git clone -q --no-hardlinks . "$work/repo"
+cd "$work/repo"
+git rev-parse HEAD
+git diff --check c4a25cdea574c2d62e6c3edd9bd360f37d90a6bf HEAD
+export CHECKER="$work/checker"
+node profiles/python/install.mjs "$CHECKER"
+node profiles/python/install-discovery.mjs "$CHECKER"
+ruff="$CHECKER/grimp/bin/ruff"
+"$ruff" check --isolated --no-cache profiles/python/discovery
+"$ruff" format --isolated --no-cache --check profiles/python/discovery
+node profiles/python/controls/reference.mjs "$CHECKER"
+node profiles/python/controls/graph.mjs "$CHECKER"
+node profiles/python/controls/independent.mjs "$CHECKER"
+node profiles/python/fixtures.mjs "$CHECKER" | diff -u profiles/python/evidence/payload.txt -
+node profiles/python/installation-controls.mjs "$CHECKER"
+profiles/python/review-controls "$CHECKER"
+profiles/python/with-discovery-db profiles/python/controls/live "$CHECKER"
+openspec validate --all --strict
+git diff --exit-code 9bb0ac35b50c1d6792b3b64b05e4d79e3b39f2a4 HEAD -- src package.json npm-shrinkwrap.json profiles/greenfield/{start,toolchain,test,transitions/fixture/order}
+case "${1:-}" in
+  --node-matrix)
+    profiles/python/node-matrix "$work/matrix"
+    diff -u profiles/python/evidence/node.txt "$work/matrix/candidate.txt" ;;
+  --retry-order) profiles/python/retry-order "$CHECKER" ;;
+  "") ;;
+  *) echo "Expected --node-matrix or --retry-order" >&2; exit 2 ;;
+esac
+test -z "$(git status --porcelain)"

@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Disposable file transport only. No credentials, hosted remotes, deployment or status API.
+set -euo pipefail
+export HARNESS=$(cd "$(dirname "$0")/../../.." && pwd)
+project=${1:?project checkout}
+export BASE=${2:?controller-selected base}
+head=${3:?head}
+work=${4:?new private directory}
+[[ "$work" = /private/tmp/* && "$head" =~ ^[a-f0-9]{40}$ && "$BASE" =~ ^[a-f0-9]{40}$ ]]
+mkdir -m 700 "$work"
+git clone --bare -q --no-hardlinks "$project" "$work/receive.git"
+export REPORTS="$work/reports"
+mkdir "$REPORTS"
+cp "$HARNESS/profiles/python/baseline/post-receive" "$work/receive.git/hooks/post-receive"
+git -C "$project" -c protocol.allow=never -c protocol.file.allow=always push "$work/receive.git" "$head:refs/ci/candidate"
+echo 'Git receive succeeded'
+cd "$project"
+"$HARNESS/profiles/python/baseline/status" "$BASE" "$head" "$REPORTS"

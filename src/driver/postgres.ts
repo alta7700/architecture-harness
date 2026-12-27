@@ -1,9 +1,11 @@
+import { navigationContract } from './navigation-contract.js';
 import { createHash } from 'node:crypto';
-import { readFileSync, realpathSync } from 'node:fs';
+import { closeSync, mkdtempSync, openSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { isDeepStrictEqual, parseArgs } from 'node:util';
-import { digest, isGreenfield, safePath } from '../core/public.js';
+import { digest, isGreenfield, requirements, safePath } from '../core/public.js';
 import type { Finding } from '../core/public.js';
 import { Snapshot } from './git.js';
 import { greenfieldToolchain } from './greenfield.js';
@@ -25,21 +27,32 @@ type Plan = {
 };
 
 // The driver and PostgreSQL toolchain are separately installed and separately pinned packages.
-function postgresWorker(root: string, operation: string, request: unknown) {
-  const run = spawnSync(process.execPath, [join(root, 'postgres-worker.mjs'), operation], {
-    input: JSON.stringify(request),
-    encoding: 'utf8',
-    maxBuffer: 64 * 1024 * 1024,
-    timeout: 570000,
-    env: {
-      PATH: process.env.PATH,
-      HOME: process.env.HOME,
-      HARNESS_POSTGRES_URL: process.env.HARNESS_POSTGRES_URL
-    }
-  });
-  if (run.error || run.status !== 0)
-    throw Error(run.error?.message ?? (run.stderr.trim() || 'PostgreSQL verifier failed'));
-  return JSON.parse(run.stdout);
+export function postgresWorker(root: string, operation: string, request: unknown) {
+  // Large review transcripts can stall when both sides of spawnSync use pipes.
+  const dir = mkdtempSync(join(tmpdir(), 'harness-postgres-'));
+  let fd;
+  try {
+    const file = join(dir, 'request.json');
+    writeFileSync(file, JSON.stringify(request), { mode: 0o600 });
+    fd = openSync(file, 'r');
+    const run = spawnSync(process.execPath, [join(root, 'postgres-worker.mjs'), operation], {
+      stdio: [fd, 'pipe', 'pipe'],
+      encoding: 'utf8',
+      maxBuffer: 64 * 1024 * 1024,
+      timeout: 570000,
+      env: {
+        PATH: process.env.PATH,
+        HOME: process.env.HOME,
+        HARNESS_POSTGRES_URL: process.env.HARNESS_POSTGRES_URL
+      }
+    });
+    if (run.error || run.status !== 0)
+      throw Error(run.error?.message ?? (run.stderr.trim() || 'PostgreSQL verifier failed'));
+    return JSON.parse(run.stdout);
+  } finally {
+    if (fd !== undefined) closeSync(fd);
+    rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 function migrationEntries(snapshot: Snapshot, directory: string, inputs: string[]) {
@@ -62,7 +75,7 @@ function migrationEntries(snapshot: Snapshot, directory: string, inputs: string[
   return entries;
 }
 
-export async function postgresPlan(base: Snapshot, head: Snapshot, effective: Effective) {
+export function postgresPlan(base: Snapshot, head: Snapshot, effective: Effective) {
   ancestor(base.commit, head.commit);
   const config = effective.policy.greenfield;
   if (!config || !isGreenfield(effective.policy.profile))
@@ -179,6 +192,62 @@ export function qualifyPostgres(context: PostgresPlan) {
   return postgresWorker(context.root, 'qualify', context.qualification);
 }
 
+type SharedCommand = {
+  owner: string;
+  operation: string;
+  participants: { owner: string; access?: string }[];
+  preconditions: string[];
+  isolation: string;
+};
+
+export function transactionCommands(effective: Effective): SharedCommand[] {
+  const path = effective.policy.greenfield!.transactions;
+  return JSON.parse(effective.overrides.get(path)!.toString()).commands;
+}
+
+export function sharedBindings(effective: Effective) {
+  const config = effective.policy.greenfield!;
+  const probes = JSON.parse(effective.overrides.get(config.transactionProbes)!.toString());
+  return transactionCommands(effective)
+    .filter((command) => command.participants)
+    .map((command) => {
+      const id = command.owner + '.' + command.operation;
+      const recipe = probes.commands[id];
+      if (!recipe?.shared) throw Error('Missing reviewed shared-transaction recipe for ' + id);
+      return { command, id, recipe };
+    });
+}
+
+type SharedRecipe = { shared: { recovery?: { claim?: unknown }; parentLock?: unknown; persistedReceipt?: unknown } };
+
+export function scopedProofVersion(command: SharedCommand, recipe: SharedRecipe) {
+  const selected = command.participants.some((p) => p.access === 'read') || Boolean(recipe.shared.recovery?.claim);
+  const version = selected ? (recipe.shared.persistedReceipt ? 3 : 2) : undefined;
+  if (Object.hasOwn(recipe.shared, 'parentLock') && version !== 2)
+    throw Error('Parent lock requires a revision-bound version 2 transaction');
+  return version;
+}
+
+export function sharedProof(
+  base: Snapshot, head: Snapshot, effective: Effective, context: PostgresPlan, command: SharedCommand,
+  recipe: SharedRecipe
+) {
+  if (!scopedProofVersion(command, recipe)) return;
+  const row = requirements(effective.policy, [...head.entries.keys()]).find(
+    (r) => r.check === 'postgres-write-ownership'
+  );
+  if (!row) throw Error('Missing PostgreSQL ownership requirement');
+  return postgresWorker(context.root, 'shared-plan', {
+    command, recipe,
+    binding: context.qualification.ownership,
+    files: Object.fromEntries(row.expected.map((path) => [path, head.read(path).toString()])),
+    publicEntries: Object.fromEntries(Object.entries(effective.policy.contexts).map(
+      ([owner, ctx]) => [owner, [ctx.publicEntry, ...(ctx.publicEntries ?? [])]]
+    )),
+    proofContext: { base: base.commit, head: head.commit, schema: digest(context.receipt) }
+  });
+}
+
 export async function postgresCommand(args: string[]) {
   try {
     const { positionals, values } = parseArgs({
@@ -221,38 +290,27 @@ export async function postgresCommand(args: string[]) {
     }
     if (stage === 'observe' || stage === 'prepare') observed = await observePostgres(context);
     const nxPath = '.architecture/nx-tasks.json';
-    const nxBytes = effective.overrides.get(nxPath) ?? (base.entries.has(nxPath) ? base.read(nxPath) : null);
-    const bindings = effective.policy.greenfield!;
-    const transactions = JSON.parse(effective.overrides.get(bindings.transactions)!.toString());
-    const probes = JSON.parse(effective.overrides.get(bindings.transactionProbes)!.toString());
-    const shared = transactions.commands
-      .filter((c: { participants?: unknown }) => c.participants)
-      .map(
-        (c: {
-          owner: string;
-          operation: string;
-          participants: { owner: string }[];
-          preconditions: string[];
-          isolation: string;
-        }) => {
-          const command = c.owner + '.' + c.operation;
-          const recipe = probes.commands[command]?.shared;
-          if (!recipe) throw Error('Missing reviewed shared-transaction recipe for ' + command);
-          return {
-            ...recipe,
-            command,
-            participants: c.participants,
-            preconditions: c.preconditions,
-            isolation: c.isolation
-          };
-        }
-      );
+    const nxBytes =
+      effective.overrides.get(nxPath) ?? (base.entries.has(nxPath) ? base.read(nxPath) : null);
+    const shared = sharedBindings(effective).map(({ command, id, recipe }) => {
+      const proof = sharedProof(base, head, effective, context, command, recipe);
+      return {
+        ...recipe.shared,
+        ...(proof ? { proof } : {}),
+        command: id,
+        participants: command.participants,
+        preconditions: command.preconditions,
+        isolation: command.isolation
+      };
+    });
     const first = headPlan.added[0];
-    const firstTable = first ? postgresWorker(context.root, 'first-table', headEntries[first].content) : null;
+    const firstTable = first
+      ? postgresWorker(context.root, 'first-table', headEntries[first].content)
+      : null;
     const qualificationInputs = {
       firstTable,
       priorCatalog: qualification.baseOwnership.databaseSchema,
-      previousCommands: Object.keys(base.json(bindings.transactionProbes).commands),
+      previousCommands: Object.keys(base.json(effective.policy.greenfield!.transactionProbes).commands),
       privileges: candidate?.expectedPrivileges ?? [],
       priorHistory: qualification.baseOwnership.histories,
       priorTables: Object.keys(qualification.baseOwnership.owners),
@@ -260,6 +318,7 @@ export async function postgresCommand(args: string[]) {
       seeds: candidate?.qualification ?? null
     };
     const result = {
+      transactionCommands: transactionCommands(effective).map((command) => command.owner + '.' + command.operation),
       shared,
       qualificationInputs,
       base: base.commit,
@@ -270,6 +329,7 @@ export async function postgresCommand(args: string[]) {
       observed,
       verification,
       approvedPaths: candidate ? [...candidate.files.keys()] : [],
+      ...(effective.policy.greenfield?.navigation && { navigation: navigationContract(effective.policy) }),
       nx: nxBytes ? JSON.parse(nxBytes.toString()) : null,
       receiptSha256: digest(receipt)
     };

@@ -13,20 +13,32 @@ const fileHash = (project, path) => sum(readFileSync(join(project, path)));
 const checkerModule = (checker, file) =>
   import(pathToFileURL(join(checker, 'node_modules/architecture-harness/dist/driver', file)));
 
-export function approveEnrollment(project, change = 'confirm-enrollment') {
+export function approveEnrollment(
+  project,
+  change = 'confirm-enrollment',
+  feature = {
+    capability: 'enrollment',
+    id: 'atomic-enrollment',
+    title: 'Confirm an enrollment and its pass',
+    purpose: 'Give a reader an enrollment and pass together on an accepted request.',
+    requirement:
+      'The registry SHALL confirm a new enrollment only after the access module commits its pass in the same PostgreSQL transaction.',
+    scenario: 'An enrollment is confirmed',
+    when: 'a reader submits a valid request',
+    then: 'a fresh reader observes one enrollment and one pass. A fault after either write leaves neither.'
+  }
+) {
   const acceptedApplication = git(project, 'rev-parse', 'HEAD');
   const decisions = 'architecture/decisions/' + change;
   const dir = 'openspec/changes/' + change;
-  const spec = 'specs/enrollment/spec.md';
-  const heading = 'Requirement: Confirm an enrollment and its pass';
+  const spec = 'specs/' + feature.capability + '/spec.md';
+  const heading = 'Requirement: ' + feature.title;
   put(
     project,
     dir + '/' + spec,
-    '## Purpose\n\nGive a reader an enrollment and pass together on an accepted request.\n\n## ADDED Requirements\n\n### ' +
-      heading +
-      '\n\nThe registry SHALL confirm a new enrollment only after the access module commits its pass in the same PostgreSQL transaction.\n\n#### Scenario: An enrollment is confirmed\n\n- **WHEN** a reader submits a valid request\n- **THEN** a fresh reader observes one enrollment and one pass. A fault after either write leaves neither.\n'
+    `## Purpose\n\n${feature.purpose}\n\n## ADDED Requirements\n\n### ${heading}\n\n${feature.requirement}\n\n#### Scenario: ${feature.scenario}\n\n- **WHEN** ${feature.when}\n- **THEN** ${feature.then}\n`
   );
-  const obligation = { id: 'atomic-enrollment', version: 1 };
+  const obligation = { id: feature.id, version: 1 };
   const inventory = dir + '/obligations.json';
   json(project, inventory, {
     change,

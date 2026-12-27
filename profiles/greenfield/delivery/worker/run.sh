@@ -33,5 +33,6 @@ else
 fi
 extra=()
 if [[ "$BASE" == "$SOURCE" && "$EVENT" == push ]]; then extra=(--full); fi
+if [[ "$EVENT" == upgrade-proposal ]]; then extra=(--full --upgrade-projection /projection.json); fi
 node /kit/nx/run.mjs --project /tmp/project.git --base "$BASE" --head "$SOURCE" --policy "$POLICY" \
   --report /result/application.json "${extra[@]}"

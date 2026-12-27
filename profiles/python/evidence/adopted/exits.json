@@ -1,0 +1,17 @@
+{
+  "local": {
+    "architecture": 0,
+    "application": 0,
+    "join": 0
+  },
+  "event": {
+    "architecture": 0,
+    "application": 0,
+    "join": 0
+  },
+  "control": {
+    "architecture": 0,
+    "application": 1,
+    "join": 1
+  }
+}

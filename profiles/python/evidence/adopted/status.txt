@@ -1,0 +1,23 @@
+Git receive for a86c8b0d30cea5c32fb3f8844fcd31b238781f27
+Git receive succeeded
+Git receive for 326ea7c6ffc3b3999911645c9d537bbc5ff7c15e
+Git receive succeeded
+Before event 2
+{ exit: 0, blocking: [], incomplete: [] }
+After event 0
+Unreported child beside a passing base 2
+{
+  exit: 1,
+  blocking: [ 'Failed domain', 'Failed tests' ],
+  incomplete: []
+}
+Failing test child 1
+{ exit: 0, blocking: [], incomplete: [] }
+Base after failed child 0
+local a86c8b0d30cea5c32fb3f8844fcd31b238781f27 architecture 0 application 0 join 0
+event a86c8b0d30cea5c32fb3f8844fcd31b238781f27 architecture 0 application 0 join 0
+control 326ea7c6ffc3b3999911645c9d537bbc5ff7c15e architecture 0 application 1 join 1
+Rehashed coverage omission 2, conflicting SHA 2, independent executions 6 clusters 6
+Remote PostgreSQL 18.7 (Debian 18.7-1.pgdg12+5)
+Adopted discovery only 2 links 16
+No remaining run containers or volumes

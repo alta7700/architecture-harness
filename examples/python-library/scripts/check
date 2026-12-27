@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+set -euo pipefail
+: "${LIBRARY_LOG:?run via scripts/with-db}"
+dbmate migrate --strict
+dbmate migrate --strict
+pytest -q "$@"

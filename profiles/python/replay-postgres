@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# Run from a trusted full Harness checkout. Keep the private review directory.
+set -euo pipefail
+export PATH="/opt/homebrew/bin:$PATH"
+unset DOCKER_HOST BUILDX_BUILDER
+source "$(dirname "$0")/remote-context"
+require_remote_context "${DOCKER_CONTEXT:-}" "${DOCKER_ENDPOINT:-}"
+export DOCKER_CONTEXT DOCKER_ENDPOINT
+"$(dirname "$0")/controls/remote-context"
+work=$(mktemp -d /private/tmp/ah4.XXXXXXXX)
+echo "Review directory $work"
+git clone -q --no-hardlinks . "$work/repo"
+cd "$work/repo"
+origin=44d30ed96860ef37d0586542d888231a28b198f7
+git rev-parse HEAD
+git diff --check "$origin" HEAD
+git diff --exit-code "$origin" HEAD -- examples src profiles/greenfield package.json npm-shrinkwrap.json test
+export CHECKER="$work/checker" NODE_BINARY="$(command -v node)"
+p=profiles/python
+node "$p/install.mjs" "$CHECKER"
+node "$p/install-discovery.mjs" "$CHECKER"
+node "$p/install-postgres.mjs" "$CHECKER"
+ruff="$CHECKER/grimp/bin/ruff"
+"$ruff" check --isolated --no-cache "$p/postgres"
+"$ruff" format --isolated --no-cache --check "$p/postgres"
+python="$CHECKER/python/.venv/bin/python"
+node "$p/controls/migrations.mjs" "$CHECKER"
+"$python" -IB "$CHECKER/postgres/edges.py"
+git clone -q -b dev "$CHECKER/python/first-loan.bundle" "$work/project"
+(
+  cd "$work/project"
+  head=$(git rev-parse HEAD)
+  node "$CHECKER/postgres/job.mjs" architecture "$head" "$head" > "$work/baseline.json"
+) &
+baseline=$!
+(
+  node "$p/controls/transition.mjs" "$CHECKER" "$work"
+  node "$p/controls/bindings.mjs" "$CHECKER" "$work"
+) &
+transition=$!
+node "$p/controls/effects.mjs" "$CHECKER" "$work" &
+effects=$!
+node "$p/controls/commands.mjs" "$CHECKER" "$work" &
+commands=$!
+status=0
+for child in "$baseline" "$transition" "$effects" "$commands"; do
+  wait "$child" || status=1
+done
+test "$status" = 0
+node "$p/controls/interrupted.mjs" "$CHECKER"
+stored=""
+if test -d "$p/evidence/postgres"; then stored="$p/evidence/postgres"; fi
+node "$p/controls/postgres.mjs" "$CHECKER" "$work" "$stored"
+node "$p/fixtures.mjs" "$CHECKER" | diff -u "$p/evidence/payload.txt" -
+"$python" -B "$CHECKER/python/worker/probe.py" replay "$CHECKER/python/first-loan.bundle" "$CHECKER/python/observation"
+"$p/with-discovery-db" node "$p/controls/onboard.mjs" "$CHECKER"
+npm ci --ignore-scripts --no-audit --no-fund
+npm run build
+node --test test/report.test.mjs test/portable-report.test.mjs test/postgres-transition.test.mjs > "$work/node.txt"
+tail -8 "$work/node.txt"
+openspec validate --all --strict
+test -z "$(git status --porcelain)"

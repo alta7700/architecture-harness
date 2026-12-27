@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+set -euo pipefail
+origin=$1 sha=$2 run=$PWD
+test "$(node -v)" = v24.18.0
+test "$(npm -v)" = 11.16.0
+test "$(openspec --version)" = 2.2.0
+command -v sandbox-exec >/dev/null
+mkdir packet
+{
+  echo "$sha"
+  git --version
+  uname -sm
+  node -v
+  npm -v
+  openspec --version
+  python3.14 -V
+  pg_ctl -V
+  uv --version
+  dbmate --version
+} > packet/versions.txt
+python3.14 -IB "$origin/examples/python-library-history/verify-return-archive" > packet/archive.txt
+for side in receive local; do
+  echo "Starting $side"
+  df -h .
+  work="$run/$side"
+  mkdir "$work"
+  root="$work/controller"
+  git clone -q --no-local --no-checkout "$origin" "$root"
+  git -C "$root" checkout -q --detach "$sha"
+  p="$root/profiles/python/integrated"
+  source "$root/profiles/python/qualification/select"
+  git clone -q --no-local --no-checkout "$root" "$work/producer"
+  git -C "$work/producer" checkout -q --detach "$producer"
+  for name in implementation transition; do
+    git -C "$root" show "$package:examples/python-library-history/return-$name.bundle" > "$work/$name.bundle"
+  done
+  git clone -q -b feature/return-loan "$work/implementation.bundle" "$work/project"
+  git clone -q -b feature/return-loan "$work/transition.bundle" "$work/records"
+  for dir in controller producer project records; do
+    git -C "$work/$dir" fsck --strict --full
+    test -z "$(git -C "$work/$dir" status --porcelain --ignored)"
+  done
+  test "$(git -C "$work/project" rev-parse HEAD)" = "$head"
+  git -C "$work/project" diff --exit-code "$base" "$head" -- .architecture db scripts uv.lock pyproject.toml
+  activate_selection
+  export AH_WORK="$work" AH_HEAD="$head" AH_BASE="$base"
+  mkdir "$work/reports"
+  out="$work/reports/$head"
+  if [[ $side = receive ]]; then
+    test ! -e "$run/local"
+    git init --bare -q "$work/receiver.git"
+    cp "$p/pair" "$work/receiver.git/hooks/post-receive"
+    git -C "$work/project" -c protocol.allow=never -c protocol.file.allow=always push \
+      "$work/receiver.git" "$head:refs/ci/candidate" > "$work/push.log" 2>&1
+    test "$(git -C "$work/receiver.git" rev-parse refs/ci/candidate)" = "$head"
+    echo "refs/ci/candidate $head" > packet/receive.txt
+  else
+    "$p/pair" "$work/project"
+  fi
+  (
+    cd "$work/project"
+    status="$work/producer/profiles/python/baseline/status"
+    # The checked status is independent of push and the job launcher's exit.
+    "$status" "$base" "$head" "$work/reports" > "$run/packet/$side-status.txt"
+    test "$(cat "$out/complete")" = "$head"
+    code=0
+    "$status" "$base" "$base" "$work/reports" || code=$?
+    test "$code" = 2
+    echo "absent SHA $base exit $code" >> "$run/packet/$side-status.txt"
+    node "$p/verify.mjs" "$out" "$work" > "$run/packet/$side.json"
+    if [[ $side = local ]]; then
+      py="$out/checker/python/.venv/bin/python"
+      "$py" -IB "$out/checker/postgres/compare.py" "$run/receive/pg.json" "$work/pg.json" > "$run/packet/comparison.json"
+      node "$p/compare.mjs" "$run" > "$run/packet/result.json"
+    fi
+  )
+  for file in "$out"/*.json "$out"/*.exit; do
+    gzip -nc "$file" > "packet/$side-${file##*/}.gz"
+  done
+  # Only a fresh private installation created by this invocation.
+  test "$out" = "$run/$side/reports/$head"
+  rm -rf "$out/checker"
+done
+cd packet
+shasum -a 256 * > SHA256SUMS
+shasum -a 256 -c SHA256SUMS
+cat result.json

@@ -1,0 +1,396 @@
+{
+  "inputs": {
+    "base": "a86c8b0d30cea5c32fb3f8844fcd31b238781f27",
+    "head": "26039a0a8bfcbfa451f6df2767bab52e260769d8",
+    "tree": "864e3a02d3ac4cab3ec25e0048351c067eebfa2e",
+    "checkpoint": "046b150f07d8f01203145cb9eb9a6929509c71c3",
+    "approval": "c11d6f4af648cf86831e7bb2752affde5acf9b7c",
+    "producer": "b6f9ae55dbdcb8ae088b2a6b1b307b64ed46f751",
+    "predecessor": "01661f3bde5bff9e37aba552f02132970d28ebdad47ed49786259fc6330548f9",
+    "project": "7fe4e3a0f8e5dc9e6099287d59ab9e23911118493a47e1d619399c087ef5f664",
+    "intent": "f26d4e1aa2af4c58764acdd1e7bb7329a25ba2e3a8730060ebe5e16cd177fea3",
+    "bindings": "285ef36222742cb7230985c714153ed1e78d2351e73bc6bb7a47fbe8b0f94499",
+    "runner": "bc3317a557e95240051101f02ff4238f67fd71da6c44f273c3996dc13eec3109",
+    "client": {
+      "returns.json": "87ea77dce9ecddf46e744b1130a6f76e4365740bec48ae93c1096a61daf5ad93",
+      "return.ts": "3bb60efa01db39392e700848d3842ba287a58cdcb6102e2d49bd2b01e67a2bb2",
+      "caller.ts": "94709ecf8d7269553558d7d3cf72b82c03eafa93d828657a9ad12f5b534acc43",
+      "list.ts": "4acea8c2304970b528aaeafaed4112ff6bba19b4586c9e7fed3cb73c96837fe1"
+    },
+    "schema": "5fc83fe38094727a0e2d079cb2d01db948534551cdb09d2f63483e444a019ad7",
+    "sdk": "819236e125589801c331a8ebbcdf49d0e7a1356ee0e785950f7f62443b969a8c",
+    "changedFiles": [
+      "src/library/modules/lending/application/returns.py",
+      "src/library/modules/lending/domain/returns.py",
+      "src/library/modules/lending/infrastructure/returns.py",
+      "src/library/modules/lending/presentation/returns.py",
+      "src/library/modules/lending/public.py"
+    ]
+  },
+  "runs": {
+    "old": {
+      "join": "b54336cd8f9ce13094e3fc1f42b13b6ed8118da1c42d78210d19b09637d51a12",
+      "access": {
+        "sites": 11,
+        "permissions": [
+          [
+            "GET /loans",
+            "catalog.titles",
+            "READ"
+          ],
+          [
+            "GET /loans",
+            "lending.loans",
+            "READ"
+          ],
+          [
+            "POST /loans",
+            "lending.attempts",
+            "INSERT"
+          ],
+          [
+            "POST /loans",
+            "lending.attempts",
+            "READ"
+          ],
+          [
+            "POST /loans",
+            "lending.attempts",
+            "UPDATE"
+          ],
+          [
+            "POST /loans",
+            "lending.copies",
+            "READ"
+          ],
+          [
+            "POST /loans",
+            "lending.loans",
+            "INSERT"
+          ],
+          [
+            "POST /loans",
+            "lending.loans",
+            "READ"
+          ],
+          [
+            "POST /loans",
+            "lending.outbox",
+            "INSERT"
+          ],
+          [
+            "POST /loans",
+            "lending.permissions",
+            "READ"
+          ]
+        ]
+      },
+      "raw": "5dc4b6d31a04d46e28e514df01ecf72831cf5c09fa238cc8ce2625accee3e5ba",
+      "bindings": "bd95a29c383ef45ef35e02d0eb76df1a3fad9ac58ffadd27f0e1af1f1f438f28",
+      "calls": 36,
+      "trials": 22,
+      "reads": 13,
+      "commandLinks": 234,
+      "readLinks": 33,
+      "links": 16,
+      "tests": "27 passed in 14.39s",
+      "verdict": {
+        "exit": 0,
+        "blocking": [],
+        "incomplete": []
+      }
+    },
+    "parent": {
+      "join": "ccb71d748d426b41ddbd7e4af9491ee9591831b12a47ae9de04e8c859832b293",
+      "access": {
+        "sites": 11,
+        "permissions": [
+          [
+            "GET /loans",
+            "catalog.titles",
+            "READ"
+          ],
+          [
+            "GET /loans",
+            "lending.loans",
+            "READ"
+          ],
+          [
+            "POST /loans",
+            "lending.attempts",
+            "INSERT"
+          ],
+          [
+            "POST /loans",
+            "lending.attempts",
+            "READ"
+          ],
+          [
+            "POST /loans",
+            "lending.attempts",
+            "UPDATE"
+          ],
+          [
+            "POST /loans",
+            "lending.copies",
+            "READ"
+          ],
+          [
+            "POST /loans",
+            "lending.loans",
+            "INSERT"
+          ],
+          [
+            "POST /loans",
+            "lending.loans",
+            "READ"
+          ],
+          [
+            "POST /loans",
+            "lending.outbox",
+            "INSERT"
+          ],
+          [
+            "POST /loans",
+            "lending.permissions",
+            "READ"
+          ]
+        ]
+      },
+      "raw": "748427c76e45087e6cf5e33ffa2e3f47f445a471ccf356af2e4afd4191d2dbf7",
+      "bindings": "bd95a29c383ef45ef35e02d0eb76df1a3fad9ac58ffadd27f0e1af1f1f438f28",
+      "calls": 36,
+      "trials": 22,
+      "reads": 13,
+      "commandLinks": 234,
+      "readLinks": 33,
+      "links": 16,
+      "tests": "27 passed in 11.82s",
+      "verdict": {
+        "exit": 2,
+        "blocking": [],
+        "incomplete": [
+          "Unadopted successor: independent transition review and decision required"
+        ]
+      }
+    },
+    "one": {
+      "join": "708c0be4ba2b45dd6fe0c12d0f939abf62c6a22f346363c59f41ad679b612500",
+      "access": {
+        "sites": 19,
+        "permissions": [
+          [
+            "GET /loans",
+            "catalog.titles",
+            "READ"
+          ],
+          [
+            "GET /loans",
+            "lending.loans",
+            "READ"
+          ],
+          [
+            "POST /loans",
+            "lending.attempts",
+            "INSERT"
+          ],
+          [
+            "POST /loans",
+            "lending.attempts",
+            "READ"
+          ],
+          [
+            "POST /loans",
+            "lending.attempts",
+            "UPDATE"
+          ],
+          [
+            "POST /loans",
+            "lending.copies",
+            "READ"
+          ],
+          [
+            "POST /loans",
+            "lending.loans",
+            "INSERT"
+          ],
+          [
+            "POST /loans",
+            "lending.loans",
+            "READ"
+          ],
+          [
+            "POST /loans",
+            "lending.outbox",
+            "INSERT"
+          ],
+          [
+            "POST /loans",
+            "lending.permissions",
+            "READ"
+          ],
+          [
+            "POST /loans/{loanId}/return",
+            "lending.attempts",
+            "INSERT"
+          ],
+          [
+            "POST /loans/{loanId}/return",
+            "lending.attempts",
+            "READ"
+          ],
+          [
+            "POST /loans/{loanId}/return",
+            "lending.attempts",
+            "UPDATE"
+          ],
+          [
+            "POST /loans/{loanId}/return",
+            "lending.copies",
+            "READ"
+          ],
+          [
+            "POST /loans/{loanId}/return",
+            "lending.loans",
+            "READ"
+          ],
+          [
+            "POST /loans/{loanId}/return",
+            "lending.loans",
+            "UPDATE"
+          ],
+          [
+            "POST /loans/{loanId}/return",
+            "lending.outbox",
+            "INSERT"
+          ]
+        ]
+      },
+      "raw": "355e1fc866b8b6435ef7559f235d93ae7a635c109f7150f7553e59bdc2167791",
+      "bindings": "285ef36222742cb7230985c714153ed1e78d2351e73bc6bb7a47fbe8b0f94499",
+      "calls": 90,
+      "trials": 38,
+      "reads": 13,
+      "commandLinks": 632,
+      "readLinks": 33,
+      "links": 24,
+      "tests": "49 passed in 35.11s",
+      "verdict": {
+        "exit": 2,
+        "blocking": [],
+        "incomplete": [
+          "Unadopted successor: independent transition review and decision required"
+        ]
+      }
+    },
+    "two": {
+      "join": "a50c36b8611baed7b4e2d852c448c2e796308e466a429cfeac960a32dc748f1d",
+      "access": {
+        "sites": 19,
+        "permissions": [
+          [
+            "GET /loans",
+            "catalog.titles",
+            "READ"
+          ],
+          [
+            "GET /loans",
+            "lending.loans",
+            "READ"
+          ],
+          [
+            "POST /loans",
+            "lending.attempts",
+            "INSERT"
+          ],
+          [
+            "POST /loans",
+            "lending.attempts",
+            "READ"
+          ],
+          [
+            "POST /loans",
+            "lending.attempts",
+            "UPDATE"
+          ],
+          [
+            "POST /loans",
+            "lending.copies",
+            "READ"
+          ],
+          [
+            "POST /loans",
+            "lending.loans",
+            "INSERT"
+          ],
+          [
+            "POST /loans",
+            "lending.loans",
+            "READ"
+          ],
+          [
+            "POST /loans",
+            "lending.outbox",
+            "INSERT"
+          ],
+          [
+            "POST /loans",
+            "lending.permissions",
+            "READ"
+          ],
+          [
+            "POST /loans/{loanId}/return",
+            "lending.attempts",
+            "INSERT"
+          ],
+          [
+            "POST /loans/{loanId}/return",
+            "lending.attempts",
+            "READ"
+          ],
+          [
+            "POST /loans/{loanId}/return",
+            "lending.attempts",
+            "UPDATE"
+          ],
+          [
+            "POST /loans/{loanId}/return",
+            "lending.copies",
+            "READ"
+          ],
+          [
+            "POST /loans/{loanId}/return",
+            "lending.loans",
+            "READ"
+          ],
+          [
+            "POST /loans/{loanId}/return",
+            "lending.loans",
+            "UPDATE"
+          ],
+          [
+            "POST /loans/{loanId}/return",
+            "lending.outbox",
+            "INSERT"
+          ]
+        ]
+      },
+      "raw": "95888f177319d990db5e2c1e86477968bd85cae427e76616c82a2532ed4448ca",
+      "bindings": "285ef36222742cb7230985c714153ed1e78d2351e73bc6bb7a47fbe8b0f94499",
+      "calls": 90,
+      "trials": 38,
+      "reads": 13,
+      "commandLinks": 632,
+      "readLinks": 33,
+      "links": 24,
+      "tests": "49 passed in 33.97s",
+      "verdict": {
+        "exit": 2,
+        "blocking": [],
+        "incomplete": [
+          "Unadopted successor: independent transition review and decision required"
+        ]
+      }
+    }
+  }
+}

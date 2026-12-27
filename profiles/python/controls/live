@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+set -euo pipefail
+checker=${1:?installed kit}
+cd "$(dirname "$0")"
+# Each process uses private Git history, login and database on the disposable server.
+for group in "onboard swapped bypass" "routes stale wire" "unused used qualified"; do
+  pids=()
+  for item in $group; do
+    case "$item" in
+      onboard|swapped|bypass|wire|qualified) node "$item.mjs" "$checker" & ;;
+      *) node contracts.mjs "$checker" "$item" & ;;
+    esac
+    pids+=("$!")
+  done
+  status=0
+  for child in "${pids[@]}"; do wait "$child" || status=1; done
+  [[ "$status" == 0 ]]
+done

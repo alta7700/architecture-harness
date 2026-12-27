@@ -1,0 +1,27 @@
+{
+  "denied": [
+    "settings",
+    "pin",
+    "bindings",
+    "project",
+    "runner",
+    "intent",
+    "schema",
+    "sdk",
+    "head",
+    "checkpoint"
+  ],
+  "forged": [
+    "Candidate cannot authorize a changed protected input .architecture/intent.json",
+    "Unapproved intent change .architecture/intent.json"
+  ],
+  "recordPaths": [
+    "architecture/reviews/return-fixture.md"
+  ],
+  "codeOrPolicyEdit": "rejected",
+  "transitionWithoutDecision": 2,
+  "comparisonWithoutDecision": 2,
+  "pending": [
+    "Unadopted successor: independent transition review and decision required"
+  ]
+}

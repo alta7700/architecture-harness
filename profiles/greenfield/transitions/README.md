@@ -1,5 +1,7 @@
 # Verify a PostgreSQL schema transition
 
+For a scoped command that locks an immutable parent or compares literal transaction runs on different Git revisions, see the [shared transaction review guide](shared-review.md).
+
 Use the PostgreSQL 18 release for a reviewed addition of ordinary tables, uniquely identified writers and public operations in one database. The consumer must first adopt the release over its existing working application. The protocol is the same for the TypeScript and Astro profiles. A decision to roll migrations out to a live environment is separate.
 
 ## Install on the existing schema

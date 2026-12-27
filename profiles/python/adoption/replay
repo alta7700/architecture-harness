@@ -1,0 +1,104 @@
+#!/usr/bin/env bash
+# Run from a full Harness clone. Only live mode uses the remote Docker regression.
+set -euo pipefail
+mode=${1:?choose stored or live}
+[[ "$mode" == stored || "$mode" == live ]]
+export PATH="/opt/homebrew/bin:$PATH" UV_OFFLINE=1 npm_config_offline=true
+export PRODUCER=021c44eaeda768ea44242cc027516cf0379c2215
+base=a86c8b0d30cea5c32fb3f8844fcd31b238781f27
+review=24bc4313a6d895fd1e3d16bb93da0601b033fad2
+p="$PWD/profiles/python"
+history="$PWD/examples/python-library-history"
+saved="$p/evidence/adopted"
+work=$(mktemp -d /private/tmp/ah5-adopted.XXXXXXXX)
+echo "Review directory $work"
+if [[ "$mode" == live ]]; then
+  unset DOCKER_HOST BUILDX_BUILDER
+  source "$p/remote-context"
+  require_remote_context "${DOCKER_CONTEXT:-}" "${DOCKER_ENDPOINT:-}"
+  export DOCKER_CONTEXT DOCKER_ENDPOINT
+else
+  (cd "$saved" && shasum -a 256 -c SHA256SUMS)
+fi
+(
+  cd "$history"
+  echo '13d411cf1104d2e6e70ac02433efcc32e66fffbc996206ccdf4904c000082ccd  baseline-review.bundle' | shasum -a 256 -c -
+  echo '44d79cd73ae26d44423866dbcba227b9b0441c30a75f79b5463df8d646aa4567  adopted.bundle' | shasum -a 256 -c -
+  git bundle verify baseline-review.bundle
+  git bundle verify adopted.bundle
+  test "$(git bundle list-heads baseline-review.bundle)" = "$review refs/heads/dev"
+  test "$(git bundle list-heads adopted.bundle)" = "$base refs/heads/dev"
+)
+for label in local event control; do
+  project="$work/$label-project"
+  git clone -q -b dev "$history/adopted.bundle" "$project"
+  git -C "$project" fsck --strict --full
+  test "$(git -C "$project" rev-parse HEAD)" = "$base"
+  test "$(git -C "$project" rev-parse HEAD^)" = "$review"
+  git -C "$project" diff --check "$review" "$base"
+  test -z "$(git -C "$project" status --porcelain)"
+done
+for label in local event; do
+  git clone -q --no-hardlinks --no-checkout . "$work/$label-producer"
+  git -C "$work/$label-producer" checkout -q --detach "$PRODUCER"
+done
+child=$("$p/adoption/test-commit" "$work/control-project" "$base")
+test "$child" = 326ea7c6ffc3b3999911645c9d537bbc5ff7c15e
+runner="$work/event-producer/profiles/python/baseline"
+cli="$work/local-producer/profiles/python/baseline"
+kit="$work/local/checker"
+event="$work/event/reports/$base"
+negative="$work/control/reports/$child"
+expect() {
+  local expected=$1 code=0
+  shift
+  "$@" || code=$?
+  echo "Expected $expected, observed $code"
+  test "$code" = "$expected"
+}
+cd "$work/control-project"
+if [[ "$mode" == live ]]; then
+  "$cli/run" "$work/local-project" "$base" "$base" "$work/local"
+  expect 2 "$runner/status" "$base" "$base" "$work/event/reports"
+  "$runner/event" "$work/event-project" "$base" "$base" "$work/event"
+  "$runner/status" "$base" "$base" "$work/event/reports"
+  expect 2 "$runner/status" "$base" "$child" "$work/event/reports"
+  expect 1 "$runner/event" "$work/control-project" "$base" "$child" "$work/control"
+  "$p/with-discovery-db" "$p/adoption/discovery" "$work/local-project" "$kit" "$work/docker.json"
+else
+  mkdir -p "$work/local" "$event" "$negative"
+  (
+    cd "$work/local-producer"
+    node profiles/python/install.mjs "$kit"
+    node profiles/python/install-discovery.mjs "$kit"
+    node profiles/python/install-postgres.mjs "$kit"
+  )
+  node "$kit/postgres/ci.mjs" pin > "$work/local/pin.json"
+  for label in local event control; do
+    case "$label" in
+      local) dir="$work/local" ;;
+      event) dir="$event" ;;
+      control) dir="$negative" ;;
+    esac
+    if [[ "$label" != local ]]; then
+      ln -s "$kit" "$dir/checker"
+      cp "$work/local/pin.json" "$dir/pin.json"
+    fi
+    for job in architecture application join; do
+      gzip -dc "$saved/$label-$job.json.gz" > "$dir/$job.json"
+      node -p 'require(process.argv[1])[process.argv[2]][process.argv[3]]' "$saved/exits.json" "$label" "$job" > "$dir/$job.exit"
+    done
+  done
+fi
+cmp .architecture/runner.json "$work/local/pin.json"
+cmp .architecture/runner.json "$event/pin.json"
+cmp .architecture/runner.json "$negative/pin.json"
+expect 1 "$runner/status" "$base" "$child" "$work/control/reports"
+"$runner/status" "$base" "$base" "$work/event/reports"
+node "$p/adoption/check.mjs" "$work" "$base" "$child" "$kit" "$work/local" "$event" "$negative"
+"$kit/python/.venv/bin/python" -IB "$kit/postgres/compare.py" "$work/local-pg.json" "$work/event-pg.json" > "$work/comparison.json"
+if [[ "$mode" == stored ]]; then
+  cmp "$work/comparison.json" "$saved/comparison.json"
+  cmp "$work/summary.json" "$saved/summary.json"
+fi
+echo 'Adopted baseline passed. Synthetic test failure and missing evidence rejected.'

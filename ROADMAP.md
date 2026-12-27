@@ -60,6 +60,32 @@ On 2026-12-07 the maintainer accepted the optional Astro profile at `3889bcc` in
 
 On 2026-12-10 the maintainer accepted Harness 0.3.0 at `6bdb2cb` in PR 13. A project can add owned tables through one approved migration change and prove an atomic outcome across explicitly bound owners in one PostgreSQL database. The installed checker verifies the old and new schemas and the evidence for adopting the next baseline. [Maintainer decision](https://github.com/alta7700/architecture-harness/blob/37c4b0e6805055861755773d8cbbab34da11c59c/openspec/changes/verify-postgres-schema-transitions/acceptance.md) · [Harness model](docs/architecture/README.md#postgresql-schema-transitions) · [Canonical specification](openspec/specs/postgres-schema-transitions/spec.md)
 
+## Accepted follow-up · Scoped reads and attempt recovery
+
+On 2026-12-11 the maintainer accepted Harness 0.3.2 at `b3f2a39` in PR 15. UOW-01 now qualifies Catalog reads in an order transaction and recovery of a previously committed attempt after a conflict on its key. Each application reviews adoption of the package and its own bindings. [Maintainer decision](https://github.com/alta7700/architecture-harness/blob/8635791339fdf584d4998ec5bfe32c39cac5f22a/openspec/changes/qualify-uow-read-ports-and-attempt-recovery/acceptance.md) · [Harness model](docs/architecture/README.md#postgresql-schema-transitions)
+
+## Accepted follow-up · Database-generated order receipts
+
+On 2026-12-13 the maintainer accepted Harness 0.3.3 at `799251c` in PR 16. UOW-01 verifies a generated receipt against the order committed for the caller's attempt, including a retry after another order has committed. [Maintainer decision](https://github.com/alta7700/architecture-harness/blob/0d6261989d14591e201aab020ffb10afa7541352/openspec/changes/bind-uow-receipts-to-persisted-orders/acceptance.md) · [Harness model](docs/architecture/README.md#postgresql-schema-transitions)
+
+## Composite order references
+
+Harness 0.3.4 qualifies the saved order through an active composite foreign key. The package was accepted under the maintainer's scoped authorization on 2026-12-13 after independent review and a PostgreSQL 18.7 rehearsal from a separate project. [Release decision](https://github.com/alta7700/architecture-harness/blob/353067e/openspec/changes/qualify-composite-receipt-foreign-keys/acceptance.md) · [Package pins](profiles/greenfield/transitions/composite-receipt-release.json)
+
+## Review of independently captured transaction evidence
+
+Harness 0.3.5 passed independent review and a full local and hosted lifecycle under the maintainer’s scoped authorization. Readiness, archive and target adoption now accept independently verified receipts for the same obligations across runs. [Release decision](https://github.com/alta7700/architecture-harness/blob/96bc6e87069c156e7ed483d22e1d14de5eab6e86/openspec/changes/compare-reviewed-transaction-runs/acceptance.md) · [Package pins](profiles/greenfield/transitions/readiness-release.json)
+
+## React admin navigation
+
+Harness 0.4.0 qualified optional React Router verification on 2026-12-14. The same kit verifies a standalone admin and a separately built admin alongside Astro. The first release covers finite literal pages in a single mounted BrowserRouter. [Architecture model](docs/architecture/README.md#routed-react-admin) · [Qualification and independent review](openspec/changes/archive/2026-12-14-verify-react-admin-routes/implementation-review.md)
+
+Harness 0.4.1 qualified guarded React routes and plain-text unknown pages on 2026-12-14. The compiler traces the mounted finite inventory through a sign-in screen and fragment page elements. Chromium verifies both the sign-in flow and the project’s declared 404 response. [Release decision](openspec/changes/archive/2026-12-14-qualify-guarded-react-navigation/acceptance.md) · [Hosted qualification](https://github.com/alta7700/architecture-harness/actions/runs/49303635593)
+
+## Python lending profile
+
+On 2026-12-27 the maintainer's delegated representative accepted the [Python qualification](docs/adr/0007-python-lending-qualification.md) at executable candidate `b0bf2d5` and reviewed package `49aab2c`. The [service history](examples/python-library-history/README.md) covers lending, active loans and a separately reviewed return. The [reproduction guide](profiles/python/evidence/qualification.md) covers local Git CI on macOS arm64 and two installed Node 0.4.2 comparisons. Release, adoption by another service and additional language adapters require separate decisions.
+
 ## After the greenfield reference works
 
 Brownfield adoption starts with read-only discovery, a reviewed baseline of existing debt and a ratchet against new violations. Later profiles may cover Rust for justified specialist use and Python or Go for existing systems. External profile extensions, stronger separation of authority, distributed-system checks and delivery infrastructure each need their own evidence and design. A database or web interface for the Harness would require a demonstrated need. Sequence these items after validation.

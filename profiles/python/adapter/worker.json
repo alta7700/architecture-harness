@@ -1,0 +1,61 @@
+{
+  "producer": "337506ade1c6278bf1167a6ae87e350345788e10",
+  "files": {
+    "first-loan.bundle": {
+      "path": "examples/python-library-history/first-loan.bundle",
+      "sha256": "71ffeb3a4bafee4c001aaa936de5c1ecd1eba6d2d59c2c5b0cb3be2f5c9ea62b"
+    },
+    "pyproject.toml": {
+      "path": "examples/python-library/pyproject.toml",
+      "sha256": "5d93460591c696563965cc62b2b240b9a70cd116d0db2fcd041200361c07b5c8"
+    },
+    "uv.lock": {
+      "path": "examples/python-library/uv.lock",
+      "sha256": "dff6ad421e9c0582cf94a1c81b0349a3b69ce823e1eca9f532e64c675775a0c6"
+    },
+    "tools.sha256": {
+      "path": "examples/python-library/tools.sha256",
+      "sha256": "47e1755625fbddfeb3f7923882517c2c81bd83856b03d6b31c180c799e8c133a"
+    },
+    "worker/dispatch.py": {
+      "path": "profiles/python/worker/dispatch.py",
+      "sha256": "825fddb3ea3b49e087df2e9ed615141b9b4681a45a137d0189276f94470041f5"
+    },
+    "worker/payload.py": {
+      "path": "profiles/python/worker/payload.py",
+      "sha256": "c321186696f2207b41928878a8fd7b66bf94b47bd1ca63ccccb5a11a0d397fac"
+    },
+    "worker/probe.py": {
+      "path": "profiles/python/worker/probe.py",
+      "sha256": "6c1cb21a84b17ed77b0b213da7552fa3c9496bfa7d49cf56aa467db7e9d8e48e"
+    },
+    "worker/reconcile.py": {
+      "path": "profiles/python/worker/reconcile.py",
+      "sha256": "5eb8b240a2a1d2b719f68163e49ffa7ebf12201aaf5cd9b22e213fb8edf8673b"
+    },
+    "worker/trial.py": {
+      "path": "profiles/python/worker/trial.py",
+      "sha256": "e767b49038118afee6ae5de3abc3b62e938fbf9b414e8f07dbe88f43a2877b31"
+    },
+    "observation/baseline.json": {
+      "path": "profiles/python/evidence/observation/baseline.json",
+      "sha256": "05bab554264b6bb08d02c4f0cf1bbc4592ef06de131f6cc363057976177985c0"
+    },
+    "observation/blind.json": {
+      "path": "profiles/python/evidence/observation/blind.json",
+      "sha256": "0cb80b9f20e557ef29e764d2a8458bb0e7e916fe22731810f0fe491de837cf88"
+    },
+    "observation/escape.json": {
+      "path": "profiles/python/evidence/observation/escape.json",
+      "sha256": "855bc4e5a70020270b8eeaf4444589ffd89482ae6df9714e702b80f7960ee689"
+    },
+    "observation/repeat.json": {
+      "path": "profiles/python/evidence/observation/repeat.json",
+      "sha256": "bf5727ada42ba62ff5d74f1527d41a20dd69faca3f5a105a9186d25528636424"
+    },
+    "observation/results.json": {
+      "path": "profiles/python/evidence/observation/results.json",
+      "sha256": "d36ff620add1d4bc8e36afc86baa0d64cd2e8716ec5fbbcb5cf7d4e76b9cbbe2"
+    }
+  }
+}

@@ -1,0 +1,3 @@
+# Independent design review
+
+The PostgreSQL reviewer approved `15ee28d31f5649f5de60c32cf726b375f6fa23d1` against base `2dd8c901b04d93218894d45fd349cdd793d5ccfd`. They reproduced independent replay of 36 local and hosted observations from the previous release on the same Git project. They confirmed the separate readiness refusal, scope of volatile fields and stable SQL, sessions and dispatch. The design also retains literal comparisons for earlier formats, digest verification of the full reviewed report and full baseline equality outside validated projections. They found no blockers. The maintainer authorized this particular incoming request through implementation and delivery without additional approval rounds.

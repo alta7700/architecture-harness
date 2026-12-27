@@ -1,0 +1,30 @@
+# Independent implementation review · Python first loan
+
+**Conforms for stage 1, tasks 1.1–1.8.** No blocking finding on the submitted implementation. **Reject the SQL decision control** under L2 and L5. It bypasses the tested domain rule on real requests. This review supplies evidence for the stage decision. The owner or delegated representative retains acceptance authority.
+
+## Exact scope
+
+- Harness diff `abeedcc52db5c0c9631560b8c2523f94b9b67f46..e15b3fae34c208777a8df99fca30b81b8feb1038`, including the implementation after the delegated checkpoint `f9ed34ff26cb3885cae76ba12268f3e550f260e8`.
+- Approved design `deba49d439b592a3b0f430fac6e9869105495e49`, change `add-python-library-profile`, decisions 1–3, Python and PostgreSQL scenario deltas and tasks 1.1–1.8.
+- Standalone library on `dev`, diff `5186c153806349233f79cbac690c088eea676589..03dbec6d50585a8bd01f811608983baa84efd5de`, tree `f2e73585c55a6a5cea3bc763deda25ffcb088b32`. The brief at `6744c7a27ea34adfc6f5db8120df0b3e5ec555f5` precedes independent review at `f998d538d4b6bce16e2757321a6e5d66aef246c8` and the delegated decision at the diff base. The first implementation commit follows that decision.
+- Reviewed the actual source, tests, seed, migration, tool pins, replay guide and negative patch. The Harness design and deltas were unchanged. Task 1.8 was open for this independent verdict.
+
+## Reproduction
+
+I verified `git diff --check` in both ranges, `git bundle verify`, the bundle SHA-256 and patch SHA-256 in `examples/python-library-history/first-loan.md`, the single branch, the 11-commit chain and the exact mirror tree at `examples/python-library`. The independent clone passed `git fsck --full --strict --no-reflogs`. I used the full bundle on its own with no Harness runtime. The checkout was clean before the control and after restoring my disposable copy.
+
+- Git 2.54.0, native macOS arm64, CPython 3.14.3, uv 0.10.2, Dbmate 2.32.0, PostgreSQL 18.3, asyncpg 0.32.0. All eight hashes in `tools.sha256` matched. A fresh `uv sync --locked --offline` used the local cache. Strict mypy 2.5.0, Ruff 0.17.8 lint and format passed across 31 files. `PYTHONPATH=src python -S -m unittest tests.test_domain` passed two tests and `pytest -q tests/test_application.py` passed two.
+- The standalone `scripts/with-db scripts/check -s` passed all 24 tests twice with pytest 9.2.0 and pytest-asyncio 1.5.0 on fresh clusters. Each run applied the strict migration twice and used independent PostgreSQL connections and real HTTP. `scripts/with-db scripts/serve` migrated and seeded a separate cluster. A loopback client saw identical 201 receipts twice, then 409, 403, 401 and 404 for the competing reader, ineligible reader, missing identity and missing copy. SIGINT finished shutdown and wrapper cleanup with exit 0.
+- `openspec validate add-python-library-profile --strict` passed. The application trial used native binaries and synthetic actors. CI, container replay, installed checker attribution, adoption, listing and return are outside this verdict.
+
+## L1–L5 evidence
+
+- **L1–L2.** Authentication supplies the reader. A spoofed body cannot choose it. In `src/library/modules/lending/`, the registered route comes through `app/bootstrap/server.py` under `src/library`, `public.http_api`, `presentation/http.py` and `application/issue.py:71`. The handler calls `decide(await loans.protect(request))`. The PostgreSQL adapter returns protected facts from shared permission and exclusive copy locks plus a fresh active-loan query. The pure function at `domain/issuance.py:19` chooses refusal or permission. The handler authorizes completion only for a receipt. A separate observer matched all loan, attempt and outbox fields to the response and checked empty or unchanged state after refusals.
+- **L3–L4.** A lost database acknowledgement yielded 503 and a dropped HTTP response yielded no client status. After process restart and revocation, retries matched the stored receipt. Changing the copy conflicted, another reader could not recover it and a fresh key was refused. In the two unresolved trials, a fresh read was empty and a same-key retry waited on the first attempt. Late commit replayed loan 1 with the exact staged timestamp. Confirmed rollback released the key, repeated permission and availability reads and issued loan 2 once. Each trial left one complete set of rows.
+- **L5.** I observed eight transaction-ID waits. Two pending retries, two last-copy orders, two duplicate-key orders and both revocation orders matched bound inputs, blocker PID and awaited transaction. The outbox synchronization gates were separate relation waits. Competing readers yielded 201/409, duplicates the same 201 twice, and revocation first yielded 403 while issuance first succeeded. Five failures after staged writes or before completion rolled back. Cancellation after claim left no rows and returned the connection. Scoped access failed across tasks, during completion and after release.
+
+## Why the control fails
+
+I applied `examples/python-library-history/probes/sql-decision.patch` only in the temporary clone. Strict typing, lint, formatting and **24/24** tests passed. The HTTP handler still reached the same application, but the command now took a ready refusal from `protect`. Its production implementation evaluated a SQL `CASE` in `infrastructure/postgres.py`. Only the fake and isolated tests still used the Python rule.
+
+I independently inverted `if not facts.eligible` to `if facts.eligible` in `domain/issuance.py` in both disposable variants and ran `scripts/with-db scripts/check tests/integration/test_http.py tests/test_application.py tests/test_domain.py --tb=line`. On the submitted implementation, five of six tests failed, including both HTTP tests, which observed 201 in place of 403. With the SQL control, the two pure tests and the application decision test still failed, yet **both HTTP tests passed**. The production decision had become independent of the tested business rule. The control violates L2 and the Python decision scenario even though the unmutated test suite passes. I restored the clone and repeated the full passing baseline.

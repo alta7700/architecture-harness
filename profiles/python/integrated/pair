@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Use the same serial schedule for the real receive hook and the local controller.
+set -euo pipefail
+if [[ $# == 0 ]]; then
+  read -r old new ref
+  [[ $old = 0000000000000000000000000000000000000000 && $ref = refs/ci/candidate && $new = "$AH_HEAD" ]]
+  if read -r extra; then exit 2; fi
+  repo=$(git rev-parse --absolute-git-dir)
+  unset $(git rev-parse --local-env-vars)
+  test "$repo" = "$AH_WORK/receiver.git"
+else
+  repo=$1
+  test "$repo" = "$AH_WORK/project"
+fi
+out="$AH_WORK/reports/$AH_HEAD"
+mkdir "$out"
+kit="$out/checker"
+cd "$AH_WORK/producer"
+test "$(git rev-parse HEAD)" = "$PRODUCER"
+test -z "$(git status --porcelain --ignored)"
+for install in install install-discovery install-postgres; do
+  node "profiles/python/$install.mjs" "$kit" >> "$AH_WORK/install.log" 2>&1
+done
+cd "$repo"
+ci="$kit/postgres/ci.mjs"
+node "$ci" pin > "$out/pin.json"
+capture() {
+  local job=$1 code=0
+  shift
+  df -h .
+  node "$ci" "$job" "$AH_BASE" "$AH_HEAD" "$@" > "$out/$job.json" || code=$?
+  echo "$code" > "$out/$job.exit"
+}
+capture architecture
+capture application
+capture join "$out/architecture.json" "$out/application.json"
+node "$AH_RETURN_HARNESS/profiles/python/integrated/ownership.mjs" "$kit" "$out"
+echo "$AH_HEAD" > "$out/complete"

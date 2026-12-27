@@ -1,21 +1,8 @@
 import { isDeepStrictEqual } from 'node:util';
 import { parse } from 'libpg-query';
-import { sqlEffects } from './sql-effects.mjs';
+import { analyzeSelect, observerScope, readerGrants } from './observer-scope.mjs';
+import { sqlEffects, sqlStatements as statements } from './sql-effects.mjs';
 
-function cleanLocations(value) {
-  if (Array.isArray(value)) return value.map(cleanLocations);
-  if (!value || typeof value !== 'object') return value;
-  return Object.fromEntries(
-    Object.entries(value)
-      .filter(([key]) => key !== 'location')
-      .map(([key, item]) => [key, cleanLocations(item)])
-  );
-}
-async function statements(sql) {
-  if (typeof sql !== 'string') throw Error('Missing fixture SQL');
-  if (!sql.trim()) return [];
-  return (await parse(sql)).stmts.map(({ stmt }) => cleanLocations(stmt));
-}
 
 const relationName = (node) => [node?.schemaname, node?.relname].join('.');
 const qualified = /^[a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*$/;
@@ -216,7 +203,9 @@ export async function verifyObservedPrivileges({
   ownership,
   schema,
   observed,
-  expectedPrivileges
+  expectedPrivileges,
+  verifiedParentLocks = [],
+  baseCommands = {}
 }) {
   if (!expectedPrivileges.length) return;
   const ids = new Set(inventory.commands.map((command) => command.owner + '.' + command.operation));
@@ -231,11 +220,16 @@ export async function verifyObservedPrivileges({
       for (const [table, query] of Object.entries(recipe.shared.observations)) {
         if (Object.hasOwn(run.before, table) && Object.hasOwn(run.after, table)) observerQueries.add(query);
       }
+      for (const [table, item] of Object.entries(recipe.shared.persistedReceipt?.census ?? {})) {
+        if (run.snapshots?.before?.census?.[table] && run.snapshots?.after?.census?.[table]) observerQueries.add(item.sql);
+      }
       if (run.mode.startsWith('conflict-') && run.trace.waited) {
         const conflict = recipe.shared.conflicts[run.table];
         if (conflict) writerQueries.add(conflict.sql);
       }
-    } else if (Number.isSafeInteger(run.before) && Number.isSafeInteger(run.after)) {
+    } else if (!Object.hasOwn(baseCommands, run.command) && Number.isSafeInteger(run.before) && Number.isSafeInteger(run.after)) {
+      // The immutable original queries already have their complete reader grants
+      // on both databases. They cannot justify additional privileges.
       observerQueries.add(recipe.observe);
     }
     if (
@@ -276,6 +270,15 @@ export async function verifyObservedPrivileges({
     const table = kind === 'column' ? name.split('.').slice(0, 2).join('.') : name;
     const column = kind === 'column' ? name.split('.').at(-1) : null;
     const scopes = role === 'probe_reader' ? observers : writes;
+    // These capabilities have separately qualified dispatch, ACL necessity,
+    // command contention and complete independent row observations.
+    if (verifiedParentLocks.some((lock) =>
+      (kind === 'column' && table === lock.table &&
+        ((role === 'probe' && privilege === 'UPDATE' && column === lock.keyColumn) ||
+         (role === 'probe_reader' && privilege === 'SELECT' && lock.columns.some((c) => c.name === column)))) ||
+      (role === 'probe_reader' && kind === 'schema' && privilege === 'USAGE' &&
+        lock.table.split('.')[0] === name)
+    )) return true;
     if (kind === 'schema') {
       const needed = new Set(scopes.flatMap((s) => [...s.tables]));
       return privilege === 'USAGE' && [...needed].some((t) => t.split('.')[0] === name);
@@ -373,32 +376,28 @@ export async function inspectFixture({
   }
   // Existing projects recorded their read-only observers before a distinct audit
   // role existed. Reconstruct only the read scope of those immutable queries.
-  const readerTables = new Set();
-  for (const recipe of Object.values(baseCommands)) {
+  const selections = [];
+  const oldSchema = readSchema(baselineSql, historyTables);
+  const schema = readSchema(candidateSql, historyTables);
+  for (const [command, recipe] of Object.entries(baseCommands)) {
     if (recipe.shared) continue;
-    const selection = await sqlEffects(recipe.observe);
-    if (
-      selection.gaps.length ||
-      selection.effects.length ||
-      !selection.reads.length ||
-      selection.reads.some((t) => !qualified.test(t))
-    )
-      throw Error('Unresolved legacy observer scope');
-    for (const table of selection.reads) readerTables.add(table);
+    const historical = await sqlEffects(recipe.observe);
+    let original;
+    for (const [catalog, sql] of [[oldSchema.catalog, baselineSql], [schema.catalog, candidateSql]]) {
+      const selection = await observerScope(recipe.observe, catalog, query => analyzeSelect(sql, query));
+      if (selection.gaps.length)
+        throw Error('Unresolved legacy observer scope for ' + command + ': ' + selection.gaps.join(', '));
+      if (original && !isDeepStrictEqual(original, selection)) throw Error('Legacy observer scope changed for ' + command);
+      original = selection;
+    }
+    selections.push({selection:original,historical:historical.gaps.length === 0});
   }
-  for (const table of readerTables) {
-    const grant =
-      'GRANT USAGE ON SCHEMA ' +
-      table.split('.')[0] +
-      ' TO probe_reader; GRANT SELECT ON ' +
-      table +
-      ' TO probe_reader';
+  for (const grant of readerGrants(selections, oldSchema.catalog)) {
     baselineSql(grant);
     candidateSql(grant);
   }
   if (baseGrants.trim()) baselineSql(baseGrants);
   const before = JSON.parse(baselineSql(aclQuery)).map(key);
-  const oldSchema = readSchema(baselineSql, historyTables);
   const query = seedQuery(oldSchema);
   const seeds = {};
   for (const [id, previous] of Object.entries(baseCommands)) {
@@ -413,7 +412,6 @@ export async function inspectFixture({
     }
     seeds[id] = expected;
   }
-  const schema = readSchema(candidateSql, historyTables);
   if (schema.sha256 !== (expectedCatalog?.sha256 ?? expectedCatalog))
     throw Error('Transaction fixture differs from the accepted business schema: ' + schema.sha256);
   candidateSql(probes.grants);

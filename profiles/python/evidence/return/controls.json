@@ -1,0 +1,58 @@
+{
+  "hidden": {
+    "blocking": [
+      "Outside planned exposure: hidden POST /loans/{loanId}/return",
+      "Outside planned exposure: hidden POST /loans/{loanId}/return"
+    ],
+    "incomplete": [
+      "normal: unsupported OpenAPI shape",
+      "preview: unsupported OpenAPI shape"
+    ]
+  },
+  "removed": {
+    "blocking": [],
+    "incomplete": [
+      "normal: unsupported OpenAPI shape",
+      "preview: unsupported OpenAPI shape"
+    ]
+  },
+  "legacy": {
+    "blocking": [
+      "Lost response guarantee copy_id",
+      "Lost response guarantee copy_id",
+      "Lost response guarantee copy_id",
+      "Lost response guarantee copy_id"
+    ],
+    "incomplete": [
+      "normal: unsupported OpenAPI shape",
+      "preview: unsupported OpenAPI shape"
+    ]
+  },
+  "stale": {
+    "changed": [
+      "index.ts",
+      "sdk.gen.ts",
+      "types.gen.ts"
+    ],
+    "compiler": 1
+  },
+  "unsafe HTTP": "rejected",
+  "wrong neighbor": "rejected",
+  "cross": {
+    "exit": 2,
+    "blocking": [],
+    "incomplete": [
+      "Conflicting revision, policy or shared execution"
+    ]
+  },
+  "permission": {
+    "exit": 2,
+    "blocking": [
+      "unpermitted access POST /loans/{loanId}/return lending READ lending.permissions"
+    ],
+    "incomplete": [
+      "('lending.permissions', 'READ')"
+    ],
+    "raw": "befb2b58e501511b4d4b06d35e6e340f9ff48249c2e2328d9bbbb0180f2fb44f"
+  }
+}

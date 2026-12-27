@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Two fresh installations on identical inputs before any changed controls.
+set -euo pipefail
+root=$1 work=$2
+source "$root/profiles/python/qualification/select"
+activate_selection
+cd "$work/app"
+b="$work/next/profiles/python/baseline"
+"$b/run" "$PWD" "$base" "$head" "$work/local"
+"$b/event" "$PWD" "$base" "$head" "$work/event"
+test "$(git -C "$work/event/receive.git" rev-parse refs/ci/candidate)" = "$head"
+"$b/status" "$base" "$head" "$work/event/reports"

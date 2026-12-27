@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Install into a new directory from a trusted Harness checkout.
+set -euo pipefail
+export PATH="/opt/homebrew/bin:$PATH"
+test "$(uname -sm)" = 'Darwin arm64'
+test "$(node -v)" = v24.18.0
+test "$(npm -v)" = 11.16.0
+command -v sandbox-exec >/dev/null
+project=${1:?independent Git directory}
+base=${2:?trusted base SHA}
+head=${3:?candidate SHA}
+out=${4:?new absolute output directory}
+: "${PRODUCER:?externally selected Harness commit}"
+[[ "$out" = /* && "$project" = /* && "$head" =~ ^[0-9a-f]{40}$ && "$base" =~ ^[0-9a-f]{40}$ ]]
+p=$(cd "$(dirname "$0")/.." && pwd)
+cd "$p/../.."
+test "$(git rev-parse HEAD)" = "$PRODUCER"
+test -z "$(git status --porcelain)"
+mkdir "$out"
+kit="$out/checker"
+node "$p/install.mjs" "$kit"
+node "$p/install-discovery.mjs" "$kit"
+node "$p/install-postgres.mjs" "$kit"
+cd "$project"
+ci="$kit/postgres/ci.mjs"
+node "$ci" pin > "$out/pin.json"
+run_job() {
+  local code=0
+  node "$ci" "$1" "$base" "$head" > "$out/$1.json" || code=$?
+  printf '%s\n' "$code" > "$out/$1.exit"
+}
+run_job architecture &
+worker=$!
+run_job application
+wait "$worker"
+code=0
+node "$ci" join "$base" "$head" "$out/architecture.json" "$out/application.json" > "$out/join.json" || code=$?
+printf '%s\n' "$code" > "$out/join.exit"
+exit "$code"

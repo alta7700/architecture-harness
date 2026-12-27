@@ -4,6 +4,8 @@ Give your agent the first user outcome and a directory for the project. Start he
 
 Put the reviewed revision of this guide in the new project's `AGENTS.md` at the brief checkpoint. Use a permanent link of the form `https://github.com/alta7700/architecture-harness/blob/<full-kit-commit>/profiles/greenfield/start/README.md`. Point the next agent to the project brief, its real settings and its current OpenSpec change as they become available. An agent joining the project can then recover the decisions from the checkout.
 
+Projects with a separately mounted multi-page React admin can adopt the [React navigation contract](../navigation/README.md) and its browser verification.
+
 ## Before code
 
 1. Run `git init -b dev` in the empty directory. Record the one-sentence user outcome in `architecture/brief.md` and commit it. An unborn branch has no revision to inspect. Running discovery on a brief-only commit returns 2 because the workspace evidence is missing.

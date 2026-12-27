@@ -1,0 +1,443 @@
+diff --git a/AGENTS.md b/AGENTS.md
+index 1acc9b9c1ecf87708a41d6a6d07c32b940f2d9b8..293419e24bd2ec18bfc2bb308fc4e150f160b69b 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -1 +1 @@
+-# Continue the synthetic library on dev
++# Continue the synthetic library
+@@ -7 +7 @@ Read the [independent review](architecture/reviews/first-loan.md) and [delegated
+-## Stage 1 scope
++## Established design
+@@ -15 +15 @@ Use Architecture Harness change `add-python-library-profile` at `deba49d439b592a
+-## Evidence still missing
++## Adopted baseline and new changes
+@@ -17 +17 @@ Use Architecture Harness change `add-python-library-profile` at `deba49d439b592a
+-The starter's TypeScript workflow cannot qualify Python. The service has no adopted settings or local OpenSpec change. Never fill gaps using example bindings. Link real settings and the project change here when available. Readiness remains incomplete until the installed Python profile can verify the service and the owner separately adopts independently reviewed settings in stage 5.
++Start from the [adoption record](.architecture/adoption.json) at `a86c8b0d30cea5c32fb3f8844fcd31b238781f27`. Check its external authorization in the separate Harness history. Read the [review](architecture/reviews/baseline.json), [project](.architecture/project.json), [intent](.architecture/intent.json), [bindings](.architecture/bindings.json) and [pin](.architecture/runner.json). The adoption covers issuance and authenticated active-loan listing. Retain both migrations, warning budgets, installed checks and real client coverage. Consult the Harness design above in full and the stage 5 adoption replay in `examples/python-library-history/adopted.md`.
+@@ -19,3 +19 @@ The starter's TypeScript workflow cannot qualify Python. The service has no adop
+-## Stage 5 review
+-
+-The baseline adds the display query described in Later and the approved Harness design, sections 1, 2 and 5. Keep the two operations separate from adoption. The exact Harness producer and generated project settings require independent review and a separate decision. No local OpenSpec change is initialized.
++Use OpenSpec 2.2.0 locally in English. Branch from dev for a feature. Run `openspec list --json` to locate its project change. Follow APR-01 under Manual Approval. Require an independent design verdict and an explicit reasoned decision on the exact revision and affected obligations before Apply. Reopen material changes or uncertain equivalence. A candidate cannot revise protected settings, grant probe permissions or adopt a checker. Require separate review and decision on proposed replacements. Preserve implementation evidence, independent conformance review and acceptance before model sync and archive.
+diff --git a/README.md b/README.md
+index 1afec22f2044b0edafed72494ba69fc53e76cf09..87b9f9ff8dca445c5a0dbbb26f1f2d03e8e16a59 100644
+--- a/README.md
++++ b/README.md
+@@ -33 +33 @@ curl -i http://127.0.0.1:8080/loans -H 'Authorization: Bearer sample-a' \
+-Stop the server with Ctrl-C to release the port and let the wrapper remove its private cluster. The HTTP test client is the only consumer. There is no production authentication or event delivery. Each command and its recovery use the same local transaction policy. The complete independent suite runs with `scripts/with-db scripts/check -s`. Run serially. Each integration test resets only this wrapper's database and loads the same seed. No Harness installation or settings are required. Adoption and return remain outside this slice.
++Stop the server with Ctrl-C to release the port and let the wrapper remove its private cluster. The standalone suite uses an HTTP test client. The adopted checker also exercises a generated TypeScript client. There is no production authentication or event delivery. Each command and its recovery use the same local transaction policy. The complete independent suite runs with `scripts/with-db scripts/check -s`. Run serially. Each integration test resets only this wrapper's database and loads the same seed. No Harness installation or settings are required. For the adopted verification workflow and local OpenSpec setup see [AGENTS.md](AGENTS.md#adopted-baseline-and-new-changes).
+diff --git a/architecture/proposals/return-loan/README.md b/architecture/proposals/return-loan/README.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..8ed50d1971dd418b48714202037d4011cb11b16f
+--- /dev/null
++++ b/architecture/proposals/return-loan/README.md
+@@ -0,0 +1,19 @@
++# APR-01 · return checkpoint P2
++
++**Proposed only.** Review this commit as a whole, including the [intent delta](intent.json). Keep its SHA with the independent verdict and reasoned decision. Neither this directory nor a green baseline run grants authority.
++
++P2 supersedes the unapproved P1 draft at `c194a159889b01ae9326a940b7f80b6fabceb149`. Review D1 revision 2 including R1, V2 and task 3.3 on adjacent large IDs. The access delta is byte-identical. No old numeric contract changes.
++
++The direct parent is project proposal `267543fc08bf28bec72ac5c33c8fb756006cd487`. All planning selectors below refer to that revision under `openspec/changes/return-loan/`. Use those Git objects even after archive. The proposal starts on infrastructure `7ec2b2f5a73e1012c53874cf19d51f04da07c6e1`, a direct child of the adopted project `a86c8b0d30cea5c32fb3f8844fcd31b238781f27`. The external authorization for initialization is in Harness `297f441b845693a4253cbcb2d8969c48e39a2f35`, change `add-python-library-profile`, decisions 05-project-base and 05-adoption.
++
++| Decision part | Exact selector |
++| --- | --- |
++| Purpose, exclusions, affected capabilities | [Proposal](../../../openspec/changes/return-loan/proposal.md) in full |
++| Public operation, response, refusal and recovery | [Loan return](../../../openspec/changes/return-loan/specs/loan-return/spec.md) R1–R4 including every scenario and design D1.1 |
++| Owner and atomic access | P2 intent JSON pointer `/return` in full and [design](../../../openspec/changes/return-loan/design.md) D1.2 including lock, row, column, completion and replay restrictions |
++| Evidence and probe permissions | D1.3, [verification](../../../openspec/changes/return-loan/specs/return-verification/spec.md) V1–V4 including every scenario and [tasks](../../../openspec/changes/return-loan/tasks.md) groups 1–4 and follow-up |
++| Proposed protected transition and limits | D1.4, design goals, risks and migration plan |
++
++The controller must take P2 from the externally authorized revision. A later working copy cannot supply it. Compose only the new member with the adopted intent and reject any collision or modification. READ includes only the locks specified in D1.2. The update permissions cover completion of the new claim and closure of the targeted loan only. Independent fixture controls have no bearing on command grants.
++
++The decision sought here permits work under the selected obligations, including preparing isolated successor probes. It grants no adoption of new settings or runner. Preserve every adopted file at the selected base. Before trusting the successor, require an independently reviewed decision on a separately versioned transition from that base. Bind its exact project and producer revisions, implementation tree, proposal and approval, inherited policy, generated delta, checker and client digests. Use a separate trusted transition record for cross-revision qualification so the implementation does not need to contain its own future review. Reject arbitrary candidate overrides. Keep historical inputs reconstructible after acceptance.
+diff --git a/architecture/proposals/return-loan/intent.json b/architecture/proposals/return-loan/intent.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..98f7cada4bf421f6dcee0e78f47e0be08539e604
+--- /dev/null
++++ b/architecture/proposals/return-loan/intent.json
+@@ -0,0 +1,13 @@
++{
++  "return": {
++    "operation": "POST /loans/{loanId}/return",
++    "owner": "lending",
++    "access": {
++      "lending.attempts": ["INSERT", "READ", "UPDATE"],
++      "lending.loans": ["READ", "UPDATE"],
++      "lending.copies": ["READ"],
++      "lending.outbox": ["INSERT"]
++    },
++    "obligations": ["R1", "R2", "R3", "R4", "V1", "V2", "V3", "V4"]
++  }
++}
+diff --git a/openspec/changes/archive/.gitkeep b/openspec/changes/archive/.gitkeep
+new file mode 100644
+index 0000000000000000000000000000000000000000..e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+diff --git a/openspec/changes/return-loan/.openspec.yaml b/openspec/changes/return-loan/.openspec.yaml
+new file mode 100644
+index 0000000000000000000000000000000000000000..940e21e58d42e042c941faaca6bdcef6d79fb9ff
+--- /dev/null
++++ b/openspec/changes/return-loan/.openspec.yaml
+@@ -0,0 +1,2 @@
++schema: spec-driven
++created: 2026-12-27
+diff --git a/openspec/changes/return-loan/design.md b/openspec/changes/return-loan/design.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..9826cc111488cbf30ec802fe3c61b023ef98cb3c
+--- /dev/null
++++ b/openspec/changes/return-loan/design.md
+@@ -0,0 +1,58 @@
++# D1 revision 2 · Borrower return
++
++## Context
++
++[Proposal](proposal.md) · [R1–R4](specs/loan-return/spec.md) · [V1–V4](specs/return-verification/spec.md)
++
++The [first decision](../../../architecture/decisions/first-loan.md) and [adoption](../../../.architecture/adoption.json) protect issuance and listing at `a86c8b0d30cea5c32fb3f8844fcd31b238781f27`. The infrastructure parent is `7ec2b2f5a73e1012c53874cf19d51f04da07c6e1`. Apply Harness `deba49d439b592a3b0f430fac6e9869105495e49`, change `add-python-library-profile`, design §§1–6, all three deltas and tasks 6.1–6.6. That authorization leaves this feature undecided.
++
++## Goals / Non-Goals
++
++Release a copy synchronously for the next borrower. Keep the [L1–L5 guarantees](../../../architecture/brief.md), the accepted read isolation and the existing shared callback Unit of Work. No eligibility check on return, new owner, foreign access, reservation, message delivery, second transaction or schema change.
++
++## Decisions
++
++### D1.1 · Boundary and receipt
++
++Use the same synthetic authentication and explicit public composition in both configurations. Accept only the verified actor. The path uses ASCII digits. Treat the key as a single header value after HTTP whitespace handling. Validate at the boundary after authentication. Publish the success and all R1–R3 errors, including their detail values. Supply no request body schema. A supplied reader cannot bind authority. Keep existing operations, schemas and callers intact.
++
++Use the immutable completed attempt as the entire receipt source. A decimal string for the new receipt ID round-trips a bigint through TypeScript. Preserve the old numeric contracts and treat unsafe numeric conversions in old callers as unresolved. Never round an identifier to build a return request. Reporting a return timestamp would require another source on replay or new storage. The event and attempt retain the original issuance timestamp. The closure time belongs only to the loan.
++
++**Supported caller path.** The return SDK path parameter and receipt ID are strings. Validate an original canonical decimal string against the signed 64-bit maximum without passing through Number. For a JavaScript number from the existing issuance or listing SDK, require both `Number.isSafeInteger(value)` and `value > 0` before converting it to decimal. Otherwise stop locally before HTTP and require an independent exact decimal source. Neither stringifying the rounded number nor converting it to BigInt recovers lost digits. The old SDK offers no such exact source outside the safe range. Full round-trip support there remains open. Changing either old contract requires a new decision.
++
++Use independent decimal fixture values for large IDs. Test both old numeric sources at the caller boundary and the exact string path against a real server. Observe outgoing requests, the route ID, returned string and persisted effects. Two neighboring loans must belong to the same borrower so that authorization cannot hide a wrong target. Preserve gaps for unsafe old numeric results. A separate exact-string trial cannot clear them.
++
++### D1.2 · Authority and order
++
++The proposed machine input is the incremental return intent in the separate checkpoint. Interpret its seven operation effects as the following narrow permissions. Database grants shared by other commands cannot expand them.
++
++1. After R1, enter one existing Lending READ COMMITTED callback on one pooled connection. Claim only the authenticated reader's `return` key with a unique insert ignoring only that key conflict. Never inspect the requested loan before resolving the claim. On a confirmed zero insert, separately lock the matching attempt for update. Require matching reader, operation, key and a complete durable result. Missing or inconsistent evidence is unconfirmed. Compare the loan ID before constructing any receipt. A different ID yields R3 conflict without target lookup. Replay a match without reconsidering mutable state.
++2. The [original schema](../../../db/migrations/202612260001_lending.sql) requires a non-null copy even at claim time. Use empty text solely as an uncommitted placeholder with both loan ID and issuance time null. The null pair marks incompleteness. Never infer state from the text or commit a placeholder claim. A preliminary target lookup could leak information or return 404 instead of key conflict. A nullable copy would require a separately authorized migration.
++3. For a new claim, read only the specified borrower's loan to locate its copy. Absence covers foreign and missing alike. Protect that exact copy for update through settlement, as issuance does. In a fresh statement after acquiring the lock recheck ID, reader, copy, original issuance facts and activity. A pre-wait snapshot cannot decide closure. Never substitute the latest loan for that copy. An inconsistent protected identity cannot authorize a write.
++4. Lending's pure decision uses protected ownership and the existing activity predicate. A closed match yields R2 conflict. The application coordinates narrow ports and chooses completion. Storage only maps facts and enforces guarded writes. Set only the matched active loan's return time once, from a trusted UTC clock after protection. Complete only this pending claim with the real copy, loan ID and original issuance time. Insert only its `LoanReturned` event with the same reader, operation, key and loan identity. Require one affected row at each step and the original composite references. No read back from outbox. No permission or Catalog access, changes to copies, other attempts, issuance records or other loans.
++5. Expire ports at callback settlement before the completion decision. Only a verified receipt permits commit. Shared infrastructure handles commit, rollback, cancellation, release and disposal of unusable connections. Roll back refusals, incomplete work and pre-commit exceptions. Confirm commit before 200. Follow R3 on uncertainty, including missing evidence on conflict. No empty snapshot proves rollback. The outbox guarantees persistence only.
++
++### D1.3 · Independent proof
++
++Use pure decisions, fake ports and a real HTTP server against PostgreSQL 18. Independently trace the production invocation. Protect the old ineligible-before-missing rule, missing-before-unavailable for eligible borrowers and success replay before any of these checks. A new issue after return must use a fresh or genuinely reusable key. An old successful key always recovers the old result. Verify same-key changed copy conflict even after closure. Keep the partial unique active-copy index. Prove R4 both ways with separate sessions and real blockers on the unique attempt or copy, including when a refusing issue holds the copy first.
++
++In disposable synthetic runs allow the trusted controller to seed and reset fixtures, coordinate waits, change eligibility, interpose transport and fault barriers, and read independent server logs, locks and fresh scoped snapshots. Preserve witness read-only access and application insert-only outbox access. No extra application grants or live services. Distinguish fixture, observer and application traffic. Reconcile dispatch, bound values, actor, attempt, task, site, session, transaction, response, exact before/after rows and event references, including rollback. Show that no mutable check or new effect precedes recovery. Track SQL counts, transactions, waits and external calls without a new timing threshold.
++
++### D1.4 · Protected transition
++
++Producer `021c44eaeda768ea44242cc027516cf0379c2215` remains the mandatory two-operation reference. Its policy reads adopted intent from the selected base. Its contract check restricts schema changes, its callers and command trials do not exercise return, and its join checks exact generated bindings. Its comparison requires equal plans apart from execution, including revision inputs. Replacing the base with candidate settings or erasing revision fields would compromise the proof.
++
++Request permission to prepare an additive, separately pinned successor and isolated qualification trials after Apply. The trusted controller must select the adopted base, exact reviewed proposal and independently recorded approval from outside the candidate. Verify ancestry, digests and decision scope before composing the accepted inputs with just the approved return delta. Preserve the existing service → settings → pin → review → adoption chain, migrations, locked tools, budgets, empty context edges and all old checks. Reject candidate policy edits. Without the exact subsequent transition decision, trials remain unadopted and cannot establish readiness.
++
++Generate proposed bindings from committed sources, both registrations and exports, direct and typed HTTP, parsed possibilities on the migrated catalog and reconciled execution. Include generated client hashes, locations and participants with origins. Keep expected behavior and permitted access from the decision independent. Check the exact operation-specific set, including unexecuted alternatives, lock and write scopes and unexpected observed reads. Treat unresolved coverage as incomplete. Never regenerate thresholds from candidate complexity.
++
++## Risks / Trade-offs
++
++- A successful race can conceal serial requests. Require both directions with the exact blocking row or key, waiting statement, parameters and transaction identities. Reject unrelated waits.
++- Shared table grants exceed one command's intent. Prove operation-specific access independently, including a negative permission read. No candidate-generated permission expansion.
++- Distinct revisions can conceal changed behavior. Validate each job and join against its own immutable inputs first. Allow only independently reviewed record-only differences for equivalence. Verify identical source, fixtures, obligations, tool and policy inputs and authenticate the ancestry and exact diff. Preserve all original reports, raw hashes and run IDs. Bind generated values to their own rows, compare business clocks literally and compare stable facts per attempt. Missing or ambiguous evidence blocks.
++- Reopen independent review and approval for material changes or uncertain equivalence. Only a recorded independent comparison of the exact editorial diff can retain approval for edited obligations.
++
++## Migration Plan
++
++After feature approval, keep implementation, proposed generated settings, proposed runner pin, review, decision, evidence and verdict independently identifiable. Require separate review and explicit decision on the exact successor producer, worker and probe plan, client schema, SDK hashes and caller, generated intent composition, bindings, project digest and adoption chain before trusting any new baseline. Exercise both old and new checks on the accepted base and both jobs plus join on each feature revision under the authorized transition. Retain the old chain and its replay. Reject drift in either direction. Discard unaccepted trial environments on failure. Never undo durable loans or rewrite migration history. Feature acceptance, model sync and archive follow independent conformance review.
+diff --git a/openspec/changes/return-loan/proposal.md b/openspec/changes/return-loan/proposal.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..d861fbf23c984ed5123c119ab60edaec6df6cfd3
+--- /dev/null
++++ b/openspec/changes/return-loan/proposal.md
+@@ -0,0 +1,29 @@
++# Return a borrowed copy
++
++## Why
++
++A reader can borrow the last copy and see it on their list. They need to release it for the next reader and recover proof of return if the reply is lost.
++
++## What Changes
++
++- Add one borrower-only command, `POST /loans/{loanId}/return`. Close the specified active loan once, complete a durable return attempt and persist one event before reporting success.
++- Keep a stranger from discovering whether a loan exists. Separate a retry of a committed request from a new attempt against a closed loan. Preserve the original issuance result even after another borrower takes the copy.
++- Preserve the exact loan ID through the return caller. Refuse unsafe numeric input locally. Existing issuance and listing clients cannot supply every bigint exactly.
++- Exercise the existing snapshot guarantee over HTTP during return. Qualify the added operation through a separately reviewed extension of the installed checks and typed consumer.
++
++## Capabilities
++
++### New Capabilities
++
++- `loan-return` covers the borrower contract, closure, retries, overlap and interaction with issuance and listing.
++- `return-verification` covers the project-specific evidence and authority needed to qualify that command.
++
++### Modified Capabilities
++
++None. This is the first local OpenSpec change. The accepted issuance and listing guarantees remain in force.
++
++## Impact
++
++Lending owns the command. Reuse its transaction boundary and the two existing migrations. No new schema, borrowing condition, Catalog call, relay, dependency, deployment or policy exception. The current checker cannot admit a third operation. Changing only application code would leave readiness incomplete.
++
++**Decision requested under APR-01.** Review the [design](design.md), [public and atomic guarantees](specs/loan-return/spec.md), [verification obligations](specs/return-verification/spec.md) and [tasks](tasks.md) together with the separately versioned access proposal. Decide whether to permit implementation and preparation of the protected transition described in the design. The transition itself and feature acceptance need later decisions. No Apply pending independent review and explicit approval of the complete checkpoint.
+diff --git a/openspec/changes/return-loan/specs/loan-return/spec.md b/openspec/changes/return-loan/specs/loan-return/spec.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..aef43d0dd552ced7bb7c5d06b391d7bba3bea722
+--- /dev/null
++++ b/openspec/changes/return-loan/specs/loan-return/spec.md
+@@ -0,0 +1,105 @@
++# Loan return
++
++## Purpose
++
++Let the borrower close one loan and recover the same proof of return without revealing another reader's history.
++
++## ADDED Requirements
++
++### Requirement: R1 Authenticate and bind the command
++
++Lending SHALL expose POST /loans/{loanId}/return in normal and preview. Use the existing Authorization bearer credential, a required Idempotency-Key header (one opaque case-sensitive value of 1–100 characters) and a canonical positive decimal loanId in the signed 64-bit range. No body is required. Ignore body and query fields. All defined HTTP responses use application/json. Error bodies contain only a string detail. Refusals SHALL leave no durable changes or receipt.
++
++#### Scenario: Authentication takes precedence
++
++- **WHEN** the credential is absent or invalid, even with a missing key or a supplied reader
++- **THEN** respond 401 with detail `unauthenticated` before attempting the command.
++
++#### Scenario: Invalid command
++
++- **WHEN** the reader is authenticated but the key is absent, duplicated, empty or too long, or the path segment has a sign, leading zero, non-digit, zero value or overflow
++- **THEN** respond 422 with detail `invalid_request` before claiming a key.
++
++#### Scenario: The requested loan is outside the caller's history
++
++- **WHEN** another reader uses the borrower's key for that loan for the first time in their own return scope, both before and after closure, or requests a missing ID with an unused key
++- **THEN** return indistinguishable 404 responses with detail `missing`, identical body bytes and equivalent public headers, even with a spoofed reader
++- **AND** the caller can reuse the refused key for their own active loan.
++
++#### Scenario: A caller starts from an existing numeric loan ID
++
++- **WHEN** the typed return caller receives a JavaScript number from issuance or listing
++- **THEN** it SHALL send a decimal ID only for a positive Number.isSafeInteger value and otherwise send no request, requiring the original exact decimal string
++- **AND** an exact valid string must reach the route and be echoed on success without numeric conversion or changes to neighboring loans.
++
++### Requirement: R2 Close once and retain the outcome
++
++For a new authorized return Lending SHALL atomically close the borrower's active loan, complete one return attempt and persist one LoanReturned event. Only confirmed success yields 200. Its exact JSON object contains four strings, `operation` equal to `return`, `loan_id` in canonical decimal, `reader` and `copy_id`, from that durable attempt. The service SHALL preserve every issuance receipt and event.
++
++#### Scenario: Borrowing permission was revoked
++
++- **WHEN** the authenticated borrower returns an active loan after losing permission to borrow
++- **THEN** the return succeeds with 200 and exactly one matching closure, successful attempt and event, with no other changes.
++
++#### Scenario: A different key targets a closed loan
++
++- **WHEN** the borrower supplies a fresh key after closure
++- **THEN** return 409 with detail `already_returned` and leave that key reusable.
++
++#### Scenario: A staged effect fails
++
++- **WHEN** a fault or cancellation interrupts work after any staged write or before commit
++- **THEN** no success escapes and confirmed rollback leaves the original active loan, earlier records and reusable key intact.
++
++### Requirement: R3 Recover by reader, operation, key and loan
++
++A successful return SHALL bind the key to one loan ID within that authenticated reader's return operation. Replay SHALL precede mutable checks. No reader or operation can recover another's result. Unconfirmed database completion with HTTP available SHALL yield 503 with detail `unconfirmed` and no receipt.
++
++#### Scenario: Replay survives reissue
++
++- **WHEN** the same textual key is used for issuance and return, another reader borrows the released copy, the service restarts and the first reader retries both original inputs after losing borrowing rights
++- **THEN** issuance yields the original 201 and return yields the original 200, each with its own unchanged receipt
++- **AND** neither replay nor a fresh-key return of the old loan (409) affects the new loan.
++
++#### Scenario: Changed input after success
++
++- **WHEN** a successful return key is used for a different valid loan ID, including an owned active, foreign or absent loan
++- **THEN** return 409 with detail `key_conflict` without looking up the new target or disclosing a receipt.
++
++#### Scenario: A reply is lost
++
++- **WHEN** the database commit acknowledgement is lost with HTTP live, or only the HTTP reply is lost after confirmed commit
++- **THEN** the first caller receives 503 unconfirmed or no status respectively
++- **AND** after restart a same-key retry recovers the original 200 with no additional effect.
++
++#### Scenario: The original transaction is still pending
++
++- **WHEN** a return receives 503, an independent read sees no return attempt and a retry overlaps the unresolved attempt
++- **THEN** wait on that exact key or report 503 unconfirmed on timeout without starting a second effect
++- **AND** a late commit permits only replay, while definitive rollback frees the key and requires a fresh decision that succeeds once if the loan remains the borrower's active loan.
++
++### Requirement: R4 Serialize competing commands and preserve the listing snapshot
++
++Every active-loan change SHALL serialize on the same copy. Each return race on one active loan SHALL produce exactly one closure, one successful return attempt and one return event. A single authenticated listing SHALL keep page and total on the same snapshot.
++
++#### Scenario: Identical returns overlap
++
++- **WHEN** two sessions return the same loan with the same key in either acquisition order
++- **THEN** both receive 200 with the identical receipt after the winner commits.
++
++#### Scenario: Different keys overlap
++
++- **WHEN** two sessions return the same loan with different keys in either acquisition order
++- **THEN** the holder receives 200 and the other receives 409 already_returned after the holder commits, without a losing attempt, event or receipt.
++
++#### Scenario: A new eligible borrower competes with return
++
++- **WHEN** issuance for that copy protects it first while still on loan
++- **THEN** issuance yields 409 unavailable and rolls back its claim, return succeeds and retrying issuance with that key can succeed once
++- **AND** in the reverse order a committed return lets the waiting issuance see availability and yield 201 for a distinct loan.
++
++#### Scenario: A return commits during a list request
++
++- **WHEN** an HTTP return commits between page and count for that borrower
++- **THEN** the in-flight request includes the loan in its original page and total and a later request excludes it from both
++- **AND** other readers' lists stay isolated, reads have no effects and missing titles affect only labels.
+diff --git a/openspec/changes/return-loan/specs/return-verification/spec.md b/openspec/changes/return-loan/specs/return-verification/spec.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..cf3ef91ca62e192fb2bc91812f1450e243b1d7fc
+--- /dev/null
++++ b/openspec/changes/return-loan/specs/return-verification/spec.md
+@@ -0,0 +1,69 @@
++# Return verification
++
++## Purpose
++
++Give reviewers independent evidence of the borrower decision and its cost while keeping control of permissions outside the candidate.
++
++## ADDED Requirements
++
++### Requirement: V1 Bound authority before implementation
++
++Before Apply the project SHALL require independent review and an explicit reasoned maintainer decision covering the exact design, operation, owner, access, contract, proof obligations and proposed probe transition. The candidate SHALL have no authority to change approved inputs.
++
++#### Scenario: Only intent exists
++
++- **WHEN** the reviewer evaluates the proposal
++- **THEN** the gate can identify all prospective obligations without future code locations, SQL or observations
++- **AND** absent review, absent decision, changed material obligations or uncertain equivalence hold Apply.
++
++#### Scenario: A new observed read appears harmless
++
++- **WHEN** the return path reads borrowing permissions or the branch adds that access to its own settings
++- **THEN** verification rejects the extra access or unauthorized change even if responses match and no additional rows change
++- **AND** an unresolved mandatory path leaves verification incomplete and preserves any proved violation.
++
++### Requirement: V2 Prove the actual path and commit
++
++Verification SHALL derive source, composition, registration, schema, client, possible effects and executed participants independently of the proposed permissions. It SHALL reconcile each attempt, including aborted work, with independent database records and HTTP outcomes. Independent review SHALL trace the production domain decision through real invocation.
++
++#### Scenario: An implementation appears to work
++
++- **WHEN** a candidate exposes the command
++- **THEN** both configurations require matching registration, publication, direct HTTP and real typed caller evidence, regeneration, freshness and compatibility with existing promises
++- **AND** a hidden operation, stale client, changed unused guarantee or decision displaced into storage blocks acceptance.
++
++#### Scenario: Two exact IDs become one JavaScript number
++
++- **WHEN** the real caller is tested with 9007199254740991, 9007199254740992 and 9007199254740993 from each numeric source, the latter two coinciding as numbers
++- **THEN** prove the first targets exactly its own loan and both unsafe cases produce zero return requests and zero changes
++- **AND** in separate reset trials pass each exact string and verify its wire path, receipt, closure, attempt and event against independent original IDs. Other loans of that same borrower and their records must remain unchanged.
++
++#### Scenario: Session evidence is incomplete
++
++- **WHEN** a contention trial lacks either order or proves only scheduling or an unrelated wait
++- **THEN** coverage remains incomplete even when final rows look right
++- **AND** proved duplicate effects, wrong receipts or escaped work remain visible.
++
++### Requirement: V3 Retain and compare independent runs
++
++The installed checks SHALL preserve the input revisions, trees, policy, tools, execution identities, raw evidence and digests of each run. Compare only verified associations. Both jobs SHALL use identical authorized inputs for a candidate and independent executions before join. Missing mandatory evidence exits 2 even with findings. Complete evidence exits 1 for a violation and 0 for conformance.
++
++#### Scenario: A verdict follows implementation
++
++- **WHEN** an unchanged scenario has reproduced twice and the verdict revision adds only reviewed evidence or review records to the implementation
++- **THEN** validate each execution against its own tree and the same approved obligations before comparing stable outcomes
++- **AND** retain both originals and the exact revision diff. Substituting one report into the other job's join fails.
++
++#### Scenario: Totals disguise an invalid outcome
++
++- **WHEN** separate variants add a second event, swap two attempts' receipts, change a timestamp or participant, or omit a required observation
++- **THEN** every variant fails, including swaps that preserve aggregate counts.
++
++### Requirement: V4 Account for author effort
++
++The reviewer SHALL be able to distinguish new decisions and synthetic fixtures from derived facts, unresolved items and required manual duplication.
++
++#### Scenario: A developer has to copy a derived fact
++
++- **WHEN** the workflow requires retyping a discovered route, path, SQL site or runtime identity in a second maintained inventory
++- **THEN** qualification fails until derivation replaces that step, discovery reruns and the audit reports counts and locations in every category.
+diff --git a/openspec/changes/return-loan/tasks.md b/openspec/changes/return-loan/tasks.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..934b23abe7228d2ecb5810da485b5f7b1122edd3
+--- /dev/null
++++ b/openspec/changes/return-loan/tasks.md
+@@ -0,0 +1,32 @@
++# Tasks
++
++Before Apply require V1 for the exact checkpoint, including D1.1–D1.4, R1–R4, V1–V4, the access delta and the proposed transition. Keep the independent review and reasoned decision separate from this plan.
++
++## 1. Implement the borrower decision and boundary
++
++- [ ] 1.1 Implement the pure decision and application orchestration. Exercise the production decision without site packages and with fake ports. Check borrower, closed state, key precedence, missing conflict record, mismatch without target lookup and completion choices.
++- [ ] 1.2 Bind narrow Lending ports through the shared callback UoW and expose R1–R3. Document and exercise the exact public request and response shapes over HTTP, including authentication precedence, invalid input, spoofing, matching foreign and missing failures on either side of closure, fresh and reused keys, different IDs and operation isolation. Verify unchanged rows after each refusal and successful reuse.
++- [ ] 1.3 Document and run the locked application suite with strict mypy, Ruff lint and format, runtime and integration checks. Recheck the original refusal priority, both migrations, eligibility loss, changed-copy conflict and both original receipts after restart and reissue. Verify the replacement loan stays untouched.
++
++## 2. Prove the transaction and read boundary
++
++- [ ] 2.1 Add PostgreSQL fault, cancellation, scope expiry, cleanup and recovery trials with repeat instructions. Interrupt after each write and before completion. Prove rollback, lost database acknowledgement, lost HTTP reply, late commit and eventual rollback with blocked retry, independent durable rows and no stranded claim.
++- [ ] 2.2 Exercise both proven acquisition orders for identical return keys, distinct return keys and issue against return. Document how to inspect blocker, row, binds, transaction and outcomes. Verify R4 and the exact multiplicity and association of loans, attempts and events.
++- [ ] 2.3 Reproduce the page/count interleaving with real HTTP return and listing. Check the original and later snapshots, other reader, title outage, activity boundary and read-only effects. Document the replay and commit the complete implementation separately.
++
++## 3. Qualify the proposed transition without self-adoption
++
++- [ ] 3.1 Coordinate a separately versioned checker proposal under D1.4. Replay the accepted kit and base, reproduce the old operations under the successor and document the exact compatibility diff. Require isolated trial reports to remain unadopted pending a decision.
++- [ ] 3.2 Derive the proposed bindings and client from the implementation. Check both variants, supported and hidden routes, old and new callers, stale SDK and a removed guarantee. Compare source and executed access to approved intent. Reject a permission read, a candidate grant, unrelated contention and an omitted order. Retain gaps and findings.
++- [ ] 3.3 Document the old SDK range limit and exercise V2 with the real client and independent decimal fixtures 9007199254740991, 9007199254740992 and 9007199254740993. Prove zero HTTP for both unsafe numbers from issuance and listing, zero, negative and fractional inputs. Check safe and exact string requests against wire and fresh rows, including both same-borrower neighbors and no changes to the wrong loan.
++- [ ] 3.4 Present the generated settings, client and checker pin as separate review inputs. Verify their ancestry and digests. Obtain independent review and an explicit decision on those exact protected inputs before relying on the transition. Demonstrate the adopted parent still replays.
++
++## 4. Verify implementation and verdict
++
++- [ ] 4.1 Execute both installed jobs and join locally and in isolated Git CI on the implementation. Repeat identical seeded runs twice before changed variants. Preserve raw captures. Reject a second event, exchanged receipts and all V3 controls. Document exits and per-attempt comparisons.
++- [ ] 4.2 Audit each authoring step and diff under V4. Record counts, sources and destinations for decisions, fixtures, generated facts, manual duplicates and unresolved facts. Remove mandatory re-entry, rerun discovery and reconcile results.
++- [ ] 4.3 Provide independent review with approved obligations, exact implementation diff, commands, versions, raw evidence and warnings. Record the verdict separately. Rerun jobs and join on that revision, verify the exact record-only diff and compare both original runs under V3. Reject substituted reports and missing evidence.
++
++## Workflow follow-up
++
++- Obtain separate feature acceptance on the reviewed evidence. Synchronize the model and decision links, archive the change and verify strict validation and links after relocation. Keep stage acceptance separate.
+diff --git a/openspec/config.yaml b/openspec/config.yaml
+new file mode 100644
+index 0000000000000000000000000000000000000000..ba02dca971b82ebcffcde117f80d595079ec2886
+--- /dev/null
++++ b/openspec/config.yaml
+@@ -0,0 +1,28 @@
++schema: spec-driven
++
++context: |
++  Language: English
++  All artifacts must be written in English.
++  Keep OpenSpec structural headings and SHALL/MUST keywords in English.
++
++# Per-artifact rules (optional)
++# Add custom rules for specific artifacts.
++# Example:
++#   rules:
++#     proposal:
++#       - Keep proposals under 500 words
++#       - Always state what is out of scope
++#     tasks:
++#       - Break tasks into chunks of max 2 hours
++
++# Per-operation guidance (optional)
++# Add advisory guidance for how apply and archive work should be conducted.
++# This is separate from artifact rules above.
++# Example:
++#   operations:
++#     apply:
++#       guidance:
++#         - Keep test summaries concise
++#     archive:
++#       guidance:
++#         - Summarize the archive outcome before finishing
+diff --git a/openspec/specs/.gitkeep b/openspec/specs/.gitkeep
+new file mode 100644
+index 0000000000000000000000000000000000000000..e69de29bb2d1d6434b8b29ae775ad8c2e48c5391

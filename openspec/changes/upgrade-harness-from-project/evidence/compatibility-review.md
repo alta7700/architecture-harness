@@ -1,0 +1,11 @@
+# Independent review of the proposed amendment
+
+The independent reviewer recommends approval of UPG-01, UPG-02 and UPG-03 v2 at `0f9b053ffaceced3218fb451083ae035625ef399`. This verdict concerns the proposed contract. [Decision text at the reviewed revision](https://github.com/alta7700/architecture-harness/blob/0f9b053ffaceced3218fb451083ae035625ef399/openspec/changes/upgrade-harness-from-project/compatibility-decision.md)
+
+Using Node 24.18.0, the reviewer repeated the 0/2/2 workflow control and the four SQL observer controls. The installed 0.3.0 analyzer modules matched the release producer. The original source reconstructs observer read scopes even for a D/D baseline. The independent check confirmed that a boolean aggregate or CTE in this set blocks reconstruction. The ordinary count control reached the reader grant. The 0.3.1 acceptance rehearsal must exercise compound boolean predicates and a CTE containing scalar subqueries and EXISTS, then verify the entire original command including commit, refusal and rollback. Minimal parser controls establish the current limitation.
+
+Pending the maintainer's decision, the implementation branch contains preparation code for release identity checks, independent catalog and journal measurements, and per-command compatibility diagnostics. First-use distribution, final adoption and local and hosted end-to-end qualification are still outstanding.
+
+## Preparation code review
+
+The reviewer found four issues on `3a3f853`: validation of the adopted source inputs, missing or extra command recipes, migration input validation before SQL execution, and a bound table missing from the observed database. On `a03193964566fd321d346d939484e938be632168` the reviewer verified all four corrections and independently repeated the seven targeted tests. The project-root preflight against the existing local development branch returned 2 with three command-specific reasons before opening a database. In a separate disposable clone, changing ownership binding bytes while preserving release pins was rejected by the installed source policy verifier. The full local `npm test` run on this code passed 56 of 56 tests. OpenSpec 2.2.0 strict validation passed all 11 items. [Reviewed preparation code](https://github.com/alta7700/architecture-harness/tree/a03193964566fd321d346d939484e938be632168/profiles/greenfield/upgrade)

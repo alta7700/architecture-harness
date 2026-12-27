@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+# Node-only compatibility. Run from a complete trusted Harness checkout.
+set -euo pipefail
+unset DOCKER_HOST BUILDX_BUILDER
+export DOCKER_CONTEXT=${DOCKER_CONTEXT:?select the approved SSH context}
+expected=${DOCKER_ENDPOINT:?set the expected SSH endpoint}
+[[ "$expected" == ssh://* && "$(docker context inspect "$DOCKER_CONTEXT" --format '{{.Endpoints.docker.Host}}')" == "$expected" ]]
+export AH_ENDPOINT=${expected#ssh://}
+export AH_CLI=$(type -P docker)
+out=${1:?select a new output directory}
+mkdir "$out"
+out=$(cd "$out" && pwd -P)
+origin=$PWD
+old=9bb0ac35b50c1d6792b3b64b05e4d79e3b39f2a4
+git diff --exit-code "$old" HEAD -- src package.json npm-shrinkwrap.json profiles/greenfield/{start,toolchain,test}
+mkdir "$out/bin" "$out/tmp"
+export TMPDIR="$out/tmp"
+export AH_SOCKET="$out/mux"
+export AH_LABEL="ah.observation=$(node -p 'require("crypto").randomUUID()')"
+ssh -M -S "$AH_SOCKET" -o BatchMode=yes -fN "$AH_ENDPOINT"
+cleanup() {
+  if [[ -n "${db:-}" ]]; then docker stop -t 1 "$db" >/dev/null; fi
+  local remaining
+  remaining=$(docker ps -aq --filter "label=$AH_LABEL")
+  if [[ -n "$remaining" ]]; then docker stop -t 1 $remaining >/dev/null; fi
+  remaining=$(docker volume ls -q --filter "label=$AH_LABEL")
+  if [[ -n "$remaining" ]]; then docker volume rm $remaining >/dev/null; fi
+  test -z "$(docker ps -aq --filter "label=$AH_LABEL")"
+  test -z "$(docker volume ls -q --filter "label=$AH_LABEL")"
+  echo "No remaining run containers or volumes"
+  /usr/bin/ssh -S "$AH_SOCKET" -O exit "$AH_ENDPOINT"
+}
+trap cleanup EXIT
+node -e 'const {DOCKER_CONTEXT:context,AH_CLI:cli,AH_SOCKET:socket,AH_ENDPOINT:endpoint,AH_LABEL:label}=process.env; console.log(JSON.stringify({context,cli,socket,endpoint,label}))' > "$out/bin/context.json"
+cp profiles/python/remote-docker.mjs "$out/bin/docker"
+printf '#!/bin/sh\nexec /usr/bin/ssh -S "%s" "$@"\n' "$AH_SOCKET" > "$out/bin/ssh"
+chmod +x "$out/bin/ssh"
+
+for name in node npm sh bash env git tar psql docker-credential-desktop docker-credential-osxkeychain \
+  dirname basename mkdir rm cat cp chmod uname sed grep head tail tr sort ln diff cmp sleep; do
+  path=$(type -P "$name") || continue
+  ln -s "$path" "$out/bin/$name"
+done
+export PATH="$out/bin"
+unset PYTHONHOME PYTHONPATH VIRTUAL_ENV HARNESS_CHECKER HARNESS_GREENFIELD_TOOLS
+for name in python python3 python3.14 uv; do
+  if command -v "$name"; then exit 2; fi
+done
+node -v
+npm -v
+docker info --format '{{.Name}} {{.ID}} {{.ServerVersion}} {{.Architecture}}'
+image=postgres@sha256:194e55feb2597b1465dbee81cc9fd8d204566cd2eb42c8d22fd6c931a38781b1
+password=$(node -p 'require("crypto").randomBytes(24).toString("hex")')
+db=$(docker run --rm -d -p 127.0.0.1::5432 -e "POSTGRES_PASSWORD=$password" -e POSTGRES_DB=controls_test "$image")
+port=$(docker port "$db" 5432/tcp)
+export HARNESS_POSTGRES_URL="postgresql://postgres:$password@$port/controls_test"
+export OWN01_REVIEW_ADMIN_URL="$HARNESS_POSTGRES_URL"
+for ((i=0;i<60;i++)); do
+  if psql "$HARNESS_POSTGRES_URL" -XAtqw -c 'show server_version' 2>/dev/null; then break; fi
+  sleep 1
+done
+for side in historical candidate; do
+  kit="$out/$side"
+  revision=HEAD
+  if [[ "$side" == historical ]]; then revision=$old; fi
+  git clone -q --no-hardlinks --no-checkout "$origin" "$kit"
+  git -C "$kit" checkout -q --detach "$(git rev-parse "$revision")"
+  checker="$out/$side-checker"
+  node "$kit/profiles/greenfield/start/setup.mjs" install-shared-review "$checker"
+  tools="$checker/node_modules/architecture-harness-greenfield-tools"
+  export HARNESS_GREENFIELD_TOOLS="$tools"
+  export HARNESS_ARTIFACTS="$out/$side-results"
+  mkdir -p "$HARNESS_ARTIFACTS/test/transactions-review"
+  # The upstream parent-lock suite uses relative imports. Keep its bytes intact.
+  ln -s "$tools" "$HARNESS_ARTIFACTS/toolchain"
+  tests="$kit/profiles/greenfield/test"
+  cp "$tests/transactions-review/parent-lock.test.mjs" "$HARNESS_ARTIFACTS/test/transactions-review/"
+  node --test --test-concurrency=2 --test-reporter=tap \
+    "$tests"/ownership-review/*.test.mjs "$tests"/contracts-review/*.test.mjs \
+    "$tests"/transactions-review/{claim,composite-receipts,order,participation,persisted-receipts,receipt}.test.mjs \
+    "$HARNESS_ARTIFACTS/test/transactions-review/parent-lock.test.mjs" > "$out/$side.tap" || {
+      grep '^not ok' "$out/$side.tap"
+      exit 2
+    }
+  tail -9 "$out/$side.tap"
+  node "$origin/profiles/python/node-summary.mjs" "$out" "$side" > "$out/$side.txt"
+done
+for file in runner.json toolchain.json architecture-harness-0.4.2.tgz architecture-harness-greenfield-tools-0.4.2.tgz; do
+  cmp "$out/historical-checker/$file" "$out/candidate-checker/$file"
+done
+diff -u "$out/historical.txt" "$out/candidate.txt"
+cat "$out/candidate.txt"

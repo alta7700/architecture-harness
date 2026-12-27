@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "workspace": "apps/admin",
+  "entry": "apps/admin/src/main.tsx",
+  "routes": "apps/admin/src/routes.tsx",
+  "mount": "/desk",
+  "index": "loans",
+  "pages": [
+    {"id":"loans","path":"/loans","link":"Loans","heading":"Loan desk"},
+    {"id":"returns","path":"/returns","link":"Returns","heading":"Return desk"}
+  ],
+  "document": {"status":200,"type":"text/html"},
+  "unknown": {"path":"/desk/missing","status":404,"type":"text/html","heading":"Unknown page"},
+  "missingAsset": {"path":"/desk/assets/absent.js","status":404,"type":"text/plain"},
+  "sentinel": "/sentinel",
+  "session": {"status":200,"type":"text/html","heading":"Staff sign in","user":"User","password":"Password","submit":"Sign in"},
+  "build":"apps/admin/dist",
+  "host":"scripts/host.mjs",
+  "target":"admin-navigation"
+}

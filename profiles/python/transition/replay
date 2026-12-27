@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+# From the reviewed full Harness checkout. Previously accepted caches and native tools are required.
+set -euo pipefail
+mode=${1:?stored or live}
+[[ "$mode" = stored || "$mode" = live ]]
+export PATH=/opt/homebrew/bin:$PATH UV_OFFLINE=1 npm_config_offline=true OPENSPEC_TELEMETRY=0 GIT_NO_REPLACE_OBJECTS=1
+unset AH_RETURN_DECISION AH_RETURN_HARNESS AH_RETURN_LIBRARY AH_RETURN_RECORD DOCKER_HOST BUILDX_BUILDER
+root=$PWD
+q="$root/profiles/python/transition"
+saved="$root/profiles/python/evidence/return"
+history="$root/examples/python-library-history"
+producer=b6f9ae55dbdcb8ae088b2a6b1b307b64ed46f751
+legacy=021c44eaeda768ea44242cc027516cf0379c2215
+work=$(mktemp -d /private/tmp/ah-return.XXXXXXXX)
+echo "Private review directory $work"
+test "$(uname -sm)" = 'Darwin arm64'
+test "$(node -v)" = v24.18.0
+test "$(npm -v)" = 11.16.0
+test "$(openspec --version)" = 2.2.0
+if [[ "$mode" = live ]]; then
+  source "$root/profiles/python/remote-context"
+  require_remote_context "${DOCKER_CONTEXT:-}" "${DOCKER_ENDPOINT:-}"
+  export DOCKER_CONTEXT DOCKER_ENDPOINT
+fi
+(cd "$saved" && shasum -a 256 -c SHA256SUMS)
+(cd "$history" && shasum -a 256 -c return-bundles.sha256)
+for pair in "next $producer" "previous $legacy"; do
+  read -r name rev <<< "$pair"
+  git clone --no-checkout --no-hardlinks -q . "$work/$name"
+  git -C "$work/$name" checkout -q --detach "$rev"
+  test -z "$(git -C "$work/$name" status --porcelain)"
+done
+p="$work/next/profiles/python"
+base=$(node -p 'require(process.argv[1]).transition.base' "$p/discovery/returns.json")
+head=$(node -p 'require(process.argv[1]).transition.implementation' "$p/discovery/returns.json")
+git clone -q -b dev "$history/adopted.bundle" "$work/base"
+git clone -q -b feature/return-loan "$history/return-implementation.bundle" "$work/app"
+git clone -q -b feature/return-loan "$history/return-transition.bundle" "$work/records"
+test "$(git -C "$work/base" rev-parse HEAD)" = "$base"
+for name in app records; do
+  git -C "$work/$name" fsck --full --strict
+  git -C "$work/$name" diff --check "$base" HEAD
+  (cd "$work/$name" && openspec validate --all --strict)
+done
+test "$(git -C "$work/app" rev-parse HEAD)" = "$head"
+test "$(git -C "$work/records" rev-parse origin/dev)" = 7ec2b2f5a73e1012c53874cf19d51f04da07c6e1
+git -C "$work/records" diff --exit-code "$head" HEAD -- .architecture src tests scripts db
+first=$(git show dfc5ecd6515ec04af00bc77b66650677d0c35d6c:profiles/python/evidence/return/proposal.json | node -p 'JSON.parse(require("fs").readFileSync(0)).pin')
+test "$(git -C "$work/records" rev-parse origin/archive/return-transition-first)" = "$first"
+test "$(git -C "$work/records" rev-parse "$first^")" = "$(git -C "$work/records" rev-parse origin/proposal/return-transition^)"
+test "$(git -C "$work/records" diff --name-only "$first" origin/proposal/return-transition)" = .architecture/runner.json
+install_kit() (
+  cd "$1"
+  node profiles/python/install.mjs "$2"
+  node profiles/python/install-discovery.mjs "$2"
+  node profiles/python/install-postgres.mjs "$2"
+)
+old="$work/old/checker"
+kit="$work/kit"
+if [[ "$mode" = live ]]; then
+  PRODUCER="$legacy" "$work/previous/profiles/python/baseline/run" "$work/base" "$base" "$base" "$work/old"
+else
+  for id in old parent one two; do
+    mkdir "$work/$id"
+    for job in application architecture join; do
+      gzip -dc "$saved/$id-$job.json.gz" > "$work/$id/$job.json"
+      node -p 'require(process.argv[1])[process.argv[2]][process.argv[3]]' "$saved/exits.json" "$id" "$job" > "$work/$id/$job.exit"
+    done
+  done
+  for input in remote permission; do gzip -dc "$saved/$input.json.gz" > "$work/$input.json"; done
+  install_kit "$work/previous" "$old"
+  node "$old/postgres/ci.mjs" pin > "$work/old/pin.json"
+fi
+node "$p/transition/prepare.mjs" "$work/app" "$old" > "$work/returns.json"
+cmp "$work/returns.json" "$p/discovery/returns.json"
+install_kit "$work/next" "$kit"
+cd "$work/app"
+if [[ "$mode" = live ]]; then
+  "$q/run" "$work" "$kit" "$base" "$head"
+  "$p/with-discovery-db" "$q/remote" "$work/app" "$kit" "$work/remote.json" "$base" "$head"
+else
+  for id in parent one two; do node "$kit/postgres/ci.mjs" pin > "$work/$id/pin.json"; done
+fi
+"$q/verify" "$work" "$old" "$kit" "$producer" "$work/base" "$root"
+cmp "$work/proposal.json" "$saved/proposal.json"
+test "$(git -C "$work/records" rev-parse origin/proposal/return-transition)" = "$(node -p 'require(process.argv[1]).pin' "$work/proposal.json")"
+if [[ "$mode" = stored ]]; then
+  for key in controls comparison compatibility summary semantics plan clock; do
+    cmp "$work/$key.json" "$saved/$key.json"
+  done
+fi
+echo 'Proposal reproduced. No activation, conformance verdict or feature acceptance.'

@@ -1,0 +1,105 @@
+Passed tests 68
+ok Catalog locks protect price and stop until completion in both schedules and permit a second public reader
+ok NULLS NOT DISTINCT makes a second nullable key a real conflict candidate
+ok PostgreSQL may ignore an identity override value and generate the original sequence value
+ok a closed retry returning the original stale-price refusal is a confirmed contract violation
+ok a different ledger value leaves a gap even with matching migration bytes
+ok a filtered detail projection needs a complete inventory using a proven key
+ok a filtered snapshot can agree with the receipt while hiding an unreferenced order
+ok a foreign-key cascade can change a generated timestamp after the allocating statement returns
+ok a key-only locking lookup cannot establish the stored terminal outcome
+ok a literal mounted addition preserves all accepted operations
+ok a live attempt table with ordinary CHECKs and two foreign keys admits the omitted arbiter
+ok a live identity, approved clock default and unconditional projections qualify
+ok a live unclassified trigger on a permitted table leaves an ownership gap
+ok a local alias keeps the owner and the SQL target
+ok a nullable unique parameter must be observed NULL to disambiguate an omitted target
+ok a price lock attributed to the stop SQL site leaves required evidence incomplete
+ok a read-only replay of a durable closed attempt may roll back
+ok a real substitution or later overwrite fails even though the public and persisted order agree
+ok a registered operation omitted by the renderer and an unknown mount prefix both leave gaps
+ok a remaining unused export cannot attest the bound production command
+ok a repository must expire at callback return, before the owner decides completion
+ok a same-session premature commit and an independent coverage gap retain their distinct outcomes
+ok a statement-level trigger can have an effect on an insert that returns zero rows
+ok all observed claims and write-capable reads retain their findings on incomplete recovery
+ok an explicit bound key can be selected by column or by its real primary-key constraint
+ok an extracted query operation leaves a located coverage gap
+ok an independent writer blocked on the held shelf lock returns incomplete evidence
+ok an omitted sequence default advances even when the conflicting attempt inserts no row
+ok an uncharacterized clock expression leaves provenance incomplete even if its value is persisted
+ok an uncharacterized enabled trigger leaves order provenance incomplete
+ok an unclassified read policy produces a located coverage gap
+ok both sides of a disposable ownership reassignment use the changed binding
+ok changed migration bytes leave a gap even with a matching database ledger
+ok each business dataset has an owning context even without a current writer
+ok each public caller recovers its own order when another-attempt allocates first
+ok each public caller recovers its own order when placed allocates first
+ok finite SQL choices, known foreign effects and incomplete sites preserve their own evidence
+ok identical SQL at two distinct write sites requires independent transaction provenance
+ok installed worker qualifies scoped Catalog reads, compatible readers, claim contention and replay responses
+ok keyed receipts keep bigint and microseconds from the saved row even when the observer uses a different time zone
+ok missing metadata is incomplete while separately observed recovery writes remain violations
+ok nullable companions and unvalidated NOT NULL leave MATCH SIMPLE incomplete
+ok omitted and explicit DEFAULTs and approved clock expressions establish the real generated fields
+ok one SQL statement must lock the bound primary key using a blocking equality lookup
+ok only active, validated foreign keys supply evidence
+ok only canonical PostgreSQL int8 text is admissible in a portable snapshot
+ok only the proven UPDATE column and independently observed reader columns receive credit
+ok opening another transaction on the same connection separates the lock from the write
+ok passing a session inside a request to a callback also requires coverage
+ok passing a session to a callback requires evidence for its implementation
+ok position, qualified target and standalone uniqueness must each agree
+ok public orders on two PostgreSQL backends recover a committed receipt, a closed refusal and a rolled-back claim
+ok real owner-bound writes commit, roll back after a fault and expire
+ok removing an unused guarantee survives fresh client compilation and still fails compatibility
+ok renaming a used field catches both stale artifacts and the actual React caller
+ok retain the exact reviewed refusal and all its reachable response definitions
+ok row-level security can make an unconditional census incomplete under the observer role
+ok stored bigint, microsecond timestamp and bytea compare in PostgreSQL without changing application decoding
+ok the accepted library renders and compiles its four public operations
+ok the bound number may occupy either position and the column names may differ
+ok the bound source must establish complete order and child membership
+ok the lock belongs to the reviewed writer, immutable parent and two distinct requests
+ok the locking lookup must return the uniquely bound key from the named row and parameter
+ok the originating writer owns every target of a live foreign-key cascade
+ok the owner can write with matching source, schema and applied history
+ok the public command cannot dispatch SQL outside the UoW before its callback starts
+ok the same statement from Catalog has a confirmed owner violation
+ok unclassified SQL, key mapping and additional statements cannot qualify the claim
+ownership process-exit blocking gaps
+a-different-ledger-value-leaves-a-gap-even-with-matching-migration-bytes-1.json 2 0 1
+a-live-unclassified-trigger-on-a-permitted-table-leaves-an-ownership-gap-1.json 2 0 2
+an-unclassified-read-policy-produces-a-located-coverage-gap-1.json 2 0 1
+both-sides-of-a-disposable-ownership-reassignment-use-the-changed-binding-1.json 0 0 0
+both-sides-of-a-disposable-ownership-reassignment-use-the-changed-binding-2.json 1 1 0
+changed-migration-bytes-leave-a-gap-even-with-a-matching-database-ledger-1.json 2 0 1
+each-business-dataset-has-an-owning-context-even-without-a-current-writer-1.json 2 0 1
+finite-sql-choices-known-foreign-effects-and-incomplete-sites-preserve-their-own-evidence-1.json 0 0 0
+finite-sql-choices-known-foreign-effects-and-incomplete-sites-preserve-their-own-evidence-2.json 2 1 1
+the-originating-writer-owns-every-target-of-a-live-foreign-key-cascade-1.json 2 1 1
+the-owner-can-write-with-matching-source-schema-and-applied-history-1.json 0 0 0
+the-same-statement-from-catalog-has-a-confirmed-owner-violation-1.json 1 1 0
+contracts process-exit blocking gaps
+accepted-baseline.json 0 0 0
+additive-route.json 0 0 0
+approved-move-response.json direct 0 0
+computed-prefix.json 2 0 4
+dropped-409.json direct 1 0
+omitted-mounted-operation.json 2 0 1
+unresolved-reference.json direct 0 1
+unused-guarantee.json 1 1 0
+used-field-rename.json 1 4 0
+wider-409.json direct 1 0
+transactions process-exit blocking gaps
+bound-command.json 0 0 0
+early-commit-and-unresolved-session.json 2 3 1
+early-commit.json 1 3 0
+foreign-key-lock-timeout.json 2 0 1
+retained-repository.json 1 1 0
+second-connection.json 1 1 0
+transaction-replaced-before-insert.json 1 2 0
+type-only-factory.json 2 0 1
+unobserved-second-write-site.json 2 0 1
+unresolved-session.json 2 0 1
+unused-factory.json 2 0 2

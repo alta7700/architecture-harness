@@ -1,7 +1,7 @@
 import { lstatSync, readFileSync, realpathSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { adoptTransition } from './transition-adoption.js';
+import { AdoptionComparisonError, adoptTransition } from './transition-adoption.js';
 import { hashBytes } from './transition.js';
 import { git } from './git.js';
 
@@ -79,6 +79,6 @@ export async function adoptCommand(args: string[]) {
     process.stdout.write(JSON.stringify(result) + '\n');
   } catch (error) {
     process.stderr.write((error instanceof Error ? error.message : String(error)) + '\n');
-    process.exitCode = 2;
+    process.exitCode = error instanceof AdoptionComparisonError ? error.exitCode : 2;
   }
 }

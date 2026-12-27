@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# Isolate the historical timeout with the original worker, SSH transport and test limits.
+set -euo pipefail
+unset DOCKER_HOST BUILDX_BUILDER
+export DOCKER_CONTEXT=${DOCKER_CONTEXT:?select the authorized remote engine}
+expected=${DOCKER_ENDPOINT:?set the expected SSH endpoint}
+[[ "$expected" == ssh://* && "$(docker --context "$DOCKER_CONTEXT" context inspect "$DOCKER_CONTEXT" --format '{{.Endpoints.docker.Host}}')" == "$expected" ]]
+export AH_ENDPOINT=${expected#ssh://}
+export AH_CLI=$(type -P docker)
+out=$(mktemp -d /private/tmp/ah-order.XXXXXXXX)
+echo "Review directory $out"
+old=9bb0ac35b50c1d6792b3b64b05e4d79e3b39f2a4
+git diff --exit-code "$old" HEAD -- src package.json npm-shrinkwrap.json profiles/greenfield/{start,toolchain,test,transitions/fixture/order}
+git clone -q --no-hardlinks --no-checkout . "$out/historical"
+git -C "$out/historical" checkout -q --detach "$old"
+node "$out/historical/profiles/greenfield/start/setup.mjs" install-shared-review "$out/checker"
+for f in runner.json toolchain.json architecture-harness-0.4.2.tgz architecture-harness-greenfield-tools-0.4.2.tgz; do
+  cmp "$out/checker/$f" "${1:?candidate checker}/$f"
+done
+export HARNESS_GREENFIELD_TOOLS="$out/checker/node_modules/architecture-harness-greenfield-tools"
+mkdir "$out/bin" "$out/tmp"
+export TMPDIR="$out/tmp"
+export AH_SOCKET="$out/mux"
+export AH_LABEL="ah.order=$(node -p 'require("crypto").randomUUID()')"
+ssh -M -S "$AH_SOCKET" -o BatchMode=yes -fN "$AH_ENDPOINT"
+cleanup() {
+  local ids
+  ids=$(docker ps -aq --filter "label=$AH_LABEL")
+  if [[ -n "$ids" ]]; then docker stop -t 1 $ids >/dev/null; fi
+  ids=$(docker volume ls -q --filter "label=$AH_LABEL")
+  if [[ -n "$ids" ]]; then docker volume rm $ids >/dev/null; fi
+  test -z "$(docker ps -aq --filter "label=$AH_LABEL")"
+  test -z "$(docker volume ls -q --filter "label=$AH_LABEL")"
+  echo "No remaining run containers or volumes"
+  /usr/bin/ssh -S "$AH_SOCKET" -O exit "$AH_ENDPOINT"
+}
+trap cleanup EXIT
+node -e 'const {DOCKER_CONTEXT:context,AH_CLI:cli,AH_SOCKET:socket,AH_ENDPOINT:endpoint,AH_LABEL:label}=process.env; console.log(JSON.stringify({context,cli,socket,endpoint,label}))' > "$out/bin/context.json"
+cp profiles/python/remote-docker.mjs "$out/bin/docker"
+printf '#!/bin/sh\nexec /usr/bin/ssh -S "%s" "$@"\n' "$AH_SOCKET" > "$out/bin/ssh"
+chmod +x "$out/bin/ssh"
+for name in node npm sh bash env git tar psql docker-credential-desktop docker-credential-osxkeychain \
+  dirname basename mkdir rm cat cp chmod uname sed grep head tail tr sort ln diff cmp sleep; do
+  path=$(type -P "$name") || continue
+  ln -s "$path" "$out/bin/$name"
+done
+export PATH="$out/bin"
+unset PYTHONHOME PYTHONPATH VIRTUAL_ENV HARNESS_CHECKER
+docker info --format '{{.Name}} {{.ID}} {{.ServerVersion}} {{.Architecture}}'
+node --test --test-concurrency=2 --test-reporter=tap \
+  --test-name-pattern='^the public command cannot dispatch SQL outside the UoW before its callback starts$' \
+  "$out/historical/profiles/greenfield/test/transactions-review/order.test.mjs" > "$out/order.tap" || {
+    grep '^not ok' "$out/order.tap"
+    exit 2
+  }
+grep '^ok ' "$out/order.tap"
+grep -q '^# pass 1$' "$out/order.tap"
+tail -9 "$out/order.tap"

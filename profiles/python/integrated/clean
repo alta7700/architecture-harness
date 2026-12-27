@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Controller entry. Nothing is read from a prior run.
+set -euo pipefail
+sha=${1:?expected full Harness commit}
+[[ $sha =~ ^[0-9a-f]{40}$ && $# == 1 ]]
+root=$(pwd -P)
+test "$root" = "$(git rev-parse --show-toplevel)"
+test "$(git rev-parse HEAD)" = "$sha"
+test -z "$(git status --porcelain --ignored)"
+test "$(git rev-parse --is-shallow-repository)" = false
+git merge-base --is-ancestor 698fe2cff69240ab47bf71a944c80ac5795a7a23 HEAD
+test "$(uname -sm)" = 'Darwin arm64'
+test "$(id -u)" != 0
+: "${DOCKER_CONTEXT:?}" "${DOCKER_ENDPOINT:?}"
+run=$(mktemp -d /private/tmp/ah7.XXXXXXXX)
+echo "Private directory $run"
+# Keep the run root at 0700. The historical npm archives require normal file modes.
+umask 022
+cd "$run"
+exec env -i HOME="$HOME" PATH="/opt/homebrew/bin:$(dirname "$(command -v node)"):$(dirname "$(command -v openspec)"):/usr/bin:/bin:/usr/sbin:/sbin" \
+  DOCKER_CONTEXT="$DOCKER_CONTEXT" DOCKER_ENDPOINT="$DOCKER_ENDPOINT" \
+  UV_OFFLINE=1 npm_config_offline=true OPENSPEC_TELEMETRY=0 GIT_NO_REPLACE_OBJECTS=1 \
+  GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 LC_ALL=C \
+  bash "$root/profiles/python/integrated/controller" "$root" "$sha"

@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# No Docker client, daemon or SSH call. Substitute only the context metadata lookup.
+set -euo pipefail
+source "$(dirname "$0")/../remote-context"
+docker() {
+  [[ "$*" == "--context fixture context inspect fixture --format {{.Endpoints.docker.Host}}" ]] || return 99
+  printf '%s\n' 'ssh://fixture.invalid'
+}
+reject() {
+  local status=0
+  require_remote_context "$@" 2>/dev/null || status=$?
+  [[ "$status" == 2 ]]
+}
+reject
+reject fixture
+reject fixture ssh://
+reject fixture unix:///example.sock
+reject fixture ssh://other.invalid
+require_remote_context fixture ssh://fixture.invalid
+echo 'SSH context guard: 5 rejected, 1 matched using synthetic metadata'

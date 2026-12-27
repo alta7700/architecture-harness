@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Called only inside with-discovery-db, using the same disposable remote PostgreSQL server.
+set -euo pipefail
+project=$1 kit=$2 out=$3 base=$4 head=$5
+cd "$project"
+code=0
+node "$kit/discovery/cli.mjs" check --profile greenfield-python@1 --base "$base" --head "$head" --format json > "$out" || code=$?
+test "$code" = 2
+node - "$out" "$head" "$base" <<'JS'
+const assert=require('node:assert/strict');
+const [file,revision,base]=process.argv.slice(2);
+const r=require(file),d=r.evidence.backend;
+assert.equal(r.input.headCommit,revision);
+assert.equal(r.input.baseCommit,base);
+assert.equal(d.plan.intent.adopted,false);
+assert.deepEqual(r.verdict.incomplete,['Discovery only: full Python readiness is not qualified']);
+assert.deepEqual(r.verdict.blocking,[]);
+assert.deepEqual(r.verdict.warnings,[]);
+assert.equal(d.links.length,24);
+for(const name of ['normal','preview']) assert.equal(d.head.observations[name].precision.length,16);
+console.log('Remote discovery',r.verdict.exit,d.links.length);
+JS

@@ -260,7 +260,9 @@ export function projectTransactions(
   const oldProbes = origin.json(config.transactionProbes);
   const schemas = [...new Set<string>([...probes.schemaFiles, ...oldProbes.schemaFiles])];
   const schemaTransition = {
+    proofContext: { base: input.baseCommit, head: input.headCommit, schema: digest(schema.receipt) },
     expectedCatalog: schema.receipt.expected.businessSchemaSha256,
+    owners: schema.qualification.ownership.owners,
     historyTables: schema.qualification.ownership.histories.map((h: { table: string }) => h.table),
     baseSchemaFiles: oldProbes.schemaFiles,
     baseGrants: oldProbes.grants,

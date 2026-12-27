@@ -1,0 +1,4 @@
+ * [new reference]   26039a0a8bfcbfa451f6df2767bab52e260769d8 -> refs/ci/candidate
+Git receive succeeded
+{ exit: 0, blocking: [], incomplete: [] }
+{ exit: 0, blocking: [], incomplete: [] }

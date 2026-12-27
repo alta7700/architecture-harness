@@ -1,0 +1,30 @@
+{
+  "soloNumbers": [
+    "1",
+    "1"
+  ],
+  "runs": [
+    {
+      "allocationOrder": "AB",
+      "numbersByKey": [
+        "1",
+        "2"
+      ],
+      "savedRows": 2,
+      "reported": [
+        "Concurrent command returned the wrong result on second"
+      ]
+    },
+    {
+      "allocationOrder": "BA",
+      "numbersByKey": [
+        "2",
+        "1"
+      ],
+      "savedRows": 2,
+      "reported": [
+        "Concurrent command returned the wrong result on first"
+      ]
+    }
+  ]
+}

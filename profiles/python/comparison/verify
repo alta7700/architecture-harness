@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Never run a changed control before verifying both positive, complete pairs.
+set -euo pipefail
+work=$1 head=$2 verdict=$3 base=$4
+q="$AH_RETURN_HARNESS/profiles/python/comparison"
+kit="$work/local/checker"
+py="$kit/python/.venv/bin/python"
+ci="$kit/postgres/ci.mjs"
+receive="$work/event/reports/$verdict"
+node "$ci" pin > "$work/rebuilt-pin.json"
+for id in local receive; do
+  current="$work/local"
+  if [[ "$id" = receive ]]; then current="$receive"; fi
+  cmp "$work/rebuilt-pin.json" "$current/pin.json"
+  cmp "$work/rebuilt-pin.json" "$work/original-$id/pin.json"
+  node "$ci" join "$base" "$verdict" "$current/architecture.json" "$current/application.json" > "$work/$id-rejoined.json"
+  cmp "$current/join.json" "$work/$id-rejoined.json"
+  node "$kit/postgres/records.mjs" "$verdict" "$work/original-$id" "$current" > "$work/$id-record.json"
+  echo "Verified $id across both revisions"
+done
+node "$q/inspect.mjs" "$work" "$head" "$verdict" > "$work/summary.json"
+"$py" -IB "$kit/postgres/compare.py" "$work/local-pg.json" "$work/receive-pg.json" > "$work/comparison.json"
+node "$q/controls.mjs" "$work" "$head" "$verdict" "$base" > "$work/controls.json"

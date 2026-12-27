@@ -4,6 +4,13 @@ import { createHash, randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
+import { orderTrial } from './fixture/order/trial.mjs';
+import { qualifyOrder } from './fixture/order/qualify.mjs';
+import { parentLockTrial } from './fixture/parent-lock/trial.mjs';
+import { qualifyParentLocks } from './fixture/parent-lock/qualify.mjs';
+import { compositeReceiptTrial, receiptTrial } from './fixture/receipt/trial.mjs';
+import { qualifyReceipt } from './fixture/receipt/qualify.mjs';
+import { literalTrial, mixedTrial } from './literal-review-trials.mjs';
 import { makeProject } from './project.mjs';
 import { closeTransition } from './history.mjs';
 import { verifyPair } from '../astro/join.mjs';
@@ -11,8 +18,25 @@ import { schemaReceipt } from '../start/schema.mjs';
 import { git, json, root } from '../../../scripts/history.mjs';
 
 const { values } = parseArgs({
-  options: { out: { type: 'string' }, checker: { type: 'string' }, 'prepare-only': { type: 'boolean' } }
+  options: {
+    out: { type: 'string' },
+    checker: { type: 'string' },
+    scenario: { type: 'string', default: 'enrollment' },
+    'prepare-only': { type: 'boolean' }
+  }
 });
+const trials = {
+  order: orderTrial,
+  'parent-lock': parentLockTrial,
+  receipt: receiptTrial,
+  'composite-receipt': compositeReceiptTrial,
+  'reviewed-receipt': compositeReceiptTrial,
+  'reviewed-literal': literalTrial,
+  'mixed-review': mixedTrial,
+  enrollment: undefined
+};
+assert.ok(Object.hasOwn(trials, values.scenario), 'Unknown trial scenario');
+const trial = trials[values.scenario];
 const checker = resolve(values.checker),
   out = resolve(values.out),
   project = join(out, 'consumer'),
@@ -33,7 +57,7 @@ function database(label) {
 mkdirSync(receipts, { recursive: true });
 process.env.HARNESS_CHECKER = checker;
 process.env.HARNESS_GREENFIELD_TOOLS = join(checker, 'node_modules/architecture-harness-greenfield-tools');
-function run(stage, base, head, change, directory = project) {
+function run(stage, base, head, change, directory = project, expectedExit = 0) {
   const args = stage === 'baseline' || stage === 'check' ? ['check'] : ['gate', stage];
   args.push('--base', base, '--head', head, '--format', 'json');
   if (change) args.push('--change', change);
@@ -44,7 +68,12 @@ function run(stage, base, head, change, directory = project) {
   });
   const report = JSON.parse(result.stdout);
   json(receipts, stage + '-' + head + '.json', report);
-  assert.equal(result.status, 0, JSON.stringify(report.verdict) + ' ' + result.stderr.slice(-2500));
+  assert.equal(report.verdict.exit, result.status);
+  assert.equal(
+    result.status,
+    expectedExit,
+    JSON.stringify(report.verdict) + ' ' + result.stderr.slice(-2500)
+  );
   return report;
 }
 function application(base, head, directory, full = false) {
@@ -77,22 +106,74 @@ function application(base, head, directory, full = false) {
   );
   return report;
 }
-try {
+function enrollmentControls(app, report, base, implementation) {
+  for (const [label, mutate] of Object.entries({
+    'wrong history': (v) => {
+      v.database.applied = [];
+    },
+    'wrong policy': (v) => {
+      v.schema.effectivePolicySha256 = '0'.repeat(64);
+    },
+    'wrong migration': (v) => {
+      v.schema.migration.ordered.pop();
+    },
+    'wrong origin': (v) => {
+      v.schema.origin = implementation;
+    },
+    'wrong transition': (v) => {
+      v.schema.transition.manifestSha256 = '0'.repeat(64);
+    },
+    'cached task': (v) => {
+      v.tasks[0].status = 'cached';
+    },
+    'missing task': (v) => {
+      v.tasks.pop();
+    }
+  })) {
+    const wrong = structuredClone(app);
+    mutate(wrong);
+    assert.throws(() => verifyPair(project, base, implementation, wrong, report), undefined, label);
+  }
+  const wrongPair = structuredClone([app, report]);
+  wrongPair[0].database.appliedOrder.reverse();
+  wrongPair[1].evidence.database.appliedOrder.reverse();
+  assert.throws(() => verifyPair(project, base, implementation, ...wrongPair));
+  for (const mutate of [
+    (r) => r.evidence.transactions.sharedCommands[0].participants.pop(),
+    (r) => {
+      r.evidence.transactions.sharedCommands[0].recoveries[0].rowMatches = false;
+    },
+    (r) => {
+      r.evidence.migrationQualification.rollback.retained = {};
+    }
+  ]) {
+    const wrong = structuredClone(report);
+    mutate(wrong);
+    assert.throws(() => verifyPair(project, base, implementation, app, wrong));
+  }
+}
+async function rehearse() {
   let inputs;
   const stateFile = join(out, 'history.json');
   if (!existsSync(stateFile)) {
-    inputs = await makeProject({ project, checker, designDatabase: database('design') });
+    inputs = await makeProject({
+      project,
+      checker,
+      designDatabase: database('design'),
+      trial
+    });
     json(out, 'history.json', inputs);
   } else inputs = JSON.parse(readFileSync(stateFile));
   const { baseline, authorization, implementation } = inputs;
   const { base, change } = authorization;
+  assert.equal(change, trial?.change ?? 'confirm-enrollment');
   if (!values['prepare-only']) {
     const original = database('baseline');
     process.env.HARNESS_POSTGRES_URL = original;
     schemaReceipt('prepare', project, base, base);
-    run('baseline', baseline, baseline, null);
+    if (!trial) run('baseline', baseline, baseline, null);
     run('baseline', base, base, null);
-    run('apply', base, base, change);
+    if (!trial) run('apply', base, base, change);
     const migrated = database('architecture');
     process.env.HARNESS_POSTGRES_URL = migrated;
     schemaReceipt('prepare', project, base, implementation);
@@ -100,50 +181,22 @@ try {
     const app = application(base, implementation, project);
     const joined = verifyPair(project, base, implementation, app, report);
     json(receipts, 'candidate-join.json', joined);
-    for (const [label, mutate] of Object.entries({
-      'wrong history': (v) => {
-        v.database.applied = [];
-      },
-      'wrong policy': (v) => {
-        v.schema.effectivePolicySha256 = '0'.repeat(64);
-      },
-      'wrong migration': (v) => {
-        v.schema.migration.ordered.pop();
-      },
-      'wrong origin': (v) => {
-        v.schema.origin = implementation;
-      },
-      'wrong transition': (v) => {
-        v.schema.transition.manifestSha256 = '0'.repeat(64);
-      },
-      'cached task': (v) => {
-        v.tasks[0].status = 'cached';
-      },
-      'missing task': (v) => {
-        v.tasks.pop();
+    const literalReview = ['reviewed-literal', 'mixed-review'].includes(values.scenario);
+    if (trial && values.scenario !== 'reviewed-receipt' && !literalReview) {
+      process.env.HARNESS_POSTGRES_URL = migrated;
+      const qualify = {
+        order: qualifyOrder,
+        'parent-lock': qualifyParentLocks,
+        receipt: qualifyReceipt,
+        'composite-receipt': qualifyReceipt
+      };
+      await qualify[values.scenario]({ project, checker, base, implementation, change, report, app, run, receipts });
+      if (values.scenario !== 'parent-lock') {
+        console.log(JSON.stringify({ base, implementation, receipts }));
+        return;
       }
-    })) {
-      const wrong = structuredClone(app);
-      mutate(wrong);
-      assert.throws(() => verifyPair(project, base, implementation, wrong, report), undefined, label);
     }
-    const wrongPair = structuredClone([app, report]);
-    wrongPair[0].database.appliedOrder.reverse();
-    wrongPair[1].evidence.database.appliedOrder.reverse();
-    assert.throws(() => verifyPair(project, base, implementation, ...wrongPair));
-    for (const mutate of [
-      (r) => r.evidence.transactions.sharedCommands[0].participants.pop(),
-      (r) => {
-        r.evidence.transactions.sharedCommands[0].recoveries[0].rowMatches = false;
-      },
-      (r) => {
-        r.evidence.migrationQualification.rollback.retained = {};
-      }
-    ]) {
-      const wrong = structuredClone(report);
-      mutate(wrong);
-      assert.throws(() => verifyPair(project, base, implementation, app, wrong));
-    }
+    if (!trial) enrollmentControls(app, report, base, implementation);
     process.env.HARNESS_POSTGRES_URL = migrated;
     const ref = 'refs/heads/accepted';
     const warnings = {
@@ -162,6 +215,18 @@ try {
       ref,
       warnings
     });
+    if (values.scenario === 'reviewed-receipt') {
+      execFileSync(process.execPath, [
+        join(root, 'profiles/greenfield/transitions/fixture/receipt/readiness.mjs'),
+        checker, receipts, base, implementation, change
+      ], { cwd: project, stdio: 'inherit' });
+    }
+    if (literalReview) {
+      execFileSync(process.execPath, [
+        join(root, 'profiles/greenfield/transitions/literal-review-controls.mjs'),
+        checker, receipts, base, implementation, change, values.scenario
+      ], { cwd: project, stdio: 'inherit' });
+    }
     // Exercise target-side admission in a clean, independent bare checkout.
     const control = join(out, 'control.git');
     execFileSync('git', ['clone', '-q', '--bare', project, control]);
@@ -178,43 +243,37 @@ try {
     json(receipts, 'joined.json', verifyPair(control, d.decision, d.decision, full, newBase));
     json(out, 'target-grant.json', d.authorization);
     const auth = join(out, 'target-grant.json');
-    const proof = execFileSync(
-      process.execPath,
-      [
-        runRoot,
-        'adopt',
-        '--base',
-        base,
-        '--pre-archive',
-        d.preArchive,
-        '--archive',
-        d.archive,
-        '--decision',
-        d.decision,
-        '--change',
-        change,
-        '--ref',
-        ref,
-        '--authorization',
-        auth,
-        '--receipts',
-        receipts,
-        '--format',
-        'json'
-      ],
-      {
-        cwd: control,
-        encoding: 'utf8',
-        env: {
-          ...process.env,
-          HARNESS_TARGET_AUTHORIZATION_SHA256: createHash('sha256').update(readFileSync(auth)).digest('hex')
-        }
+    const adoptArgs = [
+      runRoot, 'adopt', '--base', base, '--pre-archive', d.preArchive, '--archive', d.archive,
+      '--decision', d.decision, '--change', change, '--ref', ref, '--authorization', auth,
+      '--format', 'json'
+    ];
+    const adoptOptions = {
+      cwd: control,
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        HARNESS_TARGET_AUTHORIZATION_SHA256: createHash('sha256').update(readFileSync(auth)).digest('hex')
       }
-    );
+    };
+    if (values.scenario === 'reviewed-receipt') {
+      const { checkAdoptionControls } = await import('./fixture/receipt/adoption-controls.mjs');
+      checkAdoptionControls(receipts, adoptArgs, adoptOptions);
+      assert.equal(git(control, 'rev-parse', ref), base);
+    }
+    if (values.scenario === 'reviewed-literal') {
+      const { checkLiteralAdoption } = await import('./literal-review-adoption.mjs');
+      checkLiteralAdoption(receipts, adoptArgs, adoptOptions);
+      assert.equal(git(control, 'rev-parse', ref), base);
+    }
+    const proof = execFileSync(process.execPath, [...adoptArgs, '--receipts', receipts], adoptOptions);
     json(receipts, 'promoted.json', JSON.parse(proof));
     assert.equal(git(control, 'rev-parse', ref), d.decision);
     console.log(JSON.stringify({ base, implementation, archive: d.archive, decision: d.decision, receipts }));
   }
+}
+try {
+  await rehearse();
 } finally {
   for (const name of dbs.reverse()) admin('DROP DATABASE ' + name + ' WITH (FORCE)');
 }

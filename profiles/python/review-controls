@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# Run from the Harness root after installing the opt-in checker.
+set -euo pipefail
+export CHECKER=${1:?select an installed checker}
+node --input-type=module - <<'JS'
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const path = name => resolve(process.env.CHECKER, 'python', name + '.mjs');
+const { report } = await import(pathToFileURL(path('report')));
+for (const name of ['positive','violation']) {
+  const run = spawnSync(process.execPath, [path('replay'),name]);
+  assert.equal(run.status, name === 'positive' ? 0 : 1);
+  const original = JSON.parse(run.stdout);
+  const {plan,payload} = original.evidence.backend;
+  let count = 0;
+  for (let i = 0; i < payload.links.length; i++) {
+    for (const field of ['origin','kind','run','operation','obligation','witness']) {
+      const altered = structuredClone(payload);
+      if (field === 'origin') altered.links[i].origin = altered.links[(i+1) % altered.links.length].origin;
+      else delete altered.links[i][field];
+      const v = report(plan,altered).verdict;
+      assert.equal(v.exit, 2);
+      assert.deepEqual(v.blocking, original.verdict.blocking);
+      count++;
+    }
+  }
+  assert(count > 0);
+  console.log(name, count);
+}
+JS
+"$CHECKER/python/.venv/bin/python" -IBS - <<'PY'
+import copy
+import json
+import os
+import sys
+import tempfile
+from pathlib import Path
+
+kit = Path(os.environ["CHECKER"]).resolve() / "python"
+sys.path.insert(0, str(kit / "worker"))
+from probe import checkout
+from reconcile import reconcile, require
+
+with tempfile.TemporaryDirectory() as work:
+    project = Path(work) / "loan"
+    checkout(kit / "first-loan.bundle", project)
+    for name in ("repeat", "escape"):
+        raw = json.loads((kit / "observation" / (name + ".json")).read_bytes())
+        initial = reconcile(project, raw)
+        require(initial["exit"] == (0 if name == "repeat" else 1), name)
+        total = 0
+        for side in ("server", "client"):
+            def records(source):
+                return source["server"] if side == "server" else source["client"]["events"]
+
+            for i in range(len(records(raw))):
+                altered = copy.deepcopy(raw)
+                records(altered).pop(i)
+                verdict = reconcile(project, altered)
+                require(verdict["exit"] == 2, f"{name} {side} {i}")
+                require(bool(verdict["violations"]) == bool(initial["violations"]), "lost violation")
+                total += 1
+        print(name, total)
+PY
