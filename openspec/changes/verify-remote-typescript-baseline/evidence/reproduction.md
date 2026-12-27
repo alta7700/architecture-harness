@@ -26,7 +26,7 @@ Docker Engine 29.10.2 on Linux amd64 returned 125 with `bind source path does no
 | --- | --- |
 | filter / query / callable | no gaps / unresolved handle / unresolved handle |
 | plain / middleware / conditional | one GET each, no gap / unsupported use / unsupported conditional registration |
-| unbounded / sameBound / changedBound / sameMin | clean / unsupported maxItems twice / unsupported minItems |
+| unbounded / sameBound / changedBound / sameMin | clean / unsupported maxItems / unsupported maxItems / unsupported minItems |
 
 The unbound `auth` identifier isolates router syntax. A positive qualification must supply a real, analyzable middleware body. A separate virtual TypeScript probe returned `any` for an imported `z.object` expression. A rule accepting every unknown `query` value would lose the callable control.
 
@@ -71,6 +71,39 @@ for (const [key,a,b] of [
 ]) checks[key] = compareContracts(spec(a),spec(b),{},checks.plain);
 console.log(JSON.stringify(checks,null,2));
 ```
+
+## Second neutral probe
+
+The following input models scalar URL filters separately from the literal probe. Run this snippet from the same directory as `probe.mjs` with the same argument. The virtual program exposed `{ from: any; n: any; }` for the first query and `any` for the second. Both sites yielded the unresolved handle gap. A typed PostgreSQL client nested under a query value and an optional callable query each produced the same diagnostic. The latter two must remain incomplete.
+
+```js
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+const load = name => import(pathToFileURL(resolve(process.argv[2], name + '.mjs')));
+const { programFor } = await load('typescript-project');
+const { inspectWriteSites } = await load('write-sites');
+const file = 'src/http.ts';
+const binding = { contexts:{}, requiredPaths:[file], transports:{},
+  externals:['pg','react-router-dom','@hono/zod-openapi','openapi-fetch'] };
+for (const source of [
+  "import {useSearchParams} from 'react-router-dom'; import make from 'openapi-fetch'; const client=make(); const [params]=useSearchParams(); const from=params.get('from')||'', n=Number(params.get('n')); client.GET('/example',{params:{query:{from: from || undefined,n:n||undefined}}});",
+  "import {z,createRoute} from '@hono/zod-openapi'; createRoute({method:'get',path:'/example',request:{query:z.object({from:z.iso.date().optional(),count:z.coerce.number().int().positive().optional()})}});",
+  "import type { PoolClient } from 'pg'; declare const client: PoolClient; send({params:{query:{x:client}}});",
+  "declare const value: {query?: (sql:string)=>void}; send(value);",
+  "declare const value: {from?:string} & ((sql:string)=>void); const alias:{from?:string}=value; send({query:alias});",
+  "import type { PoolClient } from 'pg'; declare const client: PoolClient; send({query:[client]});"
+]) {
+  const files = { [file]:source }, program = programFor(files), checker = program.getTypeChecker();
+  function walk(node) {
+    if (node.name?.getText() === 'query') console.log(checker.typeToString(checker.getTypeAtLocation(node)));
+    node.forEachChild(walk);
+  }
+  walk(program.getSourceFile('/project/' + file));
+  console.log((await inspectWriteSites(files,binding)).gaps);
+}
+```
+
+The final two controls above produced `{ from?: string; }` and `{}` for the alias and the array respectively. Both retained the gap in 0.4.2. A non-callable surface type alone would be insufficient evidence to clear them.
 
 ## Consumer observations pending installed replay
 

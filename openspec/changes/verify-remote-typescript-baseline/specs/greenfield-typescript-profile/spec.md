@@ -32,7 +32,7 @@ Doctor and installed workers SHALL honor the explicit Docker context before a ho
 
 #### Scenario: A staged input differs or the selected engine is unavailable
 
-- **WHEN** the context cannot be resolved, the daemon changes, or a staged snapshot or trusted module has a missing, extra, malformed, linked, unreadable or altered entry
+- **WHEN** the context cannot be resolved, the daemon changes, input decoding loses bytes, or a staged snapshot or trusted module has a missing, extra, malformed, linked, unreadable or altered entry
 - **THEN** the affected operation reports the failed stage and exits 2 before executing candidate code. It cannot switch engines, substitute a host bind or disable isolation. Doctor fails when its read witness is incomplete.
 
 #### Scenario: Staging or a worker terminates early
@@ -46,12 +46,12 @@ The profile SHALL accept a demonstrably non-callable HTTP query payload or a sta
 
 #### Scenario: The same field describes a request and its schema
 
-- **WHEN** a typed client sends nested optional date and numeric filters under `params.query` and the server defines the corresponding scalar query object through the supported imported schema builder
+- **WHEN** a typed client sends nested optional date and numeric filters under `params.query` from literals or identifiable URL search parameters and the server defines the corresponding scalar query object through the supported imported schema builder
 - **THEN** neither site produces a database handle gap and real SQL sites in the same scope retain their ownership evidence.
 
 #### Scenario: Data contains a possible database capability
 
-- **WHEN** an unresolved callee receives a callable or ambiguous query property, a nested client, a union containing a client or a schema lookalike with unresolved provenance
+- **WHEN** an unresolved callee receives a callable or ambiguous query property, a callable hidden by a narrower alias, a nested client including one in an array, a union containing a client or a schema lookalike with unresolved provenance
 - **THEN** the checker reports incomplete coverage with the site and exit 2. A separately proven foreign write remains visible and fails with exit 1 when evidence is otherwise complete.
 
 ### Requirement: Preserve route coverage through supported Hono middleware
@@ -87,6 +87,11 @@ The profile SHALL compare explicit `minItems` and `maxItems` recursively in supp
 - **WHEN** a bound occurs on a non-array, is negative, fractional or unsafe, the minimum exceeds the maximum, the item schema is unsupported or a reference is unresolved
 - **THEN** the report identifies the evidence gap and exits 2 even on self-comparison.
 
+#### Scenario: Another operation is incomplete
+
+- **WHEN** a response maximum increases from 8 to 9 on one identified operation and a different operation contains an invalid minimum
+- **THEN** the report preserves the proven change and the separate coverage gap with overall exit 2. A parse failure alone cannot prove removal.
+
 ### Requirement: Reconstruct an adopted remote baseline independently
 
 The kit SHALL support independent installation of its paired driver and tools from pinned Git inputs, preserve earlier installations and require normal project adoption and matching application and architecture evidence.
@@ -98,5 +103,5 @@ The kit SHALL support independent installation of its paired driver and tools fr
 
 #### Scenario: The evidence or pin is mismatched
 
-- **WHEN** a producer or archive hash is substituted, required evidence is absent or the joined reports refer to different revisions
-- **THEN** installation or verification blocks at the relevant boundary. A baseline cannot authorize delivery or overwrite an earlier adopted installation.
+- **WHEN** a producer or archive hash is substituted, the worker fails to produce a required observation, a required application or schema receipt is missing at join or the joined reports refer to different revisions
+- **THEN** the installer rejects the substituted pair, the originating check blocks incomplete worker evidence and join blocks missing receipts or mismatched revisions, respectively. A baseline cannot authorize delivery or overwrite an earlier adopted installation.

@@ -10,20 +10,20 @@
 
 - [ ] 2.1 Preserve allowlisted lock-based builds and script isolation. Test bounded sockets, retry and total npm deadline, inner error versus outer timeout, noisy output and safe diagnostics without relying on real network stalls.
 - [ ] 2.2 Share only verified build results inside the invocation. Exercise both worker processes, success, failure, missing or incorrect image, changed path, bytes, recipe or daemon and a fresh run. Assert build counts and separate evidence.
-- [ ] 2.3 Carry the selected daemon through the driver. Implement verified disposable staging and the doctor read witness. Exercise explicit context priority, host-only selection, identity drift, truncated input, links, path collisions, substitution, extra and unreadable files.
+- [ ] 2.3 Carry the selected daemon through the driver. Implement verified disposable staging and the doctor read witness. Exercise explicit context priority, host-only selection, identity drift, invalid UTF-8 before conversion, binary round trips, truncated input, links, path collisions, substitution, extra and unreadable files.
 - [ ] 2.4 Move contract, storefront, single-owner and shared workers onto those inputs. Verify network isolation, read-only mounts, effective UID, tmpfs, resource limits and database socket separation. Force helper, worker, timeout and cleanup failures. Prove only run-owned resources are removed, with incomplete cleanup yielding 2.
 
 ## 3. Check HTTP and SQL evidence
 
-- [ ] 3.1 Accept proven nested filters and supported schema construction while retaining handle analysis under aliases and nested objects. Exercise callable, union, optional, unknown, forged schema, opaque cast and nested handle cases, actual SQL, known foreign writes and incomplete mixtures.
+- [ ] 3.1 Accept proven nested filters from literals and URL search parameters and supported schema construction. Exercise narrowed callable aliases, hidden clients in arrays, union, optional, unknown, forged schema or URL source, opaque cast and nested handle cases, actual SQL, known foreign writes and incomplete mixtures.
 - [ ] 3.2 Recognize the supported Hono middleware subset with CORS on and off, compare mounted and generated inventories and test a successful request and a 401. Reject mixed branches, hidden registrations, alias escape, unknown callbacks, terminal middleware, dynamic paths and missing operations.
-- [ ] 3.3 Compare array bounds in requests, responses, references and obligations. Exercise zero, 8 and 40, nested bounds, additions, removals, widening, narrowing, contradictory and malformed values, missing item coverage, stale artifacts and broken callers.
+- [ ] 3.3 Compare array bounds in requests, responses, references and obligations. Exercise zero, 8 and 40, nested bounds, additions, removals, widening, narrowing, contradictory and malformed values, missing item coverage, stale artifacts and broken callers. Require both findings and overall exit 2 for a response maximum changing from 8 to 9 alongside an invalid bound on a different operation.
 
 ## 4. Produce a reproducible local kit
 
 - [ ] 4.1 Add the two 0.4.3 packaging commands and adopted-pair lookup, preserving historical commands. Run the build, Node tests, relevant profile and package checks. Commit the executable producer separately.
 - [ ] 4.2 Repack twice from clean Git inputs, compare both archive hashes and commit the manifest in the kit. Install in fresh directories using both paths, compare installed fingerprints and shrinkwrap, reject mixed pins and reconstruct 0.4.2 unchanged.
-- [ ] 4.3 Run installed doctor, an equal-SHA baseline, application checks and join on a neutral consumer with the selected SSH engine. Record contract bytes, real compilation, required transaction outcomes, independent database observations, cleanup and statuses. Repeat negative controls for exits 1 and 2, mismatched join and missing evidence.
+- [ ] 4.3 Run installed doctor, an equal-SHA baseline, application checks and join on a neutral consumer with the selected SSH engine. Compare actual contract bytes, real compilation, application tasks and all required transaction outcomes against the plan separately from join. Record database observations, cleanup and statuses. Repeat negative controls for exits 1 and 2, lost worker observations at source and missing receipts or mismatched revisions at join.
 - [ ] 4.4 Deliver the local producer and kit revisions, hashes and exact clean install, proposed binding, baseline, join and rollback instructions to the consumer operator for review and trial. Clearly identify pending review. Keep the delivery refusal in place.
 
 ## 5. Verify the result independently
