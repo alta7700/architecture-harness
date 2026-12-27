@@ -58,8 +58,8 @@ The [approved design](approval.md) authorizes staged implementation. Keep Harnes
 ## 7. Qualify the integrated release candidate
 
 - [x] 7.1 Have an independent operator reproduce the documented path in a clean checkout and CI with installed artifacts. Compare reports, coverage, ownership exits 0/1/2, application results and join across both environments.
-- [ ] 7.2 Repeat the Node compatibility matrix on the exact candidate. Provide pin reconstruction, unchanged project controls and separate Python evidence to independent conformance review. Resolve findings and present the reviewed revision for maintainer acceptance.
+- [x] 7.2 Repeat the Node compatibility matrix on the exact candidate. Provide pin reconstruction, unchanged project controls and separate Python evidence to independent conformance review. Resolve findings and present the reviewed revision for maintainer acceptance.
 
 ## Workflow follow-up
 
-- Record Harness acceptance only after the maintainer decides, synchronize the affected model and decision history, then archive this change and verify the resulting specifications and links.
+- [Acceptance](acceptance.md) records the delegated decision after the independent review. Synchronize the affected model and decision history, then archive this change and verify the resulting specifications and links.
