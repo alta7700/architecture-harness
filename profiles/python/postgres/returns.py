@@ -222,9 +222,11 @@ def returned(item, tx, values, code, receipt, issues, closed=None, mode="normal"
         )
     if "close" in actions:
         time = interpret(tx["close"])["writes"]["returned_at"]
-        require(
-            datetime.fromisoformat(time).utcoffset() == timedelta(0)
-            and datetime.fromisoformat(time) >= datetime.fromisoformat(stamp),
+        bound = datetime.fromisoformat(time)
+        prove(
+            bound.utcoffset() == timedelta(0)
+            and bound >= datetime.fromisoformat(stamp),
+            issues,
             "invalid closure time",
         )
         expect(

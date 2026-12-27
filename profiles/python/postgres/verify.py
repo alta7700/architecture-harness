@@ -4,6 +4,7 @@ from collections import defaultdict
 from datetime import datetime
 from pathlib import Path
 
+from closure import check_clock
 from returns import RETURNS, OP, check_returns
 from inventory import INTENT
 from races import RACES, actors, revocation, verify_wait
@@ -341,6 +342,8 @@ def transaction(item, groups, seen, static, plan, issues):
                 <= phases["settled"],
                 "callback scope",
             )
+            if operation == OP and action == "close":
+                check_clock(groups[pid], records, i, result, event, issues)
             result["actions"].append(action)
             result[action] = event
     require(

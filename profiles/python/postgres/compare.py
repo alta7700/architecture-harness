@@ -7,6 +7,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "python/worker")]
+from clock_cases import mutate
 from reads import verify
 from reconcile import Gap, require
 from suite import RETURNS, BASIC, RACES, RECOVERY, verdict
@@ -167,7 +168,7 @@ def stable(raw, reads):
     return result
 
 
-def controls(report):
+def controls(report, edges=None):
     rejected = {}
 
     def swap(raw):
@@ -227,6 +228,24 @@ def controls(report):
             ),
         ]
 
+        for case in (
+            "first",
+            "last",
+            "before",
+            "after",
+            "future",
+            "rollback",
+            "missing",
+            "inverted",
+            "other session",
+            "combined",
+        ):
+            extra.append(
+                ("clock " + case, lambda raw, c, case=case: mutate(c["commands"], case))
+            )
+
+    if edges is None:
+        edges = {}
     for name, edit in extra + [
         ("exchanged receipts", lambda raw, c: swap(raw)),
         (
@@ -267,6 +286,35 @@ def controls(report):
         findings, gaps = [], []
         validate(copy, findings, gaps)
         result = outcome(findings, gaps)
+        if name in ("clock first", "clock last"):
+            require(result["exit"] == 0, "rejected microsecond boundary " + name)
+            edges[name] = result
+            continue
+        if name.startswith("clock "):
+            gap = name in (
+                "clock missing",
+                "clock inverted",
+                "clock other session",
+                "clock combined",
+            )
+            violation = not gap or name == "clock combined"
+            require(
+                result["exit"] == (2 if gap else 1),
+                "wrong clock classification: " + name,
+            )
+            if gap:
+                require(
+                    any("incomplete closure clock" in g for g in gaps),
+                    "missing clock gap",
+                )
+            if violation:
+                require(
+                    any(
+                        "closure time outside protected server interval" in f
+                        for f in findings
+                    ),
+                    "missing clock violation",
+                )
         require(result["exit"] != 0, "accepted " + name)
         if name in (
             "exchanged receipts",
@@ -336,6 +384,8 @@ def compare(paths):
         "reused cluster",
     )
     a, b = [stable(*pair) for pair in verified]
+    edges = {}
+    rejected = controls(left, edges)
     return {
         "verdict": differences(a, b),
         "runs": [
@@ -348,7 +398,8 @@ def compare(paths):
             for blob, r, p in zip(files, (left, right), plans, strict=True)
         ],
         "attempts": a,
-        "controls": controls(left),
+        "controls": rejected,
+        **({"clockBoundaries": edges} if edges else {}),
     }
 
 
