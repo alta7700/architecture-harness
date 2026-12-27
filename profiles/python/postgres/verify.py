@@ -4,6 +4,7 @@ from collections import defaultdict
 from datetime import datetime
 from pathlib import Path
 
+from returns import RETURNS, OP, check_returns
 from inventory import INTENT
 from races import RACES, actors, revocation, verify_wait
 from reconcile import RESET, START, Gap, parameters, require, session
@@ -83,6 +84,8 @@ def method(link):
     name = link["site"]["function"].split(".")[-1]
     if name == "protect":
         target = link["effects"][0]["target"]
+        if link["operation"] == OP and target == "lending.loans":
+            return {2: "lookup", 4: "current"}[len(link["parameters"])]
         return {
             "lending.permissions": "permission",
             "lending.copies": "copy",
@@ -91,7 +94,7 @@ def method(link):
     return {"issue": "loan", "record_event": "event"}.get(name, name)
 
 
-def site_for(event, static, plan):
+def site_for(event, static, plan, operation):
     site = event["site"]
     path = "src/" + site["path"]
     require(
@@ -114,11 +117,18 @@ def site_for(event, static, plan):
         and s["site"]["function"] == site["function"]
         and s["site"]["line"] == site["line"]
         and s["sql"] == event["sql"]
-        and s["operation"] == INTENT["issue"]["operation"]
+        and s["operation"] == operation
         and s["actor"] == "lending"
     ]
     require(len(candidates) == 1, "unattributed or ambiguous SQL source")
     action = method(candidates[0])
+    if operation == OP:
+        require(
+            plan["authority"]["inputs"]["return"]["operation"] == OP,
+            "unapproved operation",
+        )
+        require(len(candidates[0]["effects"]) == 1, "ambiguous return effect")
+        return action
     if action in ("claim", "previous", "permission", "copy", "active"):
         require(
             candidates[0]["referencePredicate"],
@@ -131,11 +141,12 @@ def transaction(item, groups, seen, static, plan, issues):
     trace = item["trace"]
     mode = item["mode"]
     task = trace["task"]
+    operation = item["http"]["operation"]
+    route = operation.replace("{loanId}", str(item["http"]["request"].get("loan", "")))
     require(
         item["process"] == trace["process"]
-        and trace["operation"]
-        == item["http"]["operation"]
-        == INTENT["issue"]["operation"],
+        and trace["operation"] == route
+        and operation in (INTENT["issue"]["operation"], OP),
         "process or operation",
     )
     streams = item["streams"]
@@ -216,9 +227,18 @@ def transaction(item, groups, seen, static, plan, issues):
             prove(False, issues, "escaped statement during " + event["stage"])
             require(event["stage"] in ("policy", "released"), "escape timing")
         else:
-            action = site_for(event, static, plan)
+            action = site_for(event, static, plan, operation)
         require(event["task"] == task, "task attribution")
-        if action in ("permission", "copy", "active", "previous", "loan", "retained"):
+        if action in (
+            "permission",
+            "copy",
+            "active",
+            "previous",
+            "loan",
+            "retained",
+            "lookup",
+            "current",
+        ):
             require(event["method"] == "fetchrow", "row driver method")
         else:
             require(event["method"] == "execute", "command driver method")
@@ -254,7 +274,7 @@ def transaction(item, groups, seen, static, plan, issues):
             )
         issues["links"].append(
             {
-                "operation": INTENT["issue"]["operation"],
+                "operation": operation,
                 "actor": "lending",
                 "request": item["http"]["request"],
                 "process": item["process"],
@@ -284,13 +304,13 @@ def transaction(item, groups, seen, static, plan, issues):
                     issues,
                     "early commit",
                 )
-            if item["http"]["status"] == 201:
+            if item["http"]["status"] in (200, 201):
                 require(
                     stream["confirmed"]
                     <= event["done"]
                     < trace["response"]
                     <= item["http"]["received"],
-                    "unconfirmed 201",
+                    "unconfirmed success",
                 )
             if mode in LOST:
                 require(
@@ -485,6 +505,10 @@ def verify(raw, plan, checks, issues):
     )
     receipt = None
     name = raw["name"]
+    if name in RETURNS:
+        check_returns(raw, groups, seen, transactions, rows, seed, issues)
+        require(set(groups) == seen, "unaccounted session")
+        return
     if name in RECOVERY:
         recovery(raw, groups, seen, transactions, rows, seed, issues)
         require(set(groups) == seen, "unaccounted session")

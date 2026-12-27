@@ -115,7 +115,9 @@ async def http(port, values, lose=False):
     operation = values.get("operation", INTENT["issue"]["operation"])
     if "operation" in values:
         body = ""
-    target = operation + values.get("query", "")
+    target = operation.replace("{loanId}", str(values.get("loan", ""))) + values.get(
+        "query", ""
+    )
     message = f"{target} HTTP/1.1\r\nHost: localhost\r\n{auth}Idempotency-Key: {values['key']}\r\nContent-Type: application/json\r\nContent-Length: {len(body)}\r\nConnection: close\r\n\r\n{body}"
 
     async def exchange(payload):

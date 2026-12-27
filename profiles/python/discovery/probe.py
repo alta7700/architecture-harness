@@ -83,7 +83,12 @@ def request(port, method, path):
             "Idempotency-Key": "discovery",
         }
         conn.request(
-            method, path, '{"copy_id":"book"}' if method == "POST" else None, headers
+            method,
+            path,
+            '{"copy_id":"book"}'
+            if method == "POST" and not path.endswith("/return")
+            else None,
+            headers,
         )
         response = conn.getresponse()
         return {
@@ -177,7 +182,13 @@ def probe(db, dsn, env):
                             "{loanId}", str(result["body"]["loan_id"])
                         ).split(),
                     )
-                    limit = os.fstat(log.fileno()).st_size
+                    for _ in range(200):
+                        limit = os.fstat(log.fileno()).st_size
+                        if os.pread(log.fileno(), limit, 0).count(b"\n") == 7:
+                            break
+                        time.sleep(0.01)
+                    else:
+                        raise ValueError("incomplete server trace")
                     extra = {
                         "return": capture.get("return"),
                         "direct": direct,

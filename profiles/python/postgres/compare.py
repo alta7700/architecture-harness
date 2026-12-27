@@ -9,7 +9,7 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "python/worker")]
 from reads import verify
 from reconcile import Gap, require
-from suite import BASIC, RACES, RECOVERY, verdict
+from suite import RETURNS, BASIC, RACES, RECOVERY, verdict
 from trial import command, sha
 
 TRIALS = [*BASIC, *RACES, *RECOVERY]
@@ -76,9 +76,10 @@ def validate(report, findings, gaps):
             "source mismatch",
         )
     raw = checks["commands"]["raw"]
-    if set(raw) != set(TRIALS):
+    required = TRIALS + (list(RETURNS) if plan["authority"].get("transition") else [])
+    if set(raw) != set(required):
         gaps.append("missing or extra command trial")
-    checked = verdict(plan, checks, TRIALS, raw)
+    checked = verdict(plan, checks, required, raw)
     findings.extend(checked["violations"])
     for message in checked["gaps"]:
         # Dispatch and observer checks explicitly compare two present records.

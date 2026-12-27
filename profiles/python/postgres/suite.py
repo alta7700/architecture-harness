@@ -9,6 +9,7 @@ from reconcile import Gap, require
 from recovery import RECOVERY, recover
 from scenarios import BASIC, basic, capture
 from verify import judge
+from returns import RETURNS, execute
 
 
 def verdict(plan, checks, required, raw):
@@ -29,6 +30,8 @@ async def suite(db, plan, checks):
     trials = dict.fromkeys(BASIC, basic)
     trials.update(dict.fromkeys(RACES, race))
     trials.update(dict.fromkeys(RECOVERY, recover))
+    if plan["authority"].get("transition"):
+        trials.update(dict.fromkeys(RETURNS, execute))
     if plan["probe"] == "single":
         trials = {"single": basic}
     raw = {}

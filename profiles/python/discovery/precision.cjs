@@ -6,7 +6,7 @@ const requests = [];
 globalThis.fetch = async (...args) => {
   const req = new Request(...args);
   requests.push([req.method,new URL(req.url).pathname]);
-  return fetchImpl(...args);
+  return fetchImpl(req);
 };
 async function exercise() {
   const issue = await require('./service/build/caller.js').borrow(url);

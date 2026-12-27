@@ -96,6 +96,7 @@ def intercept(method):
             for prefix, label in [
                 ("INSERT INTO lending.attempts", "claim"),
                 ("INSERT INTO lending.loans", "loan"),
+                ("UPDATE lending.loans", "loan"),
                 ("UPDATE lending.attempts", "complete"),
                 ("INSERT INTO lending.outbox", "event"),
             ]:
