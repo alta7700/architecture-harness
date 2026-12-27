@@ -1,4 +1,8 @@
-# Stage 2 · Python observation kit
+# Python lending profile
+
+[Start with the independent qualification guide](integrated/README.md) for the supported scope, project history, exact inputs, clean installation, local and Git receive checks and evidence. This opt-in candidate awaits separate Harness review and acceptance.
+
+## Stage 2 · Python observation kit
 
 [Adopted stage 5 project and replay](../../examples/python-library-history/adopted.md) · [Evidence](evidence/adopted.md)
 
